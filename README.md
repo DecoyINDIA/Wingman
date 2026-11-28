@@ -29,7 +29,7 @@ python3 -m unittest discover -s tests/release -p 'test_*.py'
 python3 scripts/check-source.py
 ```
 
-Android requires JDK 21, SDK 36/build-tools 36.0.0, NDK 28.2.13676358 and both Rust Android targets. Set `ANDROID_HOME`, then:
+Android uses the pinned Microsoft OpenJDK 21.0.13.1+2-LTS build baseline, SDK 36/build-tools 36.0.0, NDK 28.2.13676358 and both Rust Android targets. The exact checksum-verified JDK installer and clean-build comparison procedure are documented in [TESTING.md](docs/TESTING.md). Set `JAVA_HOME` and `ANDROID_HOME`, then:
 
 ```sh
 cd apps/android

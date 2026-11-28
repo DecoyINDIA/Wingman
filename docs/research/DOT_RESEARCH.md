@@ -4,7 +4,7 @@ Research date: **2026-11-28**. Product requirement: **WINGMAN-MASTER-001**.
 
 ## Method and evidence boundary
 
-This research inspected official public OpenAI documentation, the published product walkthrough, and the public launch announcement. Official Anthropic and xAI documentation provides secondary comparisons. No private implementation, authenticated product session, source extraction, access bypass, or proprietary asset copying was used. This is **documentary research**, not a hands-on usability test or proof of reliability under load. An official statement verifies what a supplier documents; it does not independently verify how consistently its product works.
+The initial Phase 0 research inspected official public OpenAI documentation, the published product walkthrough, and the public launch announcement. Official Anthropic and xAI documentation provides secondary comparisons. G0's documentary review was accepted before the follow-up visual inspection recorded below. No private implementation, authenticated product session, source extraction, or access bypass was used. Public images were temporarily retrieved for that follow-up; no proprietary media was added to Wingman. This is **documentary and public-media research**, not a hands-on usability test or proof of reliability under load. An official statement verifies what a supplier documents; it does not independently verify how consistently its product works.
 
 Reference evidence and Wingman delivery are separate axes. `Verified` means a cited primary source documents the behavior. `Inferred` describes an interpretation that the source does not establish. `Unverified` means no adequate reference evidence was found. None of these labels means Wingman implements the capability. See [DOT_PARITY.md](../DOT_PARITY.md) for independent implementation, test, and review fields.
 
@@ -24,6 +24,9 @@ All sources were accessed on 2026-11-28. Undated pages are living documentation;
 | D08 | [Personalize your dot — published walkthrough](https://learn.chatgpt.com/training/walkthroughs/personalize-your-dot) | Undated; labelled a 15-minute walkthrough | Feedback, result review, responsibility definition |
 | D09 | [Safety and security in dots](https://learn.chatgpt.com/docs/enterprise/dots-security) | Living enterprise documentation | Research permissions, retained context, deletion boundaries |
 | D10 | [DevDay 2026](https://learn.chatgpt.com/docs/whats-new/devday-2026) | Published 2026-09-29 | Launch provenance |
+| D11 | [Introducing dots — official launch page](https://openai.com/index/introducing-dots/) | Published 2026-09-29; retrieved 2026-11-28 | Follow-up visual inspection of three public desktop workspace illustrations; public video embed discovery |
+| D12 | [The dots demo, take two — OpenAI DevDay 2026](https://www.youtube.com/watch?v=fHEIw5CcN5U) | OpenAI channel; published 2026-10-01 | Official demonstration discovered; only metadata retrieved, not visually reviewed |
+| D13 | [Meet Dots: Personal AI Assistants — OpenAI Academy](https://academy.openai.com/public/clubs/k-12-education-aacga/videos/meet-dots-personal-ai-assistants) | Posted 2026-11-04 | Official walkthrough discovered; sign-in/join notice observed, video not reviewed |
 | C01 | [Get started with Claude Duet](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) | Displayed “Updated yesterday” at access | Secondary experience and documented limitations |
 | X01 | [Grok Bot FAQ](https://docs.x.ai/grok-bot/faq) | Living documentation | Secondary cloud work, identity, model choice, security boundaries |
 
@@ -58,7 +61,35 @@ These findings support Wingman's architecture choices: persist responsibility st
 | Recover | Reconnect expired apps or respond to sign-in/approval requests [D07] | Preserve drafts and execution progress; never hide a failure behind a success toast. |
 | Stop | Pause active work and cancel future runs separately [D06] | Offer both narrow controls and an explicit emergency stop that revokes new work globally. |
 
-The reference docs describe a conversation, profile, activity view, scheduled-work view, and browser takeover surface. Public illustrations are illustrative material, not measured screenshots from this research. No font, color, spacing, animation timing, Android frame rate, or exact layout was established. Wingman should implement its own visual system: one companion-centered home, a clear active-work summary, quiet progress, visible results, and a compact composer. These are original recommendations, not copied visual assets.
+At G0, the reference docs established a conversation, profile, activity view, scheduled-work view, and browser takeover surface; the research had not visually inspected public demonstrations. The follow-up below adds narrowly scoped illustration observations. It does not establish Android layout, font specifications, spacing measurements, animation timing or frame rate. Wingman should implement its own visual system: one companion-centered home, a clear active-work summary, quiet progress, visible results, and a compact composer. These are original recommendations, not copied visual assets.
+
+## Follow-up public visual inspection — 2026-11-28
+
+After G0 approval, the research agent actually viewed three publicly embedded images from the official launch page [D11]. The lead agent separately viewed the same files and agreed with the observations. These are **desktop workspace illustrations**, not Android screenshots, executed-task evidence, or hands-on testing. Their surrounding promotional treatment and completed conversations do not establish whether an action ran, how long it took, or how the interface behaves during interaction.
+
+| Public illustration | Narrowly observed presentation |
+| --- | --- |
+| Feedback and release workspace | Named avatar above a conversation beside a browser showing a release checklist; computer/call controls; a short status; a result link for reviewing a proposed fix. The pictured exchange distinguishes review from merging, but the image does not prove either action occurred. |
+| Launch revision | Conversation beside a document with two design alternatives; colored user messages, neutral assistant messages, an in-thread preview and links to work products. |
+| Analysis and email draft | Avatar/name with concise status; conversation links to a study and plot; a Gmail draft with an embedded chart in the adjacent pane. A visible Send button is not evidence that the email was sent. |
+
+The original Wingman design implication is to keep identity visible and connect status messages to inspectable results and artifacts. Adapt that relationship to native mobile navigation; do not infer that Dot's Android application uses the illustrated desktop two-pane layout. None of the illustrations supplies verified memory editing, error recovery, notification delivery, accessibility or performance evidence.
+
+### Exact image provenance
+
+The URLs below are the launch page's public image assets, requested using their supported 1920-pixel rendition. SHA-256 values identify the bytes inspected on 2026-11-28. Temporary inspection files are outside the repository; Wingman does not distribute these images.
+
+| Illustration | Public asset | SHA-256 |
+| --- | --- | --- |
+| Feedback | [introducing-dots-carousel-feedback](https://images.ctfassets.net/kftzwdyauwt9/1xROyxcQu9wVqdHbbOjetz/4598e195e1e8acb11b66dd7f340fde12/introducing-dots-carousel-feedback.png?w=1920&q=90&fm=webp) | `60a7d185a8fd49b0a3adc5761192e85d5fc07637d989c38c274b2711976be10a` |
+| Launch | [introducing-dots-carousel-launch](https://images.ctfassets.net/kftzwdyauwt9/1NZB4F7BL01EyZAiEQdj12/40b5d5cc58214ea082c25d136fb08ebf/introducing-dots-carousel-launch.png?w=1920&q=90&fm=webp) | `8444c8e416d9d301b6f3d5f1c8acfc8552d54b605c367168db5441b2fe4f0d6d` |
+| Analysis | [introducing-dots-carousel-analysis](https://images.ctfassets.net/kftzwdyauwt9/2ADI0hAjbA1bMau54PP90I/449d54baf7746f6f73a3c5fdfe5fecb3/introducing-dots-carousel-analysis.png?w=1920&q=90&fm=webp) | `067a7f8a7431a22dffd09ddc10af2bd9c17eacd39351c39853fa8630bc309d13` |
+
+### Recorded demonstrations: discovered, not watched
+
+The launch page publicly embeds [codex-example on Vimeo](https://player.vimeo.com/video/1231113706?h=9e51d5dd78). Public player metadata identifies a 17-second, 1920×1080 clip. One bounded playback/frame-retrieval attempt timed out after 40 seconds and produced no frames. Consequently this research makes no observation of its sequence, motion or task execution. The YouTube demonstration [D12] was located through official-channel metadata but not played. The Academy page [D13] presented a sign-in/join notice; no authenticated session was attempted.
+
+This follow-up partially closes the public visual-reference gap. Recorded interaction review and permitted hands-on comparison remain open. It does not change a parity implementation status or any engineering/release gate.
 
 ## Limits and useful differentiation
 
@@ -81,7 +112,7 @@ Neither comparison changes Dot's status as the primary reference. None verifies 
 ## Unresolved research and verification work
 
 1. Conduct a permitted hands-on Android comparison for setup, interruption, errors, state restoration, accessibility, and notification behavior. This research performed none.
-2. Review a public demonstration visually if available; a textual walkthrough does not verify motion, layout, or interaction timing.
+2. Review a publicly accessible recorded demonstration if playback becomes available; the three inspected desktop illustrations above do not verify motion, Android layout or interaction timing.
 3. Test documented Dot control behavior in a consenting test account before claiming functional equivalence. Do not use the user's private conversations or connected data as an unapproved test fixture.
 4. Recheck reference pages before each major parity milestone. Product docs can diverge by plan, region, app version, and rollout.
 5. Keep architecture hypotheses separate from behavior. Wingman does not require the same database, agent framework, or model family to meet an observable acceptance criterion.

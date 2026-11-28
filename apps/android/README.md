@@ -4,7 +4,7 @@ This is a native Kotlin and Jetpack Compose application backed by the reusable R
 
 ## Build prerequisites
 
-Use Linux or WSL with JDK 17 or newer (the development build was verified with JDK 21), Python 3, the pinned Rust toolchain, and Android SDK platform 36. Install Android build-tools 36.0.0 and NDK 28.2.13676358. The checked-in Gradle wrapper pins Gradle 8.13 and its distribution checksum.
+Use Linux or WSL with JDK 17 or newer, Python 3.11 or newer, the pinned Rust toolchain, and Android SDK platform 36. Install Android build-tools 36.0.0 and NDK 28.2.13676358. The checked-in Gradle wrapper pins Gradle 8.13 and its distribution checksum. For the controlled release comparison, use the exact Microsoft JDK21.0.13.1+2-LTS installed by `scripts/install-build-jdk.sh /new/absolute/directory`, then set `JAVA_HOME` and add its `bin` directory to `PATH`. The installer verifies the official archive's pinned SHA-256 before extraction and checks the vendor, patch and runtime build. CI and the protected release workflow use this same archive.
 
 Set `ANDROID_HOME` to your SDK directory, or place `sdk.dir=/absolute/path/to/sdk` in the ignored `local.properties` file in this directory. Add both Rust Android targets:
 
@@ -23,6 +23,12 @@ From the repository root:
 ```
 
 The native build invokes `scripts/build-android-native.py`. It uses locked Rust dependencies, builds both supported ABIs, strips the libraries, checks 16 KiB ELF segment alignment, verifies every declared JNI export, and records source and binary hashes. APK and bundle packaging reject missing or stale native provenance. `-PskipNativeBuild=true` may reuse an already verified native build; it does not disable those packaging checks.
+
+Native provenance schema2 also records the effective compiler recipe. Repository, Cargo-cache and target-output source prefixes map to fixed virtual roots; the verifier rejects retained recorded host source/toolchain prefixes. Global compiler flags follow Cargo's `CARGO_ENCODED_RUSTFLAGS` before `RUSTFLAGS` precedence. The builder retains the selected arguments and appends its required remapping/alignment flags using encoded transport, including paths containing spaces. Lower-priority inputs are explicitly reported. Config-only/target flags must be moved into one of those global variables; Cargo config includes, Cargo `[env]` flag injection and compiler overrides/wrappers are rejected by this controlled builder instead of being silently misrepresented. Compiler flags and configuration hashes enter public build provenance, so they must not contain credentials.
+
+For an independent byte comparison, start with an empty `CARGO_TARGET_DIR`, run Gradle `clean --no-build-cache`, and compare the actual native libraries plus unsigned APK/AAB from distinct build roots/hosts using the same pinned tools. Dependency download caches may be reused; compiled project outputs may not. CI uses a fresh native directory and caches only Cargo downloads for the Android job. Matching tool versions or source hashes alone do not establish reproducibility; the compared artifact evidence is the acceptance result.
+
+Primary build references: [Rust source-path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html), [Cargo compiler-flag precedence](https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags), and the [Microsoft OpenJDK archive and checksum listing](https://learn.microsoft.com/en-us/java/openjdk/download).
 
 ## Runtime verification
 

@@ -17,6 +17,8 @@
 - Implement scoped single-user Axum/PostgreSQL reminder API/worker and ordered result API. Android cloud sync and FCM remain planned.
 - Add independent tests, PostgreSQL process tests, dependency inventories/audits, CI and a protected release contract.
 - Fix reviewed concurrency, pagination, sensitive dedupe, lease-fencing, budget-replay, notification acknowledgement and paused-work scheduling defects.
+- Show the parsed reminder title before confirmation and keep Memory edit controls above the visible success notice.
+- Normalize native source paths, record effective compiler inputs, pin the exact JDK archive and use clean output directories for the controlled reproducibility check.
 - Replace vulnerable bundled SQLite and unmaintained time libraries with audited rusqlite 0.43 and Jiff 1.0 with bundled time zones.
 
 No production version or official signed release exists. Development artifacts and passing tests do not imply full product acceptance.

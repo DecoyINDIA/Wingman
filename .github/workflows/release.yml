@@ -75,16 +75,18 @@ jobs:
               out.write('WINGMAN_VERSION_NAME='+os.environ['RELEASE_TAG'][1:]+'\n')
               out.write('WINGMAN_VERSION_CODE='+str(gate['version_code'])+'\n')
           PY
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: microsoft
-          java-version: '21'
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           toolchain: '1.100.1'
           components: rustfmt, clippy
           targets: aarch64-linux-android, x86_64-linux-android
+      - name: Select initially empty native output
+        run: |
+          native_target_dir=$(mktemp -d "$RUNNER_TEMP/wingman-native.XXXXXX")
+          printf 'CARGO_TARGET_DIR=%s\n' "$native_target_dir" >> "$GITHUB_ENV"
       - name: Install pinned build tools
         run: |
           sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
@@ -117,7 +119,7 @@ jobs:
           assert 0<len(data)<1048576, 'Invalid signing store size'
           with open(key,'xb',opener=lambda p,f:os.open(p,f,0o600)) as out: out.write(data)
           os.environ['WINGMAN_ANDROID_KEYSTORE']=str(key)
-          subprocess.run(['./gradlew','--no-daemon',':app:testReleaseUnitTest',':app:lintRelease',':app:assembleRelease',':app:bundleRelease',':app:runtimeDependencyInventory'],cwd='apps/android',check=True)
+          subprocess.run(['./gradlew','--no-daemon','clean','--no-build-cache',':app:testReleaseUnitTest',':app:lintRelease',':app:assembleRelease',':app:bundleRelease',':app:runtimeDependencyInventory'],cwd='apps/android',check=True)
           subprocess.run(['python3','scripts/verify-android-native.py'],check=True)
           subprocess.run(['python3','scripts/audit-android-dependencies.py','--inventory','apps/android/app/build/reports/dependencies/android-runtime-dependencies.json','--output','apps/android/app/build/reports/dependencies/android-maven-osv.json'],check=True)
           subprocess.run(['python3','../release-tools/scripts/prepare-release.py','--root','.','--gate',str(directory/'wingman-release-approval.json'),'--commit',os.environ['RELEASE_COMMIT'],'--tag',os.environ['RELEASE_TAG'],'--output','artifacts/official-release'],check=True)

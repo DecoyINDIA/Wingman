@@ -11,7 +11,7 @@ Store reproducible commands, source SHA, toolchain/OS/device IDs, sample sizes, 
 
 ## Reproducing the current foundation
 
-Toolchain: Rust 1.100.1 (pinned), JDK21, Gradle8.13 (wrapper/distribution checksums), Android SDK36/build-tools36.0.0, NDK28.2.13676358. Product minimum API26; packaged ABIs ARM64 and x86-64. Configure `JAVA_HOME` and `ANDROID_HOME` for local installations. Never disable TLS verification to work around a development proxy; use a trusted CA store.
+The controlled build baseline pins Rust 1.100.1, Microsoft OpenJDK 21.0.13.1+2-LTS, Gradle 8.13 (wrapper/distribution checksums), Android SDK 36/build-tools 36.0.0 and NDK 28.2.13676358. Product minimum API 26; packaged ABIs ARM64 and x86-64. Configure `JAVA_HOME` and `ANDROID_HOME` for local installations. `scripts/install-build-jdk.sh /new/absolute/directory` verifies the exact official Linux x64 archive checksum before extraction and checks its vendor/runtime metadata. In a local shell, set `JAVA_HOME` to that directory and put its `bin` on `PATH`; GitHub workflows receive those settings automatically. Never disable TLS verification to work around a development proxy; use a trusted CA store.
 
 ```sh
 cargo fmt --all -- --check
@@ -43,6 +43,10 @@ cd apps/android
 
 `buildNative` builds both real Rust targets. `verifyNative` compares source digest, ABI, library hashes, JNI exports and 16 KB ELF segments before packaging. `-PskipNativeBuild=true` is only a development shortcut: stale/missing native provenance still prevents packaging. After source/lock/bridge changes, rebuild; never edit provenance to bypass the gate.
 
+For a controlled reproducibility comparison, use the exact same reviewed commit and toolchain with different absolute checkout, Cargo, target and Gradle-home paths. Start with an empty native target directory and run Gradle `clean --no-build-cache`; dependency download caches may remain. CI creates a new native target directory and restores dependency caches only. Compare SHA-256 for both native libraries and the complete unsigned release APK/AAB. Each fresh debug signing identity is a separate input: compare debug payload entries and verify each exact installed APK and its signer instead of claiming full signed APK identity.
+
+Native provenance schema 2 records effective encoded Rust flags, Cargo configuration hashes, compiler/tool identities and path remaps. Repository, Cargo source and target roots map to fixed virtual paths; verification rejects retained host/toolchain roots. The builder preserves documented Cargo environment-flag precedence and refuses unsupported compiler overrides or implicit config-only flags. Changes to source, lockfiles or the build recipe invalidate the native manifest. This is a reproducibility mechanism; passing output comparisons must still be recorded separately.
+
 Outputs under `apps/android/app/build/outputs`: debug installable APK, unsigned release APK/AAB without production credentials, and test APK. `build/generated/native/provenance.json` binds native inputs and outputs. Runtime dependency inventory/notices are in `build/reports/dependencies`.
 
 Run the packaged tests against an explicitly disposable emulator, using a new empty evidence directory for every attempt (the script clears only the selected emulator's development app data and refuses to mix old and new evidence):
@@ -71,11 +75,11 @@ Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10
 | Concurrent first SQLite open | 100/100 independent iterations passed after bounded WAL-init retry fix |
 | Rust formatting and all-target clippy | Passed |
 | RustSec audit | 0 vulnerabilities, 0 warnings; 1,571-advisory database commit recorded in inventory provenance |
-| Python release/inventory contracts | 11 passed at the current development checkpoint |
+| Python release/inventory/native-recipe contracts | 16 passed, including encoded flag precedence, implicit flag rejection, standalone NDK paths, recipe tampering and source-root checks |
 | Android Kotlin/JVM/lint | Compilation passed, four JVM tests passed, debug lint passed |
 | Native libraries | Both ABIs built; independent ABI/hash/JNI/16 KB verification passed |
 | Android full packages | Final strict build passed: debug/unsigned release APKs, unsigned AAB and instrumentation APK |
-| Android instrumentation | CI46139847878 passed all seven foundation cases on both API26/API36; API26 also passed the full UI journey and separate first launch. API36 timed out at a physical Edit tap; its complete journey remains pending |
+| Android instrumentation | CI46141179779 passed seven foundation cases, the full UI journey and cleared first launch on API26. API36 passed six foundation cases and failed a concurrent outbox fixture before its journey began; the revised fixture and full API36 journey remain pending |
 | Host FTS benchmark | All 1,200 exact-result checks passed; raw samples and scope limits in `../benchmarks/results/host-2026-11-28.md`; independent numerical review tracked separately |
 | Live providers, physical performance/battery, production signing/deployment | Not executed; blocking inputs and implementation gaps remain |
 
@@ -84,3 +88,7 @@ First remote CI failed on setup defects (Docker COPY of an absent directory, hea
 Run `46136397143` passed all three build/host/container jobs and all seven installed foundation cases on both API26 and API36. Its separate Compose journey exceeded the600-second instrumentation deadline after the initial capture. The pinned Compose animated-scroll search could not progress with the test clock paused; the repaired helper uses bounded nonanimated item seeks and explicit frames. Action checks wait for enabled controls while real native IO completes. Screenshot collection now synchronizes actual drawing: the pinned PixelCopy helper captures app roots and supported dialog windows, while pre28 dialogs use a bounded actual-draw/full-display fallback. Capture metadata distinguishes these scopes. The independent review records exact packages, prior failures and the next required runtime result; this repair is not itself a passing journey.
 
 Run `46139847878` subsequently passed the complete eight-test installed suite and independent first-launch check on API26. Its retained images and semantics show the final corrected memory and saved reminder after fresh Activity/ViewModel creation. API36 passed the seven foundation tests but timed out waiting for the editor after an Edit touch; its exact failing touch geometry was not captured. The next harness adds physical exposure checks and failure evidence without dismissing the prior success notice or bypassing touch input. Visual review also identified missing reminder text in the confirmation dialog; the narrow application repair shows that parsed title and tests it inside the dialog before Save. The earlier successful API26 result does not establish the revised application's acceptance or waive API36.
+
+Run `46141179779` verifies the repaired title and Memory scroll clearance on API26. Its actual pre-touch records show the entire Edit button above the painted success notice during both corrections. API36 failed earlier at the WorkManager test's synthetic-future outbox setup: the real worker could acknowledge the newly eligible row before the fixture lowered its quota. The revised test keeps real-time delivery inside a three-hour quiet window, executes the explicit future occurrence outside that window, and verifies the exact held queue before/after zero-limit reconciliation. Real scheduling and all pause/resume/cancellation assertions remain enabled. This isolates fixture timing; it does not establish atomic settings changes during actual notification posting.
+
+Cross-host native output identity remains open at this checkpoint. The retained local and CI libraries embed different Cargo-home paths despite matching source, Rust version and NDK. Repeated CI artifact identity is narrower than a reproducible cross-environment build. G1 requires a controlled path-normalized rebuild and exact unsigned package comparison; debug signing certificates are separate build inputs.

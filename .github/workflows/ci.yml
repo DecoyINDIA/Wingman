@@ -61,17 +61,20 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
-        with:
-          distribution: microsoft
-          java-version: '21'
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
         with:
           toolchain: '1.100.1'
           targets: aarch64-linux-android, x86_64-linux-android
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a
         with:
-          key: android-native
+          key: android-dependencies-remap-v1
+          cache-targets: 'false'
+      - name: Select initially empty native output
+        run: |
+          native_target_dir=$(mktemp -d "$RUNNER_TEMP/wingman-native.XXXXXX")
+          printf 'CARGO_TARGET_DIR=%s\n' "$native_target_dir" >> "$GITHUB_ENV"
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
       - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
         with:
@@ -87,10 +90,12 @@ jobs:
           echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
       - name: Native engine, Android tests, lint and development artifacts
         working-directory: apps/android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest :app:runtimeDependencyInventory
+        run: ./gradlew --no-daemon clean --no-build-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest :app:runtimeDependencyInventory
       - name: Android package checks
         run: |
           python3 scripts/verify-android-native.py
+          mkdir -p apps/android/app/build/reports/toolchains
+          cp "$JAVA_HOME/wingman-jdk-provenance.json" apps/android/app/build/reports/toolchains/
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 apps/android/app/build/outputs/apk/debug/app-debug.apk
           python3 scripts/audit-android-dependencies.py --inventory apps/android/app/build/reports/dependencies/android-runtime-dependencies.json --output apps/android/app/build/reports/dependencies/android-maven-osv.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -117,10 +122,8 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
-        with:
-          distribution: microsoft
-          java-version: '21'
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:

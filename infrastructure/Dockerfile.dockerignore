@@ -1,0 +1,17 @@
+# Dockerfile-specific ignore rules: context is the repository root.
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!crates/**
+!services
+!services/**
+!tests
+!tests/**
+**/.env*
+**/target
+**/build
+**/*.db
+**/*.db-*
+**/*.jks
+**/*.keystore

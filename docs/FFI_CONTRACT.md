@@ -1,0 +1,53 @@
+# Android/core boundary v1
+
+Implementation contract for the first verified native increment, not a completion claim. JNI class `io.wingman.app.core.NativeCore`, library `wingman_ffi`; Kotlin `object`, `@JvmStatic external` methods. Every call returns a UTF-8 JSON envelope `{ "ok": true, "data": ... }` or `{ "ok": false, "error": { "code": "...", "message": "safe explanation", "retryable": false } }`. Core errors never include keys/raw provider bodies. All calls execute on a bounded IO dispatcher. Millisecond/second units below are explicit: timestamps are integer UTC **seconds**; polling/cancellation avoid busy loops.
+
+## Native methods
+
+| Method | Arguments | data shape |
+|---|---|---|
+| nativeVersion | none | string version |
+| nativeSnapshot | path:String | `{schema_version:1, companion:Companion?, conversations:[Conversation], memory_count:number, active_task_count:number, pending_notification_count:number, settings:Settings}` |
+| nativeSaveCompanion | path,json | Companion; input `{name,personality,instructions,expected_version?:number}` |
+| nativeMemories | path,query:String,limit:Int,offset:Int | `[Memory]`; empty query lists current memories |
+| nativeSaveMemory | path,json | Memory; input fields below, id/expected_version absent for create |
+| nativeDeleteMemory | path,id:String,expectedVersion:Long | null |
+| nativeExport | path | versioned export object, no credentials |
+| nativeCreateConversation | path,title:String | Conversation |
+| nativeMessages | path,conversationId:String,before:Long,limit:Int | `[Message]`; before=0 means latest; sorted oldest-first within page |
+| nativeTasks | path | `[Task]` |
+| nativeProposeTask | path,text:String,timezone:String | TaskProposal; unsupported intent produces error, never fake scheduling |
+| nativeSaveTask | path,json | Task; accepts confirmed proposal fields only |
+| nativeSetTaskState | path,id:String,state:String | Task; allowed pause/resume/cancel |
+| nativeRunDue | path,now:Long | `[NotificationCandidate]`; executes only supported local reminder action, persisted in activity regardless of push permission |
+| nativeAcknowledgeNotification | path,id:String,outcome:String | null; acknowledge posted or permission_denied after the OS decision |
+| nativeActivity | path,limit:Int | `[Activity]` newest-first |
+| nativeSaveSettings | path,json | Settings |
+| nativeDiscover | configJson:String | normalized `[Model]` from real endpoint |
+| nativeSend | path,configJson,conversationId,prompt | `{handle:String,user_message_id:String}` after durable user-message write; starts bounded stream |
+| nativePoll | handle:String | `{events:[StreamEvent],done:boolean}`; bounded batches, final assistant persistence precedes done |
+| nativeCancel | handle:String | null; aborts HTTP/stream, records interrupted response status |
+
+## Domain records
+
+`Companion`: `id,name,personality,instructions,created_at,updated_at,version`.
+
+`Conversation`: `id,title,created_at,updated_at`. `Message`: `sequence,id,conversation_id,role,content,status,created_at` where role=user/assistant and status=complete/streaming/interrupted/failed. The stored sequence is the pagination cursor; timestamps are not cursors. Interrupted output is never shown as fully complete.
+
+`Memory`: `id,kind,content,source,confidence,confirmed,sensitive,pinned,created_at,updated_at,expires_at:null|seconds,archived,version`. Save input: `id?`, `expected_version?`, `kind` (six kinds), `content`, `source` (e.g. user), `confidence` (0..1), `confirmed`, `sensitive`, `pinned`, `expires_at?`, `archived` defaultfalse. User-created explicit memory is confirmed; automatic suggestions cannot overwrite confirmed state.
+
+`Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual"`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values.
+
+`TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
+
+`NotificationCandidate`: `id,task_id,title,body,eligible,reason`. Eligible is core quiet-hours/cap/dedupe eligibility. OS permission is separately checked by Android; in-app durable result remains available even if OS delivery fails. Android uses stable notification IDs to avoid duplicate presentation.
+
+`Activity`: `id,kind,summary,created_at,entity_id?` contains safe operational summaries, no raw prompts or secrets.
+
+Provider `configJson` is ephemeral, comes from Keystore, and is never stored by core or included in logs/export. The implemented provider configuration and eligibility restrictions are documented in `API_PROVIDERS.md`. Retryable errors preserve bounded `retry_after_seconds`; automatic conversation resend is disabled. `StreamEvent` uses `type` plus relevant `text`, `message`, `usage` or `message_id` fields, e.g. `{type:"delta",text:"Hello"}`, `{type:"error",message:"Rate limited",code:"rate_limit"}`, `{type:"done",message_id:"..."}`. Error/incomplete stream must not become successful done.
+
+## Evolution and verification
+
+One operation per explicit exported method, shared schema definitions and Kotlin facade; no generic method-name dispatch. Validate bounded input sizes, recover panics at the FFI boundary, never free foreign pointers unsafely. Test names/symbols using actual Android loading, malformed JSON and complete CRUD/restart flow. Evaluate JNI overhead/library size on the built candidate; keep UniFFI as a documented alternative, not a falsely benchmarked competitor. Public Rust domain types remain independent of JNI.
+
+Sensitive-memory sharing is refused by core in this development build. A maximum of four active store handles and four active conversation streams are retained; idle store handles can be evicted safely. No model-generated permission or paid authorization is accepted.

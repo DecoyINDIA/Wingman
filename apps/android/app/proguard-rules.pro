@@ -1,0 +1,2 @@
+-keep class io.wingman.app.core.NativeCore { *; }
+-keepclasseswithmembernames class * { native <methods>; }

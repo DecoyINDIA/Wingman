@@ -1,0 +1,36 @@
+[package]
+name = "wingman-service"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[lib]
+name = "wingman_service"
+
+[[bin]]
+name = "wingman-api"
+path = "src/bin/api.rs"
+
+[[bin]]
+name = "wingman-worker"
+path = "src/bin/worker.rs"
+
+[dependencies]
+wingman-core = { path = "../../crates/wingman-core" }
+axum = { version = "0.8.6", features = ["json", "tokio", "http1"] }
+tokio-postgres = { version = "0.7.15", features = ["with-serde_json-1", "with-uuid-1"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio.workspace = true
+uuid.workspace = true
+sha2.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+subtle = "2.6.1"
+
+[dev-dependencies]
+tower = { version = "0.5.2", features = ["util"] }
+http-body-util = "0.1.3"

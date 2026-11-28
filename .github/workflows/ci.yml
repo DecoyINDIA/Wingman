@@ -1,0 +1,159 @@
+name: Verified development build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wingman-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17.12-bookworm
+        env:
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_USER: wingman
+          POSTGRES_DB: wingman_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U wingman -d wingman_test"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable source, toolchain pinned below
+        with:
+          toolchain: '1.100.1'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --lib --bins --tests
+      - name: PostgreSQL recovery contracts
+        env:
+          WINGMAN_TEST_DATABASE_URL: postgresql://wingman:ephemeral_ci_only@127.0.0.1:5432/wingman_test
+        run: cargo test --locked -p wingman-service --test postgres -- --ignored --test-threads=1
+      - run: python3 scripts/check-source.py
+      - run: python3 -m unittest discover -s tests/release -p 'test_*.py'
+      - name: Dependency advisories
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --deny warnings
+          python3 scripts/make-cargo-sbom.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: wingman-cargo-evidence-${{ github.sha }}
+          path: artifacts/sbom/
+          if-no-files-found: error
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      WINGMAN_USE_CENTRAL_MIRROR: 'true'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: '1.100.1'
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a
+        with:
+          key: android-dependencies-remap-v1
+          cache-targets: 'false'
+      - name: Select initially empty native output
+        run: |
+          native_target_dir=$(mktemp -d "$RUNNER_TEMP/wingman-native.XXXXXX")
+          printf 'CARGO_TARGET_DIR=%s\n' "$native_target_dir" >> "$GITHUB_ENV"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+        with:
+          cache-provider: basic
+          cache-read-only: false
+      - name: Install pinned SDK components
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+      - name: Verify Gradle wrapper
+        run: |
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+      - name: Native engine, Android tests, lint and development artifacts
+        working-directory: apps/android
+        run: ./gradlew --no-daemon clean --no-build-cache :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest :app:runtimeDependencyInventory
+      - name: Android package checks
+        run: |
+          python3 scripts/verify-android-native.py
+          mkdir -p apps/android/app/build/reports/toolchains
+          cp "$JAVA_HOME/wingman-jdk-provenance.json" apps/android/app/build/reports/toolchains/
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 apps/android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/audit-android-dependencies.py --inventory apps/android/app/build/reports/dependencies/android-runtime-dependencies.json --output apps/android/app/build/reports/dependencies/android-maven-osv.json
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: wingman-development-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            apps/android/app/build/outputs/apk/debug/*.apk
+            apps/android/app/build/outputs/apk/release/*.apk
+            apps/android/app/build/outputs/bundle/release/*.aab
+            apps/android/app/build/outputs/apk/androidTest/debug/*.apk
+            apps/android/app/build/generated/native/provenance.json
+            apps/android/app/build/reports/
+  android-runtime:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 36]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wingman-development-${{ github.sha }}
+          path: artifacts/android
+      - name: Enable hardware virtualization for the test runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir artifacts/android --output artifacts/android-runtime
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wingman-android-runtime-api${{ matrix.api }}-${{ github.sha }}
+          path: artifacts/android-runtime/
+          if-no-files-found: error
+  cloud-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build self-host image without publishing
+        run: docker build -f infrastructure/Dockerfile -t wingman-cloud:ci .

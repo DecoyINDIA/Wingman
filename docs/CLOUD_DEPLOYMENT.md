@@ -90,7 +90,7 @@ The initial database client supports private/loopback IPs or an absolute Unix so
 
 Reminder text is plaintext at the SQL layer. Encrypt the host volume/backups and restrict administrators/environment-file access before personal use. Docker environment variables remain visible to the host administrator. This foundation has no KMS, provider credential storage or application-level encrypted cloud memory.
 
-Tokens must be 32 random bytes encoded as 64 hexadecimal characters. The API hashes one `Authorization: Bearer <token>` header and compares fixed-size digests in constant time. Duplicate headers and query/body tokens are rejected. It intentionally avoids raw database error, credential, task-body and reasoning logs. Responses carry `Cache-Control: no-store`.
+Tokens must be 32 random bytes encoded as 64 hexadecimal characters. The API hashes one `Authorization: Bearer <token>` header and compares fixed-size digests in constant time. Duplicate authorization headers are rejected. Query/body values are never accepted as authentication; this is not a claim that every authenticated route rejects any additional query parameter. Clients must keep credentials out of URLs and request bodies. The service intentionally avoids raw database error, credential, task-body and reasoning logs. Responses carry `Cache-Control: no-store`.
 
 ## Run binaries without containers
 
@@ -222,13 +222,17 @@ Rollback to older code requires schema compatibility. Otherwise restore an appro
 
 ## Remaining Gate G6 / production blockers
 
-- Android cloud authentication, task creation, result mirroring and deletion reconciliation are absent.
-- FCM, per-device revocation, verified phone-off/reconnection and notification delivery are absent.
-- Cloud provider/tool credentials, delegated context grants, spending authority, research workers and external-action reconciliation are absent.
-- Managed multi-user auth/tenant isolation is absent; one owner only.
-- Public TLS, encrypted infrastructure, automated backups/restore drill, monitoring and uptime are not provisioned/verified.
-- Container runtime verification, digest pinning, scanning and sustained load evidence remain pending.
-- Passing service tests and process smoke do not constitute a production security review or G6 approval.
+These blockers include substantial implementation work. Providing a host, domain, token or Firebase project does not supply the absent client, execution policies or workflows.
+
+| Category | Remaining work |
+| --- | --- |
+| Engineering | Android cloud authentication/pairing, durable client operations, result mirroring, deletion/epoch reconciliation and shared notification delivery; the [cloud-to-Android plan](CLOUD_ANDROID_SYNC_PLAN.md) is proposed, not implemented. |
+| Engineering | FCM handling, per-device revocation, cloud provider/tool credential storage, delegated context grants, spending authority, research workers and external-action reconciliation. |
+| Engineering | Managed authentication/tenant isolation, verified TLS database transport for public managed databases, automated backup/deletion reconciliation and operational recovery controls. The present service remains single-owner/private-database only. |
+| Owner/deployment inputs | An authorized host/database, TLS/domain or approved encrypted transport, infrastructure/backup policy and required Firebase/OAuth/provider registrations. Paid infrastructure requires explicit owner authorization. |
+| Verification | Actual Android phone-off/reconnection and delivery evidence, deployed TLS and container runtime checks, restore drill, monitoring/availability checks, image digest pinning/scanning, sustained load and independent production security review. |
+
+Continue the reversible client/server implementation and deterministic failure tests before treating unavailable deployment inputs as the only barrier. Passing service tests, a container build and process smoke do not constitute production deployment, the full offline-phone experience or G6 approval.
 
 ## Primary technical sources
 

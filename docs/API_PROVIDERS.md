@@ -2,7 +2,7 @@
 
 Implementation: `crates/wingman-providers`. Contract version: **0.1 development**. Documentation checked against primary sources on **2026-11-28**.
 
-**Live-provider gate G2 remains blocked.** No owner-authorized real API keys were supplied. Local socket contract tests exercise real HTTP and protocol parsing against synthetic responses; they do not establish provider availability, account eligibility, free quota, billing behavior, or commercial suitability.
+**Gate G2 remains blocked by unfinished engineering and missing live evidence.** Only the OpenRouter consumer generation route is enabled; a second independently eligible consumer route still needs its policy/authorization implementation and adapter acceptance. Supplying two keys alone cannot meet this gate. No owner-authorized real API keys were supplied. Local socket contract tests exercise real HTTP and protocol parsing against synthetic responses; they do not establish provider availability, account eligibility, free quota, billing behavior, or commercial suitability.
 
 ## What exists
 
@@ -147,7 +147,13 @@ Run `cargo test -p wingman-providers` for parser, policy, socket transport, canc
 
 ### Executed development checks — 2026-11-28
 
-On Linux x86_64 using Rust 1.100.1, the canonical worktree passed `cargo test -p wingman-providers`: **29 passed, 0 failed**, with no ignored tests. `cargo clippy -p wingman-providers --all-targets -- -D warnings` and `cargo fmt -p wingman-providers -- --check` also passed. The workspace emitted manifest warnings about then-unused cloud tracing dependencies while that service was being implemented; these were not provider source warnings. This record is implementation-agent evidence, awaiting independent code review. It does not pass G2 or establish Android/device performance.
+On Linux x86_64 using Rust 1.100.1, the implementation-agent run of `cargo test -p wingman-providers` recorded **29 passed, 0 failed**, with no ignored tests; provider Clippy and formatting checks also passed. GPT-6.2 Sol subsequently reviewed the provider boundary and independently ran those 29 synthetic protocol/HTTP contracts within the locked host workspace. The [independent implementation review](reviews/IMPLEMENTATION_REVIEW.md) records the original reviewed source and the follow-up frozen suite of 57 host tests. This verifies the stated protocol/security subset; it does not certify a live provider, pass G2, approve consumer/account terms, or establish Android/device performance.
+
+### Work required before live G2 acceptance
+
+Engineering must implement and review a second eligible consumer generation route, preserve deterministic pricing/data authorization, and complete the gateway capabilities required by G2. The current generic discovery path and Gemini policy hold are not second working consumer providers. Missing multi-provider configuration, routing/usage integration and other capabilities listed below remain engineering work even when credentials are available.
+
+Owner inputs then enable external checks: authorized accounts/keys, applicable intended-use/data permissions and confirmed free-account classification or an explicit permitted spend bound. Real requests, failure/recovery behavior and provider-independent continuity must be independently verified. Neither credentials nor successful catalog discovery substitute for the missing route or its acceptance evidence.
 
 Before enabling another provider:
 

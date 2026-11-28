@@ -4,9 +4,9 @@ This guide describes the implemented development build. It is not an announcemen
 
 ## Install and first use
 
-The Android app supports API26 and newer, with ARM64 and x86-64 native libraries. The development package is `io.wingman.app.dev`; it is separate from the future production package. A debug APK is installable. The unsigned release APK and Android App Bundle are build outputs for review and signing, not ready-to-install official packages.
+The build declares API26 as its minimum and packages ARM64 and x86-64 native libraries. The revised API26/API36 eight-test runtime suite still requires successful recorded execution; physical-device validation also remains pending. The development package is `io.wingman.app.dev`; it is separate from the future production package. A debug APK is installable. The unsigned release APK and Android App Bundle are build outputs for review and signing, not ready-to-install official packages.
 
-Use a development APK from the canonical repository's verified CI artifacts, or build it using [TESTING.md](TESTING.md). Check the SHA-256 recorded with that exact artifact. For an explicitly selected test device with Android development tools:
+For development testing, use an APK built by the canonical repository's CI, or build it using [TESTING.md](TESTING.md). Check the SHA-256 recorded with that exact artifact and the build/runtime evidence for its source revision. A successful packaging job alone does not establish runtime compatibility. For an explicitly selected test device with Android development tools:
 
 ```sh
 adb -s YOUR_TEST_DEVICE_SERIAL install -r app-debug.apk

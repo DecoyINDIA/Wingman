@@ -288,6 +288,9 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test:rules:1.7.0")
     androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    // Compose1.9.4 already supplies this exact version at test runtime. Expose its
+    // public dialog-root selection API for the pre-28 screenshot fallback.
+    androidTestImplementation("androidx.test.espresso:espresso-core:3.5.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

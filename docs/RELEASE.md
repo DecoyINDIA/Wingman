@@ -16,7 +16,7 @@
 
 ## Intended workflow
 
-Build/test candidate branch → independent review → merge verified source → tag candidate → protected signing/build → install/upgrade/signature/checksum verification → owner-controlled production environment gate → publish canonical GitHub Release → verify downloads and metadata → staged store submission. The publication workflow must fail closed if evidence or protected signing inputs are missing.
+Build/test candidate branch → independent review → merge verified source → select exact source commit and proposed tag → protected signing/build → install/upgrade/signature/checksum verification → owner-controlled production environment gate → create the tag at the approved commit and publish the canonical GitHub Release → verify downloads and metadata → staged store submission. Do not create the tag before dispatch: the publication job creates it after validation and refuses an existing tag. The publication workflow must fail closed if evidence or protected signing inputs are missing.
 
 Owner has authorized preparing the product and repository. Missing credentials, signing identities, paid resources and legal selections remain explicit blockers; do all nonblocked work before asking for them. No production release may be created merely to make the checklist look complete.
 

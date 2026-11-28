@@ -45,7 +45,7 @@ cd apps/android
 
 Outputs under `apps/android/app/build/outputs`: debug installable APK, unsigned release APK/AAB without production credentials, and test APK. `build/generated/native/provenance.json` binds native inputs and outputs. Runtime dependency inventory/notices are in `build/reports/dependencies`.
 
-Run the packaged tests against an explicitly disposable emulator (the script clears only the selected emulator's development app data):
+Run the packaged tests against an explicitly disposable emulator, using a new empty evidence directory for every attempt (the script clears only the selected emulator's development app data and refuses to mix old and new evidence):
 
 ```sh
 python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir apps/android/app/build/outputs --output artifacts/android-runtime
@@ -75,8 +75,10 @@ Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10
 | Android Kotlin/JVM/lint | Compilation passed, four JVM tests passed, debug lint passed |
 | Native libraries | Both ABIs built; independent ABI/hash/JNI/16 KB verification passed |
 | Android full packages | Final strict build passed: debug/unsigned release APKs, unsigned AAB and instrumentation APK |
-| Android instrumentation | Track actual execution in independent review; compilation alone is not a runtime pass |
+| Android instrumentation | Seven foundation cases passed on both API26/API36 in CI46136397143; the separate UI journey timed out and requires the repaired harness rerun |
 | Host FTS benchmark | All 1,200 exact-result checks passed; raw samples and scope limits in `../benchmarks/results/host-2026-11-28.md`; independent numerical review tracked separately |
 | Live providers, physical performance/battery, production signing/deployment | Not executed; blocking inputs and implementation gaps remain |
 
 First remote CI failed on setup defects (Docker COPY of an absent directory, health-command quoting, missing SDK tool PATH). These were fixed. Run `46132232765` then passed the Rust/PostgreSQL/security job and real cloud-container build; Android dependency resolution failed with Maven Central HTTP429 responses before application compilation. The public mirror and strict checksum baseline resolved that stage. Run `46133492887` again passed Rust/PostgreSQL/security and the container build, then correctly rejected the runner's inherited NDK27 path although NDK28 had been installed. CI and release workflows now explicitly select the installed pinned NDK. Run `46133847042` passed all three build/host/container jobs. Its API36 runtime executed seven tests with one paging-fixture failure, while API26 stopped at log clearing before any tests. Corrections are described above; installed checks must pass on a later run before G1 approval. Local results do not erase failed remote runs.
+
+Run `46136397143` passed all three build/host/container jobs and all seven installed foundation cases on both API26 and API36. Its separate Compose journey exceeded the600-second instrumentation deadline after the initial capture. The pinned Compose animated-scroll search could not progress with the test clock paused; the repaired helper uses bounded nonanimated item seeks and explicit frames. Action checks wait for enabled controls while real native IO completes. Screenshot collection now synchronizes actual drawing: the pinned PixelCopy helper captures app roots and supported dialog windows, while pre28 dialogs use a bounded actual-draw/full-display fallback. Capture metadata distinguishes these scopes. The independent review records exact packages, prior failures and the next required runtime result; this repair is not itself a passing journey.

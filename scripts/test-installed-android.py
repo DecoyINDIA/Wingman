@@ -15,6 +15,8 @@ parser.add_argument("--artifact-dir", type=Path, required=True)
 parser.add_argument("--output", type=Path, required=True)
 parser.add_argument("--serial", default=os.environ.get("ANDROID_SERIAL"), help="Explicit disposable emulator serial")
 args = parser.parse_args()
+if args.output.exists() and (not args.output.is_dir() or any(args.output.iterdir())):
+    raise SystemExit("Use a new empty evidence directory; previous results must remain separate")
 args.output.mkdir(parents=True, exist_ok=True)
 if not args.serial or not re.fullmatch(r"emulator-\d+", args.serial):
     raise SystemExit("An explicit disposable emulator serial is required; physical device data must not be cleared")
@@ -32,8 +34,17 @@ def clear_test_data():
         raise RuntimeError("Android did not confirm clearing the selected disposable test app")
 
 def instrumentation(filename, minimum, *selection):
-    result = adb("shell", "am", "instrument", "-w", "-r", *selection,
-                 "io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner", timeout=600, check=False)
+    try:
+        result = adb("shell", "am", "instrument", "-w", "-r", *selection,
+                     "io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner", timeout=600, check=False)
+    except subprocess.TimeoutExpired as error:
+        # TimeoutExpired can retain bytes even when the subprocess used text=True.
+        # Preserve actual partial output; a timeout can never become a test pass.
+        def decoded(value):
+            return value.decode("utf-8", errors="replace") if isinstance(value, bytes) else value or ""
+        partial = decoded(error.stdout) + decoded(error.stderr)
+        (args.output / filename).write_text(partial + "\nHARNESS_TIMEOUT: instrumentation exceeded 600 seconds.\n")
+        raise RuntimeError("Android instrumentation exceeded its deadline: " + filename) from error
     text = result.stdout + result.stderr
     (args.output / filename).write_text(text)
     passed = re.search(r"OK \((\d+) tests?\)", text)
@@ -96,7 +107,14 @@ try:
     try:
         journey_passed = instrumentation("ui-instrumentation.txt", 1,
                                          "-e", "class", "io.wingman.app.ui.CompanionJourneyTest")
-    finally:
+    except Exception:
+        # Best-effort diagnostics must not replace the actual test failure.
+        try:
+            collect_journey()
+        except Exception as error:
+            (args.output / "ui-journey-collection-error.txt").write_text(type(error).__name__ + "\n")
+        raise
+    else:
         journey_files = collect_journey()
     if not any(name.endswith(".png") for name in journey_files):
         raise RuntimeError("The UI journey did not preserve screenshot evidence")

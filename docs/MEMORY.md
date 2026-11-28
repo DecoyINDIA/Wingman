@@ -1,6 +1,12 @@
 # Memory contract
 
-## Records
+## Implemented development scope
+
+`Memory` currently stores id, one of six kinds, content, source, confidence, confirmation/sensitivity/pin, creation/update timestamps, expiry/archive and optimistic version. SQLite and FTS5 are canonical plus derived search state. Android supports manual inspection/search/create/edit/delete/export. Retrieval applies limits and expiry/archive/sensitivity filters before context assembly; sensitive memories are never included in current remote requests.
+
+Automatic extraction is not wired to conversation completion; a guarded proposal API exists but no model extractor or review workflow runs automatically. Embeddings, related-entity graph, last-access scoring, consolidation, document ingestion, cloud replicas and import/restore are planned. The target contract below must not be read as an implementation claim.
+
+## Target record contract
 
 One canonical record contains stable ID, kind (working/episodic/semantic/procedural/prospective/knowledge), content, source type/identifier, creation/update/access times, confidence, sensitivity, confirmation, pin, expiry/archive state, related entities and optimistic version. Embeddings and full-text indexes are derived, deletable representations; model switching cannot change ownership of the record.
 

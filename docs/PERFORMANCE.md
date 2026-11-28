@@ -2,6 +2,8 @@
 
 All numbers below are targets until an evidence file reports measurements. Host tests are not Android startup, battery or frame-rate evidence.
 
+The first measured checkpoint is the [2026-11-28 exact-token host FTS report](../benchmarks/results/host-2026-11-28.md), with raw samples and per-file source provenance. Its 1,200 exact-result assertions passed across 1k/10k/50k/100k rows. This narrow warm-cache query workload is smaller than the representative suite defined below; its timings do not approve G4 or G10.
+
 ## Reproducible device classes
 
 Low-end: physical Android 10+ ARM64 device, 3–4 GB RAM, 60 Hz display, eMMC-class storage. Mid-range: physical Android 14+ ARM64 device, 6–8 GB RAM, UFS storage, 60/90/120 Hz. Record exact model/SoC/RAM/API/security patch, battery health, build SHA, ABI, compiler and display mode for every run. Emulator is useful for correctness, never substitute for battery/performance release proof. Minimum product API is 26; include correctness tests API26 and current API36 separately.

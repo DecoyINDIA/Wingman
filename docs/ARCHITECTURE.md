@@ -2,6 +2,12 @@
 
 Status: G0 independently approved2026-11-28; see `reviews/G0_REVIEW.md`. All choices below are replaceable implementation decisions, not a claim about Dot internals. Component implementation and later gates remain separate.
 
+## Current implementation versus design
+
+The blueprint below is the long-term direction. Current source implements four substantive Rust boundaries plus Kotlin; it does not yet implement the full agent/tool/memory/cloud design. `wingman-core` contains SQLite v1 identity/history/manual memory/FTS/context, reminder leases/outbox and policy/budget primitives. `wingman-providers` contains real transport/protocols with strict development eligibility. `wingman-ffi` uses explicit coarse JNI methods and bounded streams. `services/api` runs single-user PostgreSQL reminders; Android sync, remote inference, managed auth and tools remain absent. `KNOWN_LIMITATIONS.md` is the complete gap register.
+
+JNI is the implemented first boundary, using a stable JSON envelope and explicit exported methods. Both release libraries were built and independently inspected for ABI/symbol/hash/16 KB alignment. This supports packaging correctness, not a claim that JNI outperforms UniFFI. See ADR-002; physical boundary/startup measurements remain release work. Jiff bundles IANA time zones so Android does not depend on host zoneinfo files; the scheduler explicitly skips DST gaps and uses the first instant in a fold.
+
 ## Boundaries
 
 Use a modular monolith with four substantive Rust boundaries initially:

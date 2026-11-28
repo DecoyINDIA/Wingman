@@ -12,6 +12,8 @@ Set `ANDROID_HOME` to your SDK directory, or place `sdk.dir=/absolute/path/to/sd
 rustup target add aarch64-linux-android x86_64-linux-android
 ```
 
+CI runners with shared Maven Central rate limits may set `WINGMAN_USE_CENTRAL_MIRROR=true` to try [Google’s documented public Central mirror](https://docs.cloud.google.com/docs/buildpacks/java) before Central. This changes only repository ordering; dependency versions, checksum verification and the normal repository fallback remain in force.
+
 From the repository root:
 
 ```sh
@@ -24,7 +26,7 @@ The native build invokes `scripts/build-android-native.py`. It uses locked Rust 
 
 ## Runtime verification
 
-Install the development application and test APK on a dedicated test device or emulator, then use `scripts/test-installed-android.py` from the repository root. The script checks the actual instrumentation result count and collects the native boundary measurement. These tests exercise the packaged Rust library, SQLite, Android Keystore, paging and WorkManager. They do not simulate successful live AI-provider calls.
+Use `scripts/test-installed-android.py` from the repository root with an explicit emulator serial, for example `--serial emulator-5554`. This development runner intentionally refuses physical devices. It installs the development application and test APK, checks the actual instrumentation result count and collects the native boundary measurement. These tests exercise the packaged Rust library, SQLite, Android Keystore, paging and WorkManager. They do not simulate successful live AI-provider calls. Physical-device testing requires a separate supervised harness and the measurements defined in `../../docs/PERFORMANCE.md`.
 
 The tests create fixture data. Use a test installation with no personal data. Clear that test installation before onboarding or visual checks. The diagnostic native-boundary timings from an emulator do not satisfy the physical-device startup, UI or battery gates.
 
@@ -41,6 +43,16 @@ This resolves the exact release runtime graph and writes three files under `app/
 - `ANDROID_THIRD_PARTY_NOTICES.txt`: human-readable attribution inventory.
 
 Parent POM license declarations are resolved through the configured Maven repositories, with bounded inheritance. Unresolved licenses stay explicitly unresolved. Rust dependencies have a separate SBOM; this inventory is not a complete legal or vulnerability approval.
+
+Audit the exact resolved runtime coordinates against public OSV records:
+
+```sh
+python3 scripts/audit-android-dependencies.py --inventory apps/android/app/build/reports/dependencies/android-runtime-dependencies.json --output artifacts/evidence/android-maven-osv.json
+```
+
+The audit records its UTC timestamp, input hash, every package result and complete returned advisory records. Findings and incomplete scans exit unsuccessfully. A result with no known advisories does not prove that dependencies have no undiscovered vulnerabilities.
+
+`gradle/verification-metadata.xml` records SHA-256 checksums for the resolved build, runtime and test dependencies. Build with `--dependency-verification=strict` to reject unknown or mismatched artifacts. When intentionally updating dependencies, review the changed dependency graph and source before collecting a replacement baseline with `--write-verification-metadata sha256`; then run a separate strict build. Initial checksum collection is a trust baseline, not an independent package-authenticity audit.
 
 ## Release identity
 

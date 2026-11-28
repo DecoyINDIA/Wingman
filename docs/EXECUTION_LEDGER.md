@@ -25,3 +25,27 @@
 | B03 | No provisioned cloud/FCM/OAuth credentials | G6/G8 | local integration tests and self-host configuration; no uptime claim |
 | B04 | No representative physical Android devices | G10 | emulator/host evidence separately; targets remain unverified |
 | B05 | Distribution license, publisher/privacy policy contact unresolved | G11 | preserve owner choice; no invented legal license |
+
+
+## First implemented canonical checkpoint
+
+- Canonical source checkpoint `eb1314c01c4c581ce2ddadebb774f80af71d4d10`, tree `83972a5e0ce1c7bd564719253e2335152811b02a`, on `feat/production-foundation`; draft PR1. Follow-up CI/release checkpoint `c3144e4f67972122a0ad3f93832453c4fd0930b9`, tree `6dc11340a4372120d405c4b34eebc55ac6389f3b`. Main has not been represented as a production product.
+- Implemented four substantive Rust boundaries, native Compose Android, deterministic local reminders and a single-user PostgreSQL reminder API/worker. Exact scope/gaps are in KNOWN_LIMITATIONS; no semantic-memory, integration, live-provider or phone-sync completion is claimed.
+- Independent GPT-6.2 Sol verification reproduced 56 host tests, 12 PostgreSQL fixtures plus real API/worker downtime/restart smoke, two real JVM/JNI processes, and 100 concurrent SQLite initialization repetitions. Formatting/all-target clippy passed. Report: `reviews/IMPLEMENTATION_REVIEW.md`.
+- First dependency audit correctly failed for vulnerable bundled SQLite and unmaintained chrono/chrono-tz. Replaced with rusqlite0.43/libsqlite3-sys0.40 and Jiff1.0.3 with bundled IANA data; no advisory was suppressed. DST regression tests passed. Fresh RustSec audit:0 findings/0 warnings, DB1,571 advisories, commit `3eebb903ba6c43f60c57dc0e15fa61eef06231d1`.
+- Native Android build produced both real libraries; independent ABI/hash/JNI/16 KB ELF validation passed. Kotlin/JVM tests4/4 and debug lint passed. Initial debug APK, unsigned optimized APK, unsigned AAB and test APK were generated; final hashes/runtime evidence remain tracked in the review after the alert-once/idle scheduling fixes and strict dependency pass.
+- Android exact-runtime OSV scan examined108 Maven components and reported0 published advisories; the timestamp/input hash/results are saved by the Android verification workflow. Cargo inventory includes246 components and453 collected license/notice files, with10 explicit license review items. These scans are not production security or legal approval.
+- Independent review found release trust-boundary/tag race/public approval disclosure risks. Fixed with trusted workflow-source validation before candidate execution, separate read-only signing and write-capable publication jobs, explicit atomic tag creation/rechecks, and public-field whitelisting. Production workflow remains unexecuted and blocked.
+- First remote CI failed at Docker COPY, PostgreSQL health-command quoting and SDK PATH. Source fixes committed; run `46132232765` passed Rust/PostgreSQL/security and the real cloud-container build. Android dependency resolution failed on Maven Central HTTP429 responses before app compilation; dependent emulator jobs were skipped. The next candidate enables the documented public Google Maven Central mirror, Gradle caching and strict dependency verification.
+
+## Final native source checkpoint before installed-app verification
+
+- Independent regression reproduced the notification delivery-day cap bug: old pending reminders could exceed a newly lowered daily limit. Fixed selection to count actual posted outcomes in the current local day and bound pending results to the remaining allowance. The seven independent core cases now pass; total locked host suite57. Stable notification IDs and `setOnlyAlertOnce` reduce repeated presentation; OS notification posting and database acknowledgement are still separate operations, so arbitrary exactly-once external effects are not claimed.
+- Frozen native source digest `c2c325b977dc0d29c2d1d4514a538a776ea1f2cf2d204022c18015993325eb2f`; ARM64 library5,902,536 bytes, x86-64 library6,353,320 bytes. Independent final APK/native hash, ABI, JNI export, debug signer and 16 KB alignment checks passed.
+- Strict final Gradle build passed all package, JVM test, lint and inventory tasks. Verification records506 components/995 SHA-256 entries; three rejected missing descriptors were individually matched to canonical Maven Central before inclusion. Runtime OSV results cover108 shipped components,0 published advisories; build/test dependencies are a separate scope.
+- Host indexed-memory microbenchmark completed all1,200 correctness assertions across1k/10k/50k/100k datasets. Raw samples, hardware/compiler/lock/source provenance and limitations are committed under `benchmarks/results`. This is a warm host exact-token FTS baseline, not the representative physical-device retrieval gate.
+- Actual emulator installation, test execution and first-use visual inspection remain pending at this checkpoint. Production signing, live provider tests, physical performance/battery and deployed phone/cloud synchronization remain unverified.
+
+## Outstanding next verification
+
+Finish actual packaged emulator tests and visual inspection; independently review the correctness-checked host FTS microbenchmark; fix any remote CI findings; reconcile documentation and candidate source; then seek independent incremental acceptance. G2 live-provider evidence and G10/G11 owner/device inputs remain blocked. Every later phase still requires its full implementation and acceptance evidence.

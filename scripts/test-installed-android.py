@@ -6,6 +6,8 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import time
+import xml.etree.ElementTree as ET
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--artifact-dir", type=Path, required=True)
@@ -45,9 +47,30 @@ try:
     (args.output / "launch.txt").write_text(launched.stdout + launched.stderr)
     if not re.search(r"^Status: ok$", launched.stdout, re.MULTILINE):
         raise RuntimeError("Activity launch did not report success")
+    # Activity launch can finish while the local snapshot is still loading.
+    # Require the actual first-use surface before calling this a UI observation.
+    ready = False
+    deadline = time.monotonic() + 120
+    while time.monotonic() < deadline:
+        try:
+            dumped = adb("shell", "uiautomator", "dump", "/sdcard/wingman-first-launch.xml", timeout=20, check=False)
+            if dumped.returncode == 0:
+                hierarchy = adb("shell", "cat", "/sdcard/wingman-first-launch.xml", timeout=10, check=False)
+                if hierarchy.returncode == 0:
+                    (args.output / "first-launch.xml").write_text(hierarchy.stdout)
+                    root = ET.fromstring(hierarchy.stdout)
+                    ready = any(node.attrib.get("text") == "Create my companion" for node in root.iter("node"))
+                    if ready:
+                        break
+        except (subprocess.TimeoutExpired, ET.ParseError):
+            pass
+        time.sleep(0.5)
     screenshot = subprocess.check_output(["adb", "-s", args.serial, "exec-out", "screencap", "-p"], timeout=30)
     (args.output / "first-launch.png").write_bytes(screenshot)
+    if not ready:
+        raise RuntimeError("Onboarding did not become visible within the bounded first-launch check")
     metadata = {"scope": "emulator_correctness_only", "tests_passed": int(passed.group(1)),
+                "first_launch_onboarding_observed": ready,
                 "physical_performance_gate": False,
                 "device": adb("shell", "getprop", "ro.build.fingerprint").stdout.strip()}
     (args.output / "result.json").write_text(json.dumps(metadata, indent=2) + "\n")

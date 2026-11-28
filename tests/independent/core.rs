@@ -223,6 +223,83 @@ fn reclaimed_reminder_fences_the_old_lease_and_preserves_pending_delivery() {
 }
 
 #[test]
+fn notification_backlog_obeys_the_current_days_lowered_delivery_limit() {
+    let directory = tempdir().unwrap();
+    let path = directory.path().join("wingman.sqlite3");
+    let mut engine = Engine::open(&path).unwrap();
+    let settings = Settings {
+        proactive_enabled: true,
+        quiet_start_hour: 0,
+        quiet_end_hour: 0,
+        daily_notification_limit: 10,
+        ..Settings::default()
+    };
+    engine.save_settings(settings.clone()).unwrap();
+
+    let start = now();
+    for number in 0..5 {
+        let prompt = format!("Remind me in 5 minutes to review item {number}");
+        engine
+            .save_task(propose(&prompt, "UTC", start).unwrap())
+            .unwrap();
+    }
+    let due = start + 300;
+    let backlog = engine.run_due(due).unwrap();
+    assert_eq!(backlog.len(), 5);
+    let tomorrow_at_noon = (due.div_euclid(86_400) + 1) * 86_400 + 43_200;
+    engine
+        .save_settings(Settings {
+            daily_notification_limit: 2,
+            ..settings
+        })
+        .unwrap();
+
+    // Record outcomes through the normal API, then set their timestamps to the
+    // same simulated clock used to process the scheduled occurrences.
+    let database = rusqlite::Connection::open(&path).unwrap();
+    let acknowledge_at = |engine: &mut Engine, id: &str, outcome: &str, at: i64| {
+        engine.acknowledge_notification(id, outcome).unwrap();
+        assert_eq!(
+            database
+                .execute(
+                    "UPDATE notifications SET acknowledged_at=?1 WHERE id=?2",
+                    rusqlite::params![at, id],
+                )
+                .unwrap(),
+            1
+        );
+    };
+    acknowledge_at(&mut engine, &backlog[0].id, "posted", due);
+    acknowledge_at(
+        &mut engine,
+        &backlog[1].id,
+        "permission_denied",
+        tomorrow_at_noon - 1,
+    );
+    let eligible = engine.pending_notifications_at(tomorrow_at_noon).unwrap();
+    assert_eq!(eligible.len(), 2);
+    assert_eq!(eligible[0].id, backlog[2].id);
+
+    acknowledge_at(&mut engine, &eligible[0].id, "posted", tomorrow_at_noon);
+    let remaining = engine.pending_notifications_at(tomorrow_at_noon).unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].id, eligible[1].id);
+
+    acknowledge_at(&mut engine, &remaining[0].id, "posted", tomorrow_at_noon);
+    assert!(
+        engine
+            .pending_notifications_at(tomorrow_at_noon)
+            .unwrap()
+            .is_empty()
+    );
+    let following_day = engine
+        .pending_notifications_at(tomorrow_at_noon + 86_400)
+        .unwrap();
+    assert_eq!(following_day.len(), 1);
+    assert_eq!(following_day[0].id, backlog[4].id);
+}
+
+#[test]
 fn paid_reservation_is_single_dispatch_and_overshoot_freeze_survives_restart() {
     let directory = tempdir().unwrap();
     let path = directory.path().join("wingman.sqlite3");

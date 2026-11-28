@@ -55,6 +55,8 @@ jobs:
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
+    env:
+      WINGMAN_USE_CENTRAL_MIRROR: 'true'
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -71,6 +73,9 @@ jobs:
         with:
           key: android-native
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
+      - uses: gradle/actions/setup-gradle@7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69 # v6
+        with:
+          cache-read-only: false
       - name: Install pinned SDK components
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Verify Gradle wrapper
@@ -83,6 +88,7 @@ jobs:
         run: |
           python3 scripts/verify-android-native.py
           "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 apps/android/app/build/outputs/apk/debug/app-debug.apk
+          python3 scripts/audit-android-dependencies.py --inventory apps/android/app/build/reports/dependencies/android-runtime-dependencies.json --output apps/android/app/build/reports/dependencies/android-maven-osv.json
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: wingman-development-${{ github.sha }}

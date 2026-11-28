@@ -51,7 +51,9 @@ Run the packaged tests against an explicitly disposable emulator (the script cle
 python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir apps/android/app/build/outputs --output artifacts/android-runtime
 ```
 
-It refuses physical targets/multiple devices, installs both actual APKs, requires at least seven completed instrumentation tests, checks launch success, and captures results, logcat and a screenshot. Tests cover real JNI, Unicode identity/reopen, memory deletion, stable pagination, Keystore encryption and WorkManager removal after pause/completion. Diagnostic JNI timings are emulator correctness evidence, not physical performance approval. CI runs API26 and API36 separately after APK compilation to avoid emulator/compiler contention.
+It refuses physical targets/multiple devices, installs both actual APKs, requires at least seven completed instrumentation tests, checks launch success and waits for the actual onboarding control in the UI hierarchy before capturing first launch. It saves the hierarchy, results, logcat and screenshot. Tests cover real JNI, Unicode identity/reopen, memory deletion, stable pagination, Keystore encryption and WorkManager removal after pause/completion. Diagnostic JNI timings are emulator correctness evidence, not physical performance approval. CI runs API26 and API36 separately after APK compilation to avoid emulator/compiler contention.
+
+Gradle dependency verification is strict, with metadata verification enabled and 995 recorded SHA-256 values across 506 components at this checkpoint. CI uses the documented public Google mirror of Maven Central plus the normal repositories; `WINGMAN_USE_CENTRAL_MIRROR=true` enables the same configuration locally. This does not disable TLS or checksum checks. Three previously missing metadata descriptors were rejected in the strict build, compared byte-for-byte by SHA-256 with canonical Maven Central, then explicitly added. The final strict full build passed. The OSV scan covers the 108 shipped runtime Maven components, not the entire build/test dependency graph.
 
 ### Recorded evidence and honest limits
 
@@ -59,7 +61,7 @@ Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10
 
 | Check | Observed result before final artifact review |
 | --- | --- |
-| Locked Rust host suite | 56 passed; external PostgreSQL fixtures separately ignored |
+| Locked Rust host suite | 57 passed on the final frozen native source; external PostgreSQL fixtures separately ignored |
 | Explicit real PostgreSQL suite | 12 passed plus real API/worker restart smoke |
 | Independent JVM/JNI | Two separate JVM executions passed, including persisted Unicode data and safe malformed-input error |
 | Concurrent first SQLite open | 100/100 independent iterations passed after bounded WAL-init retry fix |
@@ -68,7 +70,9 @@ Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10
 | Python release/inventory contracts | 11 passed at the current development checkpoint |
 | Android Kotlin/JVM/lint | Compilation passed, four JVM tests passed, debug lint passed |
 | Native libraries | Both ABIs built; independent ABI/hash/JNI/16 KB verification passed |
-| Android instrumentation and full packages | Track final results in independent review; compilation alone is not a runtime pass |
+| Android full packages | Final strict build passed: debug/unsigned release APKs, unsigned AAB and instrumentation APK |
+| Android instrumentation | Track actual execution in independent review; compilation alone is not a runtime pass |
+| Host FTS benchmark | All 1,200 exact-result checks passed; raw samples and scope limits in `../benchmarks/results/host-2026-11-28.md`; independent numerical review tracked separately |
 | Live providers, physical performance/battery, production signing/deployment | Not executed; blocking inputs and implementation gaps remain |
 
-First remote CI failed on setup defects (Docker COPY of an absent directory, health-command quoting, missing SDK tool PATH). These were fixed in source; a subsequent green run must be recorded before claiming remote CI success. Local results do not erase failed remote runs.
+First remote CI failed on setup defects (Docker COPY of an absent directory, health-command quoting, missing SDK tool PATH). These were fixed. Run `46132232765` then passed the Rust/PostgreSQL/security job and real cloud-container build; Android dependency resolution failed with Maven Central HTTP429 responses before application compilation, and runtime jobs were skipped. The next candidate adds the verified public mirror and Gradle caching. A subsequent green run must be recorded before claiming complete remote CI success. Local results do not erase failed remote runs.

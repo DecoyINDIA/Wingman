@@ -11,9 +11,10 @@ fn main() {
     let mut prior = 0;
     println!(
         "{}",
-        serde_json::json!({"kind":"environment","scope":"host_only","os":std::env::consts::OS,"arch":std::env::consts::ARCH,"seed":42,"queries_per_dataset":300,"provider_latency_included":false})
+        serde_json::json!({"kind":"benchmark_contract","benchmark":"exact_token_fts_microbenchmark","scope":"host_only","os":std::env::consts::OS,"arch":std::env::consts::ARCH,"fixture":"sequential_v2","query_formula":"(query_index * 47 + 3) % dataset_size; every sixth query is a no-hit","queries_per_dataset":300,"provider_latency_included":false,"cache_state":"same process; operating-system and SQLite caches are not flushed","timing_scope":"search_memories only; correctness checks outside measured interval"})
     );
     for size in [1000, 10_000, 50_000, 100_000] {
+        let added = size - prior;
         let indexing = Instant::now();
         let tx = db.transaction().unwrap();
         {
@@ -66,17 +67,51 @@ fn main() {
         prior = size;
         let engine = Engine::open(&path).unwrap();
         let mut samples = Vec::new();
+        let mut outcomes = std::collections::BTreeMap::<&str, u32>::new();
+        let mut query_samples = Vec::new();
         for i in 0..300 {
-            let query = if i % 6 == 0 {
-                "notpresentanywhere".to_string()
-            } else {
-                format!("topic{:06}", (i * 47 + 3) % size)
+            let fixture = (i % 6 != 0).then_some((i * 47 + 3) % size);
+            let (query, outcome) = match fixture {
+                None => ("notpresentanywhere".to_string(), "no_hit"),
+                Some(index) => (
+                    format!("topic{index:06}"),
+                    if index % 50 == 0 {
+                        "filtered_sensitive"
+                    } else if index % 20 == 1 {
+                        "filtered_expired"
+                    } else if index % 20 == 2 {
+                        "filtered_archived"
+                    } else {
+                        "eligible"
+                    },
+                ),
             };
             let start = Instant::now();
             let result = engine.search_memories(&query, 20, 0, false, at).unwrap();
-            samples.push(start.elapsed().as_secs_f64() * 1000.0);
-            assert!(result.len() <= 20);
-            for memory in result {
+            let elapsed_ms = start.elapsed().as_secs_f64() * 1000.0;
+            samples.push(elapsed_ms);
+            let expected_id = if outcome == "eligible" {
+                Some(format!("seed-{}", fixture.unwrap()))
+            } else {
+                None
+            };
+            if let Some(expected_id) = &expected_id {
+                assert_eq!(
+                    result.len(),
+                    1,
+                    "Eligible exact-token query must return its fixture: {query}"
+                );
+                assert_eq!(
+                    &result[0].id, expected_id,
+                    "Wrong exact-token fixture returned"
+                );
+            } else {
+                assert!(
+                    result.is_empty(),
+                    "Expected {outcome} to return no rows: {query}"
+                );
+            }
+            for memory in &result {
                 assert!(
                     !memory.sensitive
                         && !memory.archived
@@ -84,11 +119,14 @@ fn main() {
                 );
                 assert!(memory.content.contains(&query));
             }
+            *outcomes.entry(outcome).or_default() += 1;
+            query_samples.push(serde_json::json!({"index":i,"query":query,"expected_outcome":outcome,"expected_id":expected_id,"elapsed_ms":elapsed_ms}));
         }
-        samples.sort_by(|a, b| a.total_cmp(b));
+        let mut ordered = samples.clone();
+        ordered.sort_by(|a, b| a.total_cmp(b));
         println!(
             "{}",
-            serde_json::json!({"memories":size,"index_increment_ms":index_ms,"p50_ms":samples[149],"p95_ms":samples[284],"p99_ms":samples[296],"max_ms":samples[299],"samples_ms":samples})
+            serde_json::json!({"kind":"dataset","memories":size,"added_memories":added,"index_increment_ms":index_ms,"p50_ms":ordered[149],"p95_ms":ordered[284],"p99_ms":ordered[296],"max_ms":ordered[299],"correctness_checked":true,"expected_outcomes":outcomes,"samples_ms":samples,"query_samples":query_samples})
         );
     }
 }

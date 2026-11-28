@@ -40,3 +40,18 @@ No accessibility-service automation, always-listening microphone, unnecessary ex
 Do not post a secret or exploit against a live account in a public issue. Until an owner-designated private reporting route exists, report privately to the repository owner through an existing authorized channel. Never invent a security email address. The release gate remains closed until that route and incident owner are configured.
 
 Sources: [Android Keystore](https://developer.android.com/privacy-and-security/keystore), [Android backup](https://developer.android.com/identity/data/autobackup), [PostgreSQL RLS](https://www.postgresql.org/docs/current/ddl-rowsecurity.html), [OWASP LLM prompt injection](https://genai.owasp.org/llmrisk/llm01-prompt-injection/).
+
+
+## Implemented controls and limits (development checkpoint)
+
+- Android API keys are encrypted using Keystore-backed AES-GCM with per-record associated data. Backups are disabled; invalidated keys require reconnection. There is no embedded shared API key.
+- Device content uses app-private storage; whole-database/per-record content encryption is not implemented. No analytics/crash service or raw provider-body logging is enabled.
+- Provider transport requires approved public HTTPS endpoints, validates/pins DNS resolution, refuses redirects and ambient proxies, bounds response bodies/streams/timeouts/concurrency, and normalizes errors. Private/self-host endpoints require a separately designed trust path; the public cloud adapter does not quietly allow localhost.
+- Free-only generation requires explicit zero pricing across catalog fields. Unknown prices, paid routing and policy-held providers are refused. Non-sensitive context requires remote-AI consent; sensitive context sharing is disabled pending a separately verified downstream data policy.
+- Context is assembled from a transactional snapshot with a memory epoch. Successful memory/settings/identity mutations cancel associated in-flight work; already-transmitted external data cannot be retracted.
+- Permission checks bind tool/principal/workflow/environment/arguments/version/expiry and stop state. This is a tested primitive, not a complete single-use approval store or an enabled external tool executor. G8 remains blocked.
+- Local and cloud reminder state uses database transactions, unique occurrence identities, fenced leases and durable results. Exactly-once claims apply only to supported transactional reminder effects; arbitrary external writes are absent.
+- The cloud API is single-owner with scoped hash-checked bearer tokens and explicit deployment constraints. It is not a managed multi-tenant service; database access and operator privacy limitations are documented in CLOUD_DEPLOYMENT.
+- A fresh RustSec scan and exact-Maven OSV inventory are evidence of known published advisories at collection time, not a penetration test or security certification. Independent production security review remains mandatory.
+
+Release automation validates an owner-controlled external approval record using trusted workflow source before executing the selected candidate. Build/sign has read-only repository permissions; publication runs in a separate protected job, checks hashes/evidence, atomically creates the exact tag, and refuses to overwrite existing tag identities. Protected environment reviewers, branch/tag rules and owner keys must be configured before use; their presence is not asserted by adding workflow YAML.

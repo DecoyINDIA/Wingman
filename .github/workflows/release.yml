@@ -30,6 +30,7 @@ jobs:
     env:
       RELEASE_COMMIT: ${{ inputs.source_commit }}
       RELEASE_TAG: ${{ inputs.tag }}
+      WINGMAN_USE_CENTRAL_MIRROR: 'true'
     steps:
       - name: Validate dispatch input
         working-directory: ${{ github.workspace }}
@@ -116,6 +117,7 @@ jobs:
           os.environ['WINGMAN_ANDROID_KEYSTORE']=str(key)
           subprocess.run(['./gradlew','--no-daemon',':app:testReleaseUnitTest',':app:lintRelease',':app:assembleRelease',':app:bundleRelease',':app:runtimeDependencyInventory'],cwd='apps/android',check=True)
           subprocess.run(['python3','scripts/verify-android-native.py'],check=True)
+          subprocess.run(['python3','scripts/audit-android-dependencies.py','--inventory','apps/android/app/build/reports/dependencies/android-runtime-dependencies.json','--output','apps/android/app/build/reports/dependencies/android-maven-osv.json'],check=True)
           subprocess.run(['python3','../release-tools/scripts/prepare-release.py','--root','.','--gate',str(directory/'wingman-release-approval.json'),'--commit',os.environ['RELEASE_COMMIT'],'--tag',os.environ['RELEASE_TAG'],'--output','artifacts/official-release'],check=True)
           PY
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f

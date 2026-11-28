@@ -307,19 +307,51 @@ impl Engine {
     }
 
     pub fn pending_notifications_at(&self, at: i64) -> Result<Vec<NotificationCandidate>> {
+        let tx = self.conn.unchecked_transaction()?;
         let settings = self.settings()?;
-        let stopped: i64 = self.conn.query_row(
+        let stopped: i64 = tx.query_row(
             "SELECT value FROM metadata WHERE key='stop_epoch'",
             [],
             |r| r.get(0),
         )?;
-        if stopped != 0 || policy::notification_reason(&settings, at, 0, false)? != "eligible" {
+        let zone = jiff::tz::TimeZone::get(&settings.timezone)
+            .map_err(|_| CoreError::Invalid("Unknown time zone".into()))?;
+        let local = jiff::Timestamp::from_second(at)
+            .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
+            .to_zoned_datetime(zone.clone());
+        let start = local
+            .start_of_day()
+            .map_err(|_| CoreError::Limit)?
+            .timestamp()
+            .as_second();
+        let end = local
+            .date()
+            .tomorrow()
+            .map_err(|_| CoreError::Limit)?
+            .to_zoned_datetime(zone)
+            .map_err(|_| CoreError::Limit)?
+            .timestamp()
+            .as_second();
+        // Eligibility at creation is not a delivery-day quota. Old outbox items,
+        // a changed time zone, or a reduced limit must share today's actual allowance.
+        let delivered: u32 = tx.query_row(
+            "SELECT COUNT(*) FROM notifications WHERE delivery_outcome='posted' AND acknowledged_at>=?1 AND acknowledged_at<?2",
+            params![start, end], |r| r.get(0))?;
+        if stopped != 0
+            || policy::notification_reason(&settings, at, delivered, false)? != "eligible"
+        {
             return Ok(Vec::new());
         }
-        let mut s=self.conn.prepare("SELECT r.result FROM notifications n JOIN task_runs r ON r.id=n.id WHERE n.eligible=1 AND n.acknowledged_at IS NULL ORDER BY n.created_at,n.id LIMIT 100")?;
-        s.query_map([], |r| r.get::<_, String>(0))?
-            .map(|r| decode(r?))
-            .collect()
+        let remaining = settings.daily_notification_limit.saturating_sub(delivered);
+        let result = {
+            let mut statement = tx.prepare("SELECT r.result FROM notifications n JOIN task_runs r ON r.id=n.id WHERE n.eligible=1 AND n.acknowledged_at IS NULL ORDER BY n.created_at,n.id LIMIT ?1")?;
+            statement
+                .query_map([remaining], |r| r.get::<_, String>(0))?
+                .map(|r| decode(r?))
+                .collect::<Result<Vec<_>>>()?
+        };
+        tx.commit()?;
+        Ok(result)
     }
 
     pub fn acknowledge_notification(&mut self, id: &str, outcome: &str) -> Result<()> {

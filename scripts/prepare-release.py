@@ -95,6 +95,7 @@ def main():
         "android-sbom.cdx.json": root / "apps/android/app/build/reports/dependencies/android-runtime-sbom.cdx.json",
         "android-notices.txt": root / "apps/android/app/build/reports/dependencies/ANDROID_THIRD_PARTY_NOTICES.txt",
         "android-dependency-evidence.json": root / "apps/android/app/build/reports/dependencies/android-runtime-dependencies.json",
+        "android-maven-osv.json": root / "apps/android/app/build/reports/dependencies/android-maven-osv.json",
     }.items():
         if not source_path.is_file() or source_path.stat().st_size == 0:
             raise ValueError("Missing dependency provenance: " + name)

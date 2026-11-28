@@ -62,8 +62,12 @@ object ReminderScheduling {
         // after the worker has completed the last task, or cancel a newly created task's wake-up.
         val snapshot = repository.snapshot()
         val active = repository.tasks().filter { it.state in setOf("scheduled", "pending", "retrying", "running") }
+        // A zero daily limit requires an explicit settings change before delivery can resume.
+        // Keep the durable queue, but do not wake an otherwise idle app just to reject it again.
+        val pending = if (snapshot.settings.proactiveEnabled && snapshot.settings.dailyLimit > 0)
+            snapshot.pendingNotificationCount else 0
         val manager = WorkManager.getInstance(context)
-        if (!needsWork(active.size, snapshot.pendingNotificationCount)) {
+        if (!needsWork(active.size, pending)) {
             // Let the currently executing one-time worker finish naturally after the durable ack.
             if (!executingOneTime) manager.cancelUniqueWork(ONE_TIME_TAG).await()
             // Cancel the periodic worker last, because it may be the caller of this method.
@@ -74,7 +78,7 @@ object ReminderScheduling {
             "wingman-reminder-sweep", ExistingPeriodicWorkPolicy.KEEP,
             PeriodicWorkRequestBuilder<ReminderWorker>(15, TimeUnit.MINUTES).build()).await()
         if (fromWorker) return@withLock
-        val next = if (snapshot.pendingNotificationCount > 0) Instant.now().epochSecond
+        val next = if (pending > 0) Instant.now().epochSecond
             else active.mapNotNull { it.nextRunAt }.minOrNull() ?: return@withLock
         val delay = (next - Instant.now().epochSecond).coerceAtLeast(0)
         manager.enqueueUniqueWork(ONE_TIME_TAG, ExistingWorkPolicy.REPLACE,

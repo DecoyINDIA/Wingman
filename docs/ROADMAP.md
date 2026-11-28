@@ -2,20 +2,20 @@
 
 No calendar promise substitutes for evidence. G0 design approval authorizes implementation, not production. Incremental branches are reviewed and merged only after their relevant tests pass. Full release stays blocked until G11.
 
-| Gate | Deliverable and dependency | Acceptance proof | Initial status |
+| Gate | Deliverable and dependency | Acceptance proof | Current status |
 |---|---|---|---|
 | G0 | Repository inspection; Dot/competitor research; architecture; risks; dependencies; cost/performance/security; roadmap | independent plan review with blocking findings resolved | Passed — `reviews/G0_REVIEW.md` |
-| G1 | Native Android + Rust bridge, store/migrations, CI, errors, config | reproducible APK build, bridge roundtrip, host/Android foundation tests | Planned |
-| G2 | Shared AI gateway, two protocols, discovery, streaming/cancel, limits/errors/usage | mock contracts **and two actual authorized, terms-eligible independent provider connections** | Planned |
-| G3 | Companion/onboarding/conversations/context | identity/history survives restart and switching providers | Planned |
-| G4 | Memory lifecycle/management/knowledge/hybrid retrieval | correctness, confirmed fact protection, index deletion, persistence, representative performance | Planned |
-| G5 | Natural-language proposals, scheduling, durable runs/budgets/cancel | process kill/restart, no duplicate external effects, timezone/recurrence | Planned |
-| G6 | Authenticated cloud API/queue/worker/secrets/push/sync/self-host | device powered off during run, reconnection reconciles results, isolation evidence | Planned |
-| G7 | Proactive decision engine, events/follow-ups/control | relevant authorized updates, quiet hours/caps/dedupe/disable verified | Planned |
-| G8 | Tools and official integrations/MCP | live authorized success plus unauthorized/injection denial | Planned |
-| G9 | Voice/multimodal/documents/specialists/advanced routing | real device usability, interruption, bounded collaboration, no core regression | Planned |
-| G10 | Product, security, accessibility/performance/battery | agreed real device targets, measured battery, recovery/security review | Planned |
-| G11 | Signed APK/AAB, hosted service, documentation/SBOM/release | all 23 scenarios + independent verification; owner publication inputs | Planned |
+| G1 | Native Android + Rust bridge, store/migrations, CI, errors, config | reproducible APK build, bridge roundtrip, host/Android foundation tests | Building/verification in progress — actual native libraries and packages built; final runtime/CI pending |
+| G2 | Shared AI gateway, two protocols, discovery, streaming/cancel, limits/errors/usage | mock contracts **and two actual authorized, terms-eligible independent provider connections** | Partial protocols tested; blocked on two live eligible providers and remaining capabilities |
+| G3 | Companion/onboarding/conversations/context | identity/history survives restart and switching providers | Partial identity/history/context implemented; native/live-switch acceptance pending |
+| G4 | Memory lifecycle/management/knowledge/hybrid retrieval | correctness, confirmed fact protection, index deletion, persistence, representative performance | Manual lifecycle/FTS tested; semantic extraction/consolidation/knowledge incomplete |
+| G5 | Natural-language proposals, scheduling, durable runs/budgets/cancel | process kill/restart, no duplicate external effects, timezone/recurrence | Durable once/daily reminders tested; general workflows and device lifecycle pending |
+| G6 | Authenticated cloud API/queue/worker/secrets/push/sync/self-host | device powered off during run, reconnection reconciles results, isolation evidence | Single-user reminder server tested; Android sync/FCM/context/cloud acceptance incomplete |
+| G7 | Proactive decision engine, events/follow-ups/control | relevant authorized updates, quiet hours/caps/dedupe/disable verified | Deterministic notification policy tested; autonomous relevance/follow-ups incomplete |
+| G8 | Tools and official integrations/MCP | live authorized success plus unauthorized/injection denial | Policy primitive tested; integrations/tools/executor incomplete |
+| G9 | Voice/multimodal/documents/specialists/advanced routing | real device usability, interruption, bounded collaboration, no core regression | Planned — advanced interaction not implemented |
+| G10 | Product, security, accessibility/performance/battery | agreed real device targets, measured battery, recovery/security review | Blocked — representative device/performance/battery/upgrade evidence absent |
+| G11 | Signed APK/AAB, hosted service, documentation/SBOM/release | all 23 scenarios + independent verification; owner publication inputs | Blocked — full scope, independent production review and owner inputs absent |
 
 ## Coherent implementation increments
 

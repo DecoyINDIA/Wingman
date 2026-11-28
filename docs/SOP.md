@@ -21,4 +21,14 @@
 
 ## Downloads integration
 
-The canonical release owns immutable assets and a machine-readable `release-manifest.json`. Xolver resolves the latest verified stable release of `DecoyINDIA/Wingman`, validates schema/channel/platform/checksums and links to those assets. Draft/prerelease/development artifacts must not replace stable downloads. The publisher updates code/tag/release once; the website discovers that release. Metadata format and validation script must be tested before launch.
+The canonical release owns immutable assets and a machine-readable `release-manifest.json`. A future Xolver entry should resolve the latest verified stable release of `DecoyINDIA/Wingman`, validates schema/channel/platform/checksums and links to those assets. Draft/prerelease/development artifacts must not replace stable downloads. The publisher updates code/tag/release once; the website can discover that release. The metadata contract is implemented and tested, but no Xolver download entry or production release has been published.
+
+
+## Current commands and implementation locations
+
+- Providers: `crates/wingman-providers`; add adversarial HTTP/SSE fixtures in its transport tests. Production constructors must retain eligibility, pricing, endpoint and secret protections. A synthetic adapter test does not authorize live personal data.
+- Memory/tasks: `crates/wingman-core`; tests in `tests/state.rs` and reviewer-owned `tests/independent/core.rs`. Coordinate schema changes with Android/FFI DTOs and export. For SQLite dependency upgrades rerun concurrent initialization, FTS deletion, restart and pagination tests.
+- Android: run the Gradle wrapper from `apps/android`; native build scripts reject stale hashes and invalid ABIs. Never hand-edit provenance. Full verification and explicit emulator commands are in TESTING.
+- Cloud: `python3 scripts/test-cloud-local.py` uses a disposable PostgreSQL cluster. Do not point test suites at production. Test container builds separately from host binary behavior.
+- Dependencies: regenerate Cargo and Android inventories, run RustSec/OSV, review changed notices and commit locked/checksummed dependency inputs. A newly collected checksum establishes a baseline; it does not independently authenticate a package.
+- Releases: use the protected dispatch workflow only after RELEASE prerequisites. The external approval must cover the exact source and tag; never change the checked-in blocked gate just to make a build publish. If tag creation succeeds but publication fails, inspect the draft/tag/assets and reconcile explicitly; never force-replace an official identity.

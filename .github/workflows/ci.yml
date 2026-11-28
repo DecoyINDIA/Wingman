@@ -1,7 +1,7 @@
 name: Verified development build
 on:
   push:
-    branches: [main, 'feat/**', 'fix/**']
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
@@ -15,14 +15,14 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17.12-bookworm
         env:
           POSTGRES_PASSWORD: ephemeral_ci_only
           POSTGRES_USER: wingman
           POSTGRES_DB: wingman_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd 'pg_isready -U wingman -d wingman_test'
+          --health-cmd "pg_isready -U wingman -d wingman_test"
           --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -46,6 +46,12 @@ jobs:
         run: |
           cargo install cargo-audit --version 0.23.0 --locked
           cargo audit --deny warnings
+          python3 scripts/make-cargo-sbom.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: wingman-cargo-evidence-${{ github.sha }}
+          path: artifacts/sbom/
+          if-no-files-found: error
   android:
     runs-on: ubuntu-24.04
     timeout-minutes: 45
@@ -64,6 +70,7 @@ jobs:
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a
         with:
           key: android-native
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4
       - name: Install pinned SDK components
         run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
       - name: Verify Gradle wrapper
@@ -71,7 +78,7 @@ jobs:
           echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
       - name: Native engine, Android tests, lint and development artifacts
         working-directory: apps/android
-        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest :app:runtimeDependencyInventory
       - name: Android package checks
         run: |
           python3 scripts/verify-android-native.py
@@ -88,6 +95,46 @@ jobs:
             apps/android/app/build/outputs/apk/androidTest/debug/*.apk
             apps/android/app/build/generated/native/provenance.json
             apps/android/app/build/reports/
+  android-runtime:
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 36]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: wingman-development-${{ github.sha }}
+          path: artifacts/android
+      - name: Enable hardware virtualization for the test runner
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@4c44018e59b437e86cdfc41da381398f93ed8808 # v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir artifacts/android --output artifacts/android-runtime
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wingman-android-runtime-api${{ matrix.api }}-${{ github.sha }}
+          path: artifacts/android-runtime/
+          if-no-files-found: error
   cloud-container:
     runs-on: ubuntu-24.04
     timeout-minutes: 30

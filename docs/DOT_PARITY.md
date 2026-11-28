@@ -95,43 +95,55 @@ The implementation approaches below are proposed Wingman decisions, not reverse-
 
 ## Delivery evidence ledger
 
-All initial rows intentionally remain planned. Update each row only when the named evidence exists in the repository or an accessible CI/device report. A review of this plan does not promote implementation status.
+Updated 2026-11-28 after the host implementation review. **No row below claims complete functional parity or production acceptance.** `Tested — partial` identifies an implemented and exercised subset; the original acceptance criterion above remains open unless explicitly satisfied. Android fixture source, compilation and a host server test do not establish installed-device behavior, live-provider eligibility or phone-off synchronization.
+
+Evidence keys used below:
+
+- **H01:** [core persistence/memory/context contracts](../crates/wingman-core/tests/state.rs).
+- **H02:** [six independently authored core regressions](../tests/independent/core.rs), including concurrent initialization, sensitivity edits, pagination/export, stale reminder leases and budget replay/overshoot.
+- **H03:** [schedule fixtures](../crates/wingman-core/src/schedule.rs) and [permission/notification policy fixtures](../crates/wingman-core/src/policy.rs).
+- **F01:** [Rust bridge tests](../crates/wingman-ffi/src/lib.rs) and [two-process host JNI fixture](../tests/independent/jni-smoke/NativeCore.java).
+- **P01:** [provider HTTP contract tests](../crates/wingman-providers/src/transport_tests.rs), [protocol parsing](../crates/wingman-providers/src/protocol.rs) and [fragmented SSE tests](../crates/wingman-providers/src/sse.rs); synthetic servers, no live provider keys.
+- **C01:** [12 PostgreSQL contracts](../services/api/tests/postgres.rs) and [actual API/worker process smoke](../scripts/test-cloud-local.py).
+- **A01:** [Android instrumentation fixtures](../apps/android/app/src/androidTest/java/io/wingman/app/core) are authored; installed-device execution and physical-device acceptance are not established by this ledger update.
+- **B01:** [host memory benchmark](../crates/wingman-core/benches/memory.rs) and [performance measurement contract](PERFORMANCE.md); authored measurement code is not a passing performance claim.
+- **I01:** [Independent implementation review by GPT-6.2 Sol](reviews/IMPLEMENTATION_REVIEW.md), host commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10`. It records 56 host tests, 12 real PostgreSQL tests, process smoke and two-process JNI persistence. Its scope is a development foundation; G2/G6/G8/G10/G11 remain blocked. Subsequent Android/build/package changes require their own evidence.
 
 | Capability IDs | Implementation status | Test evidence | Independent verification |
 | --- | --- | --- | --- |
-| DP01 | Planned | None — not executed | Pending |
-| DP02 | Planned | None — not executed | Pending |
-| DP03 | Planned | None — not executed | Pending |
-| DP04 | Planned | None — not executed | Pending |
-| DP05 | Planned | None — not executed | Pending |
-| DP06 | Planned | None — not executed | Pending |
-| DP07 | Planned | None — not executed | Pending |
-| DP08 | Planned | None — not executed | Pending |
-| DP09 | Planned | None — not executed | Pending |
-| DP10 | Planned | None — not executed | Pending |
-| DP11 | Planned | None — not executed | Pending |
-| DP12 | Planned | None — not executed | Pending |
-| DP13 | Planned | None — not executed | Pending |
-| DP14 | Planned | None — not executed | Pending |
-| DP15 | Planned | None — not executed | Pending |
-| DP16 | Planned | None — not executed | Pending |
-| DP17 | Planned | None — not executed | Pending |
-| DP18 | Planned | None — not executed | Pending |
-| DP19 | Planned | None — not executed | Pending |
-| DP20 | Planned | None — not executed | Pending |
-| DP21 | Planned | None — not executed | Pending |
-| DP22 | Planned | None — not executed | Pending |
-| DP23 | Planned | None — not executed | Pending |
-| DP24 | Planned — future adapter | None — not executed | Pending |
-| DP25 | Planned — future optional capability | None — not executed | Pending |
-| DP26 | Planned | None — not executed | Pending |
-| DP27 | Planned | None — not executed | Pending |
-| DP28 | Planned | None — not executed | Pending |
-| DP29 | Planned | None — not executed | Pending |
-| DP30 | Planned | None — not executed | Pending |
-| DP31 | Planned | None — not executed | Pending |
-| DP32 | Planned | None — not executed | Pending |
-| DP33 | Planned | None — not executed | Pending |
+| DP01 | Tested — partial: stored identity, name, personality and instructions; native onboarding/settings exist. Avatar and live provider-switch journey remain open. | H01 reopen contract; F01 Unicode identity persisted across two JVM processes. A01 device journey pending. | I01 verifies host persistence only; full criterion pending. |
+| DP02 | Tested — partial: permanent instructions stored apart from deterministic grants. Settings UI exists; no live approval/tool workflow. | H01/F01 persistence; H03 argument/principal/version/expiry policy tests. | I01 host subset verified; external-content/action acceptance pending. |
+| DP03 | Tested — partial: durable reminder definitions, run state and results. General goals/responsibilities and autonomous workflows remain planned. | H02 reminder recovery; C01 durable runs/results and restart smoke. | I01 reminder subset verified; ongoing-responsibility parity pending. |
+| DP04 | Tested — partial: bounded lexical context assembly excludes sensitive, expired and unrelated memory in fixtures; provider-independent history storage. | H01 context filtering; H02 sensitivity regression; P01 bounded request/stream contracts. | I01 deterministic host subset verified; live transmission/relevance journeys pending. |
+| DP05 | Tested — partial: typed local memory, provenance/confidence, confirmation, versioned edit, pin/archive/expiry, FTS and export. Autonomous extraction/consolidation remain planned. | H01 persistence, correction/deletion and no automatic confirmed-fact replacement; H02 explicit sensitivity changes. | I01 local host subset verified; full lifecycle/Android acceptance pending. |
+| DP06 | Tested — partial: authenticated single-owner reminder API/worker, durable PostgreSQL results and cursor sync API. No Android cloud connection or push. | C01 worker executes while API is stopped; restart returns one result without duplicate internal effect. | I01 service subset verified; actual phone-off/reconnect G6 scenario pending. |
+| DP07 | Tested — partial: bounded natural-language once/daily reminders, IANA zones, persistence, pause/cancel and lease recovery. Weekly/conditional schedules absent. | H03 daily/DST/parser fixtures; H02 reminder recovery; C01 recurring/cloud state contracts. A01 WorkManager execution pending. | I01 host once/daily subset verified; original weekly and device criteria unmet. |
+| DP08 | Planned — integration event monitoring/webhooks absent. | None for monitor/event behavior. | Pending. |
+| DP09 | Planned — proactive research and authorized web tools absent. | Permission primitives have H03 tests; no research execution evidence. | Pending for this capability. |
+| DP10 | Planned — adaptive goal follow-up and persisted model-selected next-check decisions absent. | Fixed reminder dispatch exists, but does not test adaptive follow-up. | Pending. |
+| DP11 | Planned — specialists and delegated multi-agent execution absent. | None for delegation/budget propagation. | Pending. |
+| DP12 | Tested — partial: cloud definition edits/version checks fence obsolete reminder leases and preserve pause. No recipient-changing tool workflow. | C01 paused/terminal edits and stale completion rejection. | I01 cloud reminder subset verified; external-write steering criterion pending. |
+| DP13 | Tested — partial: deterministic grants bind tool/principal/workflow/arguments/permission version/expiry; paid generation denied. Real tool registry/approval execution absent. | H03 grant mismatch/expiry and canonical payload tests; P01 policy-before-network fixtures. | I01 policy primitives verified; G8 execution-boundary acceptance pending. |
+| DP14 | Planned — OAuth integrations and queued-action revocation absent. Provider credential disconnect is a separate implemented scope. | No integration revocation tests. | Pending. |
+| DP15 | Planned — browser worker, login handoff and takeover absent. | None. | Pending. |
+| DP16 | Tested — partial: durable reminder/activity records, normalized provider failures and cloud run/result journal. Native Activity/Tasks screens exist; no tools/approval history. | H01 interrupted-message recovery; H02 reminder result state; C01 history/sync. | I01 host backing verified; Android navigation and full blocking-state UX pending. |
+| DP17 | Tested — partial: task pause/cancel and persistent local/server emergency-stop mechanisms. No coordinated Android-to-server stop UI or delegated children. | H02 lease fencing; H03 stop policy; C01 stop survives durable state and blocks dispatch/claim/completion. | I01 reminder stop scope verified; cross-device/full workflow scope pending. |
+| DP18 | Planned — voice input/TTS/calling absent; UI discloses unavailability. | None for voice/audio/permission scenarios. | Pending. |
+| DP19 | Planned — cross-channel clients and audience-scoped sharing absent. | Local identity persistence does not establish cross-channel disclosure controls. | Pending. |
+| DP20 | Planned — photo/file ingestion, vision and document analysis absent. Local export via document picker is a different capability. | None for attachment parsing/sharing. | Pending. |
+| DP21 | Tested — partial: reminder notification eligibility, deduplication, quiet hours and pending-delivery records. Goal/news relevance and category controls remain open. | H03 notification gates; H02 pending notification survives restart. A01 actual notification/denial journeys pending. | I01 deterministic host subset verified; installed Android attention behavior pending. |
+| DP22 | Tested — partial: reminder receipts require authoritative run state; failed/truncated AI streams do not emit successful stream completion. General goal/artifact verification absent. | H02 stale run completion rejection; P01 stream errors/truncation; C01 fenced result commit. | I01 host primitives verified; full goal-verification criterion pending. |
+| DP23 | Tested — partial: local memory inspect/edit/delete/export and FTS removal/tombstones; bridge cancels store requests on memory change. No remote memory synchronization. | H01 deletion removes retrieval/export; H02 explicit sensitivity and complete export; F01 bridge contracts. | I01 local host subset verified; queued live request and replica non-resurrection acceptance pending. |
+| DP24 | Planned — future optional desktop adapter; no device-control claim or unrestricted shell exposed. | No pairing/revocation implementation tests. | Pending; capability unavailable. |
+| DP25 | Planned — optional outbound calling; not advertised as available. User-started voice is also pending. | No calling/voice evidence. | Pending; not used to claim parity. |
+| DP26 | Tested — partial: native Gemini and OpenAI-compatible HTTP/SSE adapters; OpenRouter zero-price policy route, BYOK/Keystore UI and provider-independent storage. Gemini consumer generation held; generic unknown-price generation blocked. | P01 29 synthetic protocol/HTTP tests; H01/F01 continuity. No actual provider keys or two eligible live connections. | I01 protocol/security subset verified; G2 and live switching remain blocked. |
+| DP27 | Tested — partial: structured filters and FTS retrieval; benchmark code for progressive data sets. Embeddings, semantic ranking and model migration absent. | H01 retrieval/correction; H02 sensitivity; B01 authored, performance result tracked separately. | I01 host correctness subset verified; full relevance/performance/embedding criterion unmet. |
+| DP28 | Tested — partial: deterministic quiet-hour, duplicate and daily-cap decisions, pending notification acknowledgment. Travel/concurrent installed-device acceptance open. | H03 caps/midnight fixtures; H02 pending-delivery restart; A01 execution pending. | I01 host policy subset verified; complete time-zone/concurrency matrix pending. |
+| DP29 | Tested — partial: unknown/paid prices rejected before generation, zero-price constraints/no fallback, durable budget replay/overshoot guards. Paid generation remains disabled. | P01 free-price catalog/limits/rate-limit fixtures; H02 reservation replay and overshoot freeze. No live billing/account verification. | I01 deterministic enforcement verified; account quota/cost/parallel paid dispatch acceptance pending. |
+| DP30 | Tested — partial: local source/runtime plus standalone single-owner reminder server and deployment recipe. Integrated hybrid mode/on-device inference absent. | C01 real host PostgreSQL/API/worker; Docker runtime and Android connection not established here. | I01 host server verified; deployment/container and end-user mode acceptance pending. |
+| DP31 | Implemented — benchmark definitions and host/native measurement fixtures; no representative-device performance/battery acceptance. | B01 and A01 measurement sources; host results, package size and device runs must be recorded separately. | I01 explicitly excludes Android performance/battery; G10 pending. |
+| DP32 | Implemented — partial: separate native conversation/task/activity surfaces with host-backed reminder state. Usability and process-restored navigation unverified. | H01/H02/C01 backing state tests; no installed UI journey evidence in this update. | I01 host backing only; full user-journey criterion pending. |
+| DP33 | Tested — partial: deterministic workflow/principal grant checks and bounded provider/server operations. No specialists, sandbox or multi-tenant service. | H03 scope checks; P01 resource/egress tests; C01 single-owner auth/lease tests. | I01 limited primitives verified; specialist and tenant isolation criterion remains pending. |
 
 ## Maintenance rules
 

@@ -231,23 +231,31 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
         }
     }
     fun loadMoreMemories() = action {
-        val memories = repo.memories(state.value.memoryQuery, state.value.memories.size)
-        state.update { it.copy(memories = (it.memories + memories).distinctBy(Memory::id), moreMemories = memories.size == 50) }
+        val query = state.value.memoryQuery
+        val memories = repo.memories(query, state.value.memories.size)
+        state.update { if (it.memoryQuery != query) it else it.copy(
+            memories = (it.memories + memories).distinctBy(Memory::id), moreMemories = memories.size == 50) }
     }
     fun saveMemory(existing: Memory?, content: String, kind: String, sensitive: Boolean, pinned: Boolean, expiresAt: Long? = null) = action {
+        searchJob?.cancel()
         val json = existing?.saveJson() ?: JSONObject().put("source", "user").put("confidence", 1.0)
             .put("confirmed", true).put("archived", false)
         json.put("content", content.trim()).put("kind", kind).put("sensitive", sensitive)
             .put("pinned", pinned).put("expires_at", expiresAt ?: JSONObject.NULL)
         repo.saveMemory(json)
-        val memories = repo.memories(state.value.memoryQuery)
-        state.update { it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory saved.") }
+        val query = state.value.memoryQuery
+        val memories = repo.memories(query)
+        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory saved.") else
+            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory saved.") }
         reload()
     }
     fun deleteMemory(memory: Memory) = action {
+        searchJob?.cancel()
         repo.deleteMemory(memory)
-        val memories = repo.memories(state.value.memoryQuery)
-        state.update { it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory deleted from this device.") }
+        val query = state.value.memoryQuery
+        val memories = repo.memories(query)
+        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory deleted from this device.") else
+            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory deleted from this device.") }
         reload()
     }
     fun proposeTask(text: String) = action {

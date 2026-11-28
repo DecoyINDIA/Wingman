@@ -25,6 +25,17 @@ class ReminderWorkManagerTest {
         val manager = WorkManager.getInstance(context)
         assertTrue(manager.getWorkInfosForUniqueWork("wingman-reminder-sweep")
             .get(30,TimeUnit.SECONDS).any { !it.state.isFinished })
+        val task = repository.tasks().single { it.nextRunAt == proposal.nextRunAt }
+        repository.setTaskState(task.id, "pause")
+        ReminderScheduling.reconcile(context, repository)
+        assertTrue(manager.getWorkInfosForUniqueWork("wingman-reminder-sweep")
+            .get(30, TimeUnit.SECONDS).all { it.state.isFinished })
+        assertTrue(manager.getWorkInfosForUniqueWork(ReminderScheduling.ONE_TIME_TAG)
+            .get(30, TimeUnit.SECONDS).all { it.state.isFinished })
+        repository.setTaskState(task.id, "resume")
+        ReminderScheduling.reconcile(context, repository)
+        assertTrue(manager.getWorkInfosForUniqueWork("wingman-reminder-sweep")
+            .get(30, TimeUnit.SECONDS).any { !it.state.isFinished })
         repository.runDue(proposal.nextRunAt + 1).filter { it.eligible }.forEach {
             repository.acknowledgeNotice(it.id,"permission_denied")
         }

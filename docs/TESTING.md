@@ -7,3 +7,68 @@ Required suites: Rust domain/migrations/memory/permission/budget/task-recovery/n
 Use fixed clocks and seeds for deterministic core cases. Include DST gaps/folds, Unicode, malformed/oversized model output, revoked permissions between plan/execution, database reopen, task crash windows, duplicate message/occurrence IDs, stale version writes and unavailable networks. A model answer asserting completion does not satisfy result verification.
 
 Store reproducible commands, source SHA, toolchain/OS/device IDs, sample sizes, raw results and reviewer scope. A skipped test must name the missing prerequisite and cannot count toward a passing gate. The reviewer works independently, preferably using another model, and reports defects before approving. G0 review is only a plan review; G11 needs production evidence.
+
+
+## Reproducing the current foundation
+
+Toolchain: Rust 1.100.1 (pinned), JDK21, Gradle8.13 (wrapper/distribution checksums), Android SDK36/build-tools36.0.0, NDK28.2.13676358. Product minimum API26; packaged ABIs ARM64 and x86-64. Configure `JAVA_HOME` and `ANDROID_HOME` for local installations. Never disable TLS verification to work around a development proxy; use a trusted CA store.
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --locked --workspace --all-targets -- -D warnings
+cargo test --locked --workspace --lib --bins --tests
+python3 -m unittest discover -s tests/release -p 'test_*.py'
+python3 scripts/check-source.py
+cargo install cargo-audit --version 0.23.0 --locked
+cargo audit --deny warnings
+python3 scripts/make-cargo-sbom.py
+```
+
+The ordinary Cargo test invocation deliberately skips database tests without an explicit isolated test database. They must be run separately, never counted as passing because Cargo reports them ignored. For a disposable local PostgreSQL installation:
+
+```sh
+PG_BINDIR=/absolute/path/to/postgresql/bin python3 scripts/test-cloud-local.py
+```
+
+The helper initializes a temporary loopback-only test database, runs the 12 PostgreSQL contracts, starts real API/worker processes, stops the API while the worker executes, restarts it, verifies result synchronization and duplicate prevention, tests orderly SIGTERM, then stops/removes its own fixture. It does not connect to a production database. For CI's explicitly disposable service, set `WINGMAN_TEST_DATABASE_URL` and run `cargo test --locked -p wingman-service --test postgres -- --ignored --test-threads=1`.
+
+### Android builds
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android
+sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+cd apps/android
+./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest :app:runtimeDependencyInventory
+```
+
+`buildNative` builds both real Rust targets. `verifyNative` compares source digest, ABI, library hashes, JNI exports and 16 KB ELF segments before packaging. `-PskipNativeBuild=true` is only a development shortcut: stale/missing native provenance still prevents packaging. After source/lock/bridge changes, rebuild; never edit provenance to bypass the gate.
+
+Outputs under `apps/android/app/build/outputs`: debug installable APK, unsigned release APK/AAB without production credentials, and test APK. `build/generated/native/provenance.json` binds native inputs and outputs. Runtime dependency inventory/notices are in `build/reports/dependencies`.
+
+Run the packaged tests against an explicitly disposable emulator (the script clears only the selected emulator's development app data):
+
+```sh
+python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir apps/android/app/build/outputs --output artifacts/android-runtime
+```
+
+It refuses physical targets/multiple devices, installs both actual APKs, requires at least seven completed instrumentation tests, checks launch success, and captures results, logcat and a screenshot. Tests cover real JNI, Unicode identity/reopen, memory deletion, stable pagination, Keystore encryption and WorkManager removal after pause/completion. Diagnostic JNI timings are emulator correctness evidence, not physical performance approval. CI runs API26 and API36 separately after APK compilation to avoid emulator/compiler contention.
+
+### Recorded evidence and honest limits
+
+Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10`; reviewed follow-ups are recorded in `reviews/IMPLEMENTATION_REVIEW.md`.
+
+| Check | Observed result before final artifact review |
+| --- | --- |
+| Locked Rust host suite | 56 passed; external PostgreSQL fixtures separately ignored |
+| Explicit real PostgreSQL suite | 12 passed plus real API/worker restart smoke |
+| Independent JVM/JNI | Two separate JVM executions passed, including persisted Unicode data and safe malformed-input error |
+| Concurrent first SQLite open | 100/100 independent iterations passed after bounded WAL-init retry fix |
+| Rust formatting and all-target clippy | Passed |
+| RustSec audit | 0 vulnerabilities, 0 warnings; 1,571-advisory database commit recorded in inventory provenance |
+| Python release/inventory contracts | 11 passed at the current development checkpoint |
+| Android Kotlin/JVM/lint | Compilation passed, four JVM tests passed, debug lint passed |
+| Native libraries | Both ABIs built; independent ABI/hash/JNI/16 KB verification passed |
+| Android instrumentation and full packages | Track final results in independent review; compilation alone is not a runtime pass |
+| Live providers, physical performance/battery, production signing/deployment | Not executed; blocking inputs and implementation gaps remain |
+
+First remote CI failed on setup defects (Docker COPY of an absent directory, health-command quoting, missing SDK tool PATH). These were fixed in source; a subsequent green run must be recorded before claiming remote CI success. Local results do not erase failed remote runs.

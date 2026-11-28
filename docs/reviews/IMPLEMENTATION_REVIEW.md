@@ -1,0 +1,32 @@
+# Independent development foundation review
+
+**Host development foundation verified on 2026-11-28. Production release remains blocked.** Independent reviewer GPT-6.2 Sol reviewed the implementation separately from the implementation agents. [The G0 plan review](G0_REVIEW.md) records approval before application code was written.
+
+The independently tested host source is canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10`, tree `83972a5e0ce1c7bd564719253e2335152811b02a`. The local test checkpoint `490621da2f182d715ed86439f4d12ffcfac45c48` had the same tree. `Cargo.lock` SHA-256 is `f5cb61df45f2eeb066a3afa208beab46a9eec71c49bf0f0a848f7f7a2574e955`. Tests ran on Linux x86-64 with Rust 1.100.1, OpenJDK 21.0.13.1 and disposable PostgreSQL 17.12.
+
+## Independently executed evidence
+
+| Check | Result | Scope |
+| --- | --- | --- |
+| `cargo test --locked --workspace --lib --bins --tests` | **56 passed** | 18 core tests including six independent regressions, two Rust bridge tests, 29 synthetic provider protocol/loopback HTTP tests, seven cloud host tests. Database tests ran separately. |
+| `python3 scripts/test-cloud-local.py --pg-bindir <postgres-17-bin>` | **12 PostgreSQL tests and process smoke passed** | Real temporary PostgreSQL, Axum and worker processes. The worker persisted one reminder while the API was stopped. The restarted API returned that result through sync and a restarted worker kept the result count at one. API and worker exited cleanly on SIGTERM. |
+| `cargo build --locked -p wingman-ffi` and [host JNI fixture](../../tests/independent/jni-smoke/NativeCore.java) | **Passed in two JVM processes** | Loaded the actual Linux JNI shared library, saved a Unicode companion identity, reopened its SQLite store from a second JVM and checked malformed-input redaction. |
+| `python3 scripts/verify-android-native.py` with NDK `28.2.13676358` | **Passed for both Android ABIs** | Real `arm64-v8a` (5,893,960 bytes) and `x86_64` (6,348,584 bytes) Rust libraries matched their source manifest and hashes. JNI exports and 16 KiB ELF load alignment passed. Native source digest `63ee315870c9d5d959bf111103df2361830543ce0b017dda3db9132a73860e09`. |
+| `cargo audit --deny warnings --no-fetch` | **Passed** | 246 resolved crates checked against 1,571 local RustSec advisories. The lock uses the updated SQLite dependency and Jiff for time-zone support. |
+| `cargo fmt --all -- --check` and `git diff --check` | **Passed** | Formatting and changed-text checks on the tested source. |
+| `cargo clippy --locked --workspace --all-targets -- -D warnings` | **Passed** | The locked host workspace, including service and test targets. |
+| `python3 -m unittest discover -s tests/release -p 'test_*.py'` and `python3 scripts/check-source.py` | **Four tests and source scan passed** | Release contract validation and committed-source pattern checks. A full security review remains a separate gate. |
+
+The PostgreSQL tests cover authenticated JSON requests, migration integrity, concurrent idempotent creation and claims, lease expiration during lock waits, bounded recovery, paused edits, stop and resume, ordered synchronization, and content deletion with replay prevention. The process smoke used a temporary cluster on loopback and removed it after the run. [PostgreSQL fixtures](../../services/api/tests/postgres.rs) · [Process smoke](../../scripts/test-cloud-local.py)
+
+## Review findings resolved in the host candidate
+
+- A concurrent first-open test originally failed with a SQLite busy error. The core now rechecks schema version under its migration lock and retries journal initialization with a bounded delay. The six-caller regression passed 100 fresh repetitions against the audited lock.
+- Duplicate memory creation formerly discarded changed sensitivity and provenance. The store now requires an explicit versioned edit and excludes sensitive memories from inference in this development build. Export uses its own guarded bounds and includes conversations outside the UI list limit. Message pagination uses the stored sequence and supports rows created without a populated cursor.
+- Local completion now relies on the authoritative run and task, fences expired leases and retains a pending notification through restart. Paid reservation replay fails, and overshoot freezes future reservations. Paid provider generation is disabled in this build.
+- The provider boundary denies unknown price and paid generation, holds Gemini consumer inference, exposes normalized rate-limit metadata, restricts known origins, and blocks redirects and inherited proxies. The router's request uses zero price limits and disables fallback. Live billing, account eligibility and downstream data handling remain unverified.
+- Cloud edits preserve pause and fence obsolete runs. Terminal edits fail until a new task is explicitly created. Completion uses the database occurrence and rechecks the clock after locking. Cloud integration tests verify that authenticated requests, the database and worker all enforce these invariants.
+
+## Remaining evidence
+
+Android package, instrumentation and physical-device checks are tracked separately. This host review covers deterministic core behavior, Linux JNI, provider protocol contracts and a single-owner reminder server. G2 requires two terms-eligible live provider connections plus free-account proof. G6 requires deployed, credential-scoped workflows and an Android phone-off/reconnect demonstration with result sync. G8 requires authorization at real tool execution and external effect reconciliation. G10 requires actual Android performance, battery and upgrade/restore measurements. G11 remains blocked pending those gates, official owner signing and publisher inputs, complete feature acceptance and independent production security review of the exact candidate. [Release checklist](../RELEASE.md) · [All release scenarios](../ROADMAP.md)

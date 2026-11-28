@@ -1,0 +1,201 @@
+name: Publish independently approved release
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact independently approved main-branch commit (40 lowercase hex characters)
+        type: string
+        required: true
+      tag:
+        description: Approved stable semantic version tag (vMAJOR.MINOR.PATCH)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: wingman-production-release
+  cancel-in-progress: false
+jobs:
+  build-release:
+    if: github.repository == 'DecoyINDIA/Wingman' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: production
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: source
+    env:
+      RELEASE_COMMIT: ${{ inputs.source_commit }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - name: Validate dispatch input
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          import os,re
+          assert re.fullmatch(r'[0-9a-f]{40}',os.environ['RELEASE_COMMIT']), 'Exact source commit required'
+          assert re.fullmatch(r'v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)',os.environ['RELEASE_TAG']), 'Stable version required'
+          PY
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: source
+          ref: ${{ inputs.source_commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify exact source and external production approval
+        env:
+          WINGMAN_RELEASE_APPROVAL_JSON: ${{ secrets.WINGMAN_RELEASE_APPROVAL_JSON }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor "$RELEASE_COMMIT" origin/main
+          python3 - <<'PY'
+          import json,os,pathlib,subprocess,sys
+          sys.path.insert(0,str(pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/scripts'))
+          from release_contract import validate_gate,verify_evidence_files
+          path=pathlib.Path(os.environ['RUNNER_TEMP'])/'wingman-release-approval.json'
+          raw=os.environ['WINGMAN_RELEASE_APPROVAL_JSON']
+          assert raw and len(raw)<262144, 'Protected production approval is missing or too large'
+          gate=json.loads(raw)
+          validate_gate(gate,os.environ['RELEASE_COMMIT'],os.environ['RELEASE_TAG'])
+          verify_evidence_files(gate,pathlib.Path.cwd())
+          with open(path,'x',opener=lambda p,f:os.open(p,f,0o600)) as out: out.write(raw)
+          runs=json.loads(subprocess.check_output(['gh','api',f"repos/DecoyINDIA/Wingman/actions/workflows/ci.yml/runs?head_sha={os.environ['RELEASE_COMMIT']}&event=push&per_page=20"]))['workflow_runs']
+          assert any(r['conclusion']=='success' and r['head_branch']=='main' for r in runs), 'Successful main CI for exact commit required'
+          gate=json.loads(raw)
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('WINGMAN_VERSION_NAME='+os.environ['RELEASE_TAG'][1:]+'\n')
+              out.write('WINGMAN_VERSION_CODE='+str(gate['version_code'])+'\n')
+          PY
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: '1.100.1'
+          components: rustfmt, clippy
+          targets: aarch64-linux-android, x86_64-linux-android
+      - name: Install pinned build tools
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+          cargo install cargo-audit --version 0.23.0 --locked
+      - name: Recheck source and record dependency evidence
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace --lib --bins --tests
+          python3 -m unittest discover -s tests/release -p 'test_*.py'
+          python3 scripts/check-source.py
+          python3 scripts/make-cargo-sbom.py
+      - name: Build and verify owner-signed packages
+        env:
+          WINGMAN_ANDROID_KEYSTORE_BASE64: ${{ secrets.WINGMAN_ANDROID_KEYSTORE_BASE64 }}
+          WINGMAN_ANDROID_STORE_PASSWORD: ${{ secrets.WINGMAN_ANDROID_STORE_PASSWORD }}
+          WINGMAN_ANDROID_KEY_ALIAS: ${{ secrets.WINGMAN_ANDROID_KEY_ALIAS }}
+          WINGMAN_ANDROID_KEY_PASSWORD: ${{ secrets.WINGMAN_ANDROID_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64,os,pathlib,subprocess
+          for name in ('WINGMAN_ANDROID_KEYSTORE_BASE64','WINGMAN_ANDROID_STORE_PASSWORD','WINGMAN_ANDROID_KEY_ALIAS','WINGMAN_ANDROID_KEY_PASSWORD'):
+              assert os.environ.get(name), 'Protected signing input missing: '+name
+          directory=pathlib.Path(os.environ['RUNNER_TEMP'])
+          key=directory/'wingman-owner-signing.jks'
+          data=base64.b64decode(os.environ['WINGMAN_ANDROID_KEYSTORE_BASE64'],validate=True)
+          assert 0<len(data)<1048576, 'Invalid signing store size'
+          with open(key,'xb',opener=lambda p,f:os.open(p,f,0o600)) as out: out.write(data)
+          os.environ['WINGMAN_ANDROID_KEYSTORE']=str(key)
+          subprocess.run(['./gradlew','--no-daemon',':app:testReleaseUnitTest',':app:lintRelease',':app:assembleRelease',':app:bundleRelease',':app:runtimeDependencyInventory'],cwd='apps/android',check=True)
+          subprocess.run(['python3','scripts/verify-android-native.py'],check=True)
+          subprocess.run(['python3','../release-tools/scripts/prepare-release.py','--root','.','--gate',str(directory/'wingman-release-approval.json'),'--commit',os.environ['RELEASE_COMMIT'],'--tag',os.environ['RELEASE_TAG'],'--output','artifacts/official-release'],check=True)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: wingman-approved-release-${{ github.run_id }}
+          path: source/artifacts/official-release/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove temporary protected material
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os,pathlib
+          for name in ('wingman-owner-signing.jks','wingman-release-approval.json'):
+              (pathlib.Path(os.environ['RUNNER_TEMP'])/name).unlink(missing_ok=True)
+          PY
+  publish:
+    needs: build-release
+    if: github.repository == 'DecoyINDIA/Wingman' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: production
+    permissions:
+      contents: write
+    env:
+      RELEASE_COMMIT: ${{ inputs.source_commit }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: wingman-approved-release-${{ github.run_id }}
+          path: artifacts/official-release
+      - name: Verify immutable assets and publish the exact approved tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WINGMAN_RELEASE_APPROVAL_JSON: ${{ secrets.WINGMAN_RELEASE_APPROVAL_JSON }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,re,subprocess,sys
+          sys.path.insert(0,'scripts')
+          from release_contract import validate_gate,validate_manifest
+          repository='DecoyINDIA/Wingman'
+          commit=os.environ['RELEASE_COMMIT'];tag=os.environ['RELEASE_TAG']
+          gate=json.loads(os.environ['WINGMAN_RELEASE_APPROVAL_JSON'])
+          validate_gate(gate,commit,tag)
+          directory=pathlib.Path('artifacts/official-release').resolve()
+          manifest=json.loads((directory/'release-manifest.json').read_text())
+          validate_manifest(manifest)
+          assert manifest['source_commit']==commit and manifest['tag']==tag
+          assert manifest['signing_certificate_sha256']==gate['signing_certificate_sha256']
+          for artifact in manifest['artifacts']:
+              path=directory/artifact['name']
+              assert path.is_file() and path.resolve().parent==directory
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==artifact['sha256']
+              assert path.stat().st_size==artifact['size_bytes']
+          for evidence in gate['evidence']:
+              path=directory/(evidence['category']+'-evidence'+pathlib.Path(evidence['path']).suffix)
+              assert path.resolve().parent==directory
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==evidence['sha256']
+          listed=set()
+          for line in (directory/'SHA256SUMS').read_text().splitlines():
+              checksum,name=line.split('  ',1)
+              assert re.fullmatch(r'[0-9a-f]{64}',checksum) and pathlib.Path(name).name==name
+              assert name not in listed and name!='SHA256SUMS'
+              listed.add(name);path=directory/name
+              assert path.is_file() and path.resolve().parent==directory
+              assert hashlib.sha256(path.read_bytes()).hexdigest()==checksum
+          assert listed=={p.name for p in directory.iterdir() if p.is_file() and p.name!='SHA256SUMS'}
+          # Creation is atomic and fails if the tag exists. A read/network error is
+          # never interpreted as proof that an existing release may be overwritten.
+          subprocess.run(['gh','api','--method','POST',f'repos/{repository}/git/refs','-f',f'ref=refs/tags/{tag}','-f',f'sha={commit}'],check=True)
+          def verify_tag():
+              ref=json.loads(subprocess.check_output(['gh','api',f'repos/{repository}/git/ref/tags/{tag}']))
+              assert ref['object']['type']=='commit' and ref['object']['sha']==commit,'Release tag changed'
+          verify_tag()
+          subprocess.run(['gh','release','create',tag,'--repo',repository,'--verify-tag','--draft','--title','Wingman '+tag[1:],'--notes-file',str(directory/'RELEASE_NOTES.md'),*[str(p) for p in sorted(directory.iterdir()) if p.is_file()]],check=True)
+          verify_tag()
+          subprocess.run(['gh','release','edit',tag,'--repo',repository,'--draft=false','--latest'],check=True)
+          PY

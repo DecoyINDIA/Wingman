@@ -6,8 +6,8 @@
 !crates/**
 !services
 !services/**
-!benchmarks
-!benchmarks/**
+!tests
+!tests/**
 **/.env*
 **/target
 **/build

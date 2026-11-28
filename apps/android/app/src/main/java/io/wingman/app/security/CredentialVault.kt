@@ -1,6 +1,7 @@
 package io.wingman.app.security
 
 import android.content.Context
+import android.annotation.SuppressLint
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -45,6 +46,8 @@ class CredentialVault(private val context: Context, private val namespace: Strin
             generateKey()
         }
     }
+    // KTX edit() discards commit's failure result; credential changes must acknowledge persistence.
+    @SuppressLint("UseKtx")
     @Synchronized fun save(connection: ProviderConnection) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
@@ -69,6 +72,7 @@ class CredentialVault(private val context: Context, private val namespace: Strin
         return try { ProviderConnection.fromEncrypted(JSONObject(String(plaintext, Charsets.UTF_8))) }
         finally { plaintext.fill(0) }
     }
+    @SuppressLint("UseKtx")
     @Synchronized fun disconnect() {
         check(prefs.edit().clear().commit()) { "Could not remove the connection." }
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }

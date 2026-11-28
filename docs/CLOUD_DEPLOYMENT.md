@@ -45,7 +45,7 @@ Contracts cover real Axum JSON creation/editing, idempotency, migrations, SQL co
 
 The official register lists `rust:1.100.0-bookworm` and `postgres:17.12-bookworm`. The builder installs Rust `1.100.1` explicitly to match the repository instead of assuming that patch image tag exists.[2][3] `Cargo.lock` is enforced. Base images are version-tagged, not digest-pinned; reviewed digests, image scanning/SBOM and a container smoke remain release work. Docker was unavailable in the development executor, so the recipe is **not locally verified as a built/running container**. A CI build job's existence does not imply a passing remote run.
 
-The Dockerfile-specific ignore file permits only Cargo manifests and Rust source/bench directories in the build context. Android artifacts, repository metadata, databases and environment secrets are excluded. Docker documents the adjacent `<Dockerfile>.dockerignore` convention.[4]
+The Dockerfile-specific ignore file permits only Cargo manifests and Rust source/test directories in the build context. Android artifacts, repository metadata, databases and environment secrets are excluded. Docker documents the adjacent `<Dockerfile>.dockerignore` convention.[4]
 
 ### Generate owner credentials
 

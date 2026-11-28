@@ -7,7 +7,7 @@ WORKDIR /source
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
 COPY services ./services
-COPY benchmarks ./benchmarks
+COPY tests ./tests
 RUN cargo build --locked --release -p wingman-service --bins
 
 FROM debian:bookworm-slim AS runtime

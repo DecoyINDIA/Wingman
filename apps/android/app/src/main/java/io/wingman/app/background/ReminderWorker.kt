@@ -63,10 +63,11 @@ object ReminderScheduling {
         val snapshot = repository.snapshot()
         val active = repository.tasks().filter { it.state in setOf("scheduled", "pending", "retrying", "running") }
         val manager = WorkManager.getInstance(context)
-        if (!needsWork(snapshot.activeTaskCount, snapshot.pendingNotificationCount)) {
-            manager.cancelUniqueWork("wingman-reminder-sweep").await()
+        if (!needsWork(active.size, snapshot.pendingNotificationCount)) {
             // Let the currently executing one-time worker finish naturally after the durable ack.
             if (!executingOneTime) manager.cancelUniqueWork(ONE_TIME_TAG).await()
+            // Cancel the periodic worker last, because it may be the caller of this method.
+            manager.cancelUniqueWork("wingman-reminder-sweep").await()
             return@withLock
         }
         manager.enqueueUniquePeriodicWork(
@@ -80,8 +81,8 @@ object ReminderScheduling {
             OneTimeWorkRequestBuilder<ReminderWorker>().addTag(ONE_TIME_TAG)
                 .setInitialDelay(delay, TimeUnit.SECONDS).build()).await()
     }
-    internal fun needsWork(activeTaskCount: Int, pendingNotificationCount: Int) =
-        activeTaskCount > 0 || pendingNotificationCount > 0
+    internal fun needsWork(runnableTaskCount: Int, pendingNotificationCount: Int) =
+        runnableTaskCount > 0 || pendingNotificationCount > 0
 }
 
 object ReminderNotifications {
@@ -107,7 +108,7 @@ object ReminderNotifications {
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_wing).setContentTitle(notice.title)
             .setContentText(notice.body).setStyle(NotificationCompat.BigTextStyle().bigText(notice.body))
-            .setContentIntent(pending).setAutoCancel(true)
+            .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setCategory(NotificationCompat.CATEGORY_REMINDER).build()
         // A durable occurrence ID is also the notification tag, preventing duplicates on retry.

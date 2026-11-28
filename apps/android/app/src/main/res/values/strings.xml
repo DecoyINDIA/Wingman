@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Wingman</string>
+    <string name="reminders_channel_name">Your reminders</string>
+    <string name="reminders_channel_description">Reminders you schedule with your companion.</string>
+</resources>

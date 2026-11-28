@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "repository": "DecoyINDIA/Wingman",
+  "production_ready": false,
+  "source_commit": null,
+  "independent_review": {"status": "blocked", "report": "docs/reviews/G0_REVIEW.md", "scope": "G0 plan only; no production approval"},
+  "gates": {
+    "G0": "passed", "G1": "pending", "G2": "blocked", "G3": "pending",
+    "G4": "pending", "G5": "pending", "G6": "blocked", "G7": "pending",
+    "G8": "pending", "G9": "pending", "G10": "blocked", "G11": "blocked"
+  },
+  "blockers": [
+    "Two live terms-eligible providers and a verified free account",
+    "Full cloud/context/credential/push/Android sync acceptance",
+    "Physical Android performance and battery evidence",
+    "Official owner-controlled signing identity and publisher/license/privacy inputs",
+    "Remaining P0/P1 scope and independent production security review"
+  ]
+}

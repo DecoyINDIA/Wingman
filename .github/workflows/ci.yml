@@ -1,0 +1,99 @@
+name: Verified development build
+on:
+  push:
+    branches: [main, 'feat/**', 'fix/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: wingman-ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: ephemeral_ci_only
+          POSTGRES_USER: wingman
+          POSTGRES_DB: wingman_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U wingman -d wingman_test'
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable source, toolchain pinned below
+        with:
+          toolchain: '1.100.1'
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace --lib --bins --tests
+      - name: PostgreSQL recovery contracts
+        env:
+          WINGMAN_TEST_DATABASE_URL: postgresql://wingman:ephemeral_ci_only@127.0.0.1:5432/wingman_test
+        run: cargo test --locked -p wingman-service --test postgres -- --ignored --test-threads=1
+      - run: python3 scripts/check-source.py
+      - run: python3 -m unittest discover -s tests/release -p 'test_*.py'
+      - name: Dependency advisories
+        run: |
+          cargo install cargo-audit --version 0.23.0 --locked
+          cargo audit --deny warnings
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: microsoft
+          java-version: '21'
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: '1.100.1'
+          targets: aarch64-linux-android, x86_64-linux-android
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a
+        with:
+          key: android-native
+      - name: Install pinned SDK components
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+      - name: Verify Gradle wrapper
+        run: |
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+      - name: Native engine, Android tests, lint and development artifacts
+        working-directory: apps/android
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleRelease :app:bundleRelease :app:assembleDebugAndroidTest
+      - name: Android package checks
+        run: |
+          python3 scripts/verify-android-native.py
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 -v 4 apps/android/app/build/outputs/apk/debug/app-debug.apk
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: wingman-development-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: error
+          path: |
+            apps/android/app/build/outputs/apk/debug/*.apk
+            apps/android/app/build/outputs/apk/release/*.apk
+            apps/android/app/build/outputs/bundle/release/*.aab
+            apps/android/app/build/outputs/apk/androidTest/debug/*.apk
+            apps/android/app/build/generated/native/provenance.json
+            apps/android/app/build/reports/
+  cloud-container:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build self-host image without publishing
+        run: docker build -f infrastructure/Dockerfile -t wingman-cloud:ci .

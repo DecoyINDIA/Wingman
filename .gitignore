@@ -1,0 +1,17 @@
+/target/
+**/build/
+**/.gradle/
+**/local.properties
+**/jniLibs/
+*.db
+*.db-shm
+*.db-wal
+*.jks
+*.keystore
+.env
+.env.*
+!.env.example
+/artifacts/
+/tmp/
+__pycache__/
+*.pyc

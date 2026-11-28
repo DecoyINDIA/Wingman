@@ -1,0 +1,75 @@
+name: wingman-selfhost
+
+x-service: &service
+  image: wingman-cloud:local
+  build:
+    context: ..
+    dockerfile: infrastructure/Dockerfile
+  restart: unless-stopped
+  read_only: true
+  tmpfs:
+    - /tmp:size=16m,noexec,nosuid,nodev
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 128
+  mem_limit: 256m
+  cpus: 1.0
+  stop_grace_period: 15s
+  depends_on:
+    postgres:
+      condition: service_healthy
+  networks: [private]
+
+services:
+  postgres:
+    image: postgres:17.12-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wingman
+      POSTGRES_DB: wingman
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a strong URL-safe database password}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD-SHELL, "pg_isready -U wingman -d wingman"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 512m
+    cpus: 1.0
+    shm_size: 128m
+    networks: [private]
+
+  api:
+    <<: *service
+    command: [wingman-api]
+    environment:
+      WINGMAN_DATABASE_URL: postgresql://wingman:${POSTGRES_PASSWORD:?Set database password}@postgres:5432/wingman
+      WINGMAN_AUTH_TOKEN_SHA256: ${WINGMAN_AUTH_TOKEN_SHA256:?Set SHA-256 of a random 32-byte owner token encoded as 64 hex characters}
+      WINGMAN_BIND: 0.0.0.0:8080
+      # Only the private container network and loopback host port reach this
+      # plaintext listener. Public access requires an external TLS proxy.
+      WINGMAN_PRIVATE_PLAINTEXT_LISTENER: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: [CMD, wingman-api, check]
+      interval: 15s
+      timeout: 8s
+      retries: 3
+
+  worker:
+    <<: *service
+    command: [wingman-worker]
+    environment:
+      WINGMAN_DATABASE_URL: postgresql://wingman:${POSTGRES_PASSWORD:?Set database password}@postgres:5432/wingman
+      WINGMAN_POLL_SECONDS: "2"
+      WINGMAN_LEASE_SECONDS: "30"
+
+networks:
+  private:
+    internal: true
+
+volumes:
+  postgres_data:

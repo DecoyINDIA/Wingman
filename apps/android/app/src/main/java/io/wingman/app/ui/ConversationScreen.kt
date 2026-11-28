@@ -28,7 +28,7 @@ import io.wingman.app.core.ChatMessage
 import io.wingman.app.core.formatMoment
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ConversationScreen(state: WingmanState, vm: WingmanViewModel, onSettings: () -> Unit) {
+@Composable fun ConversationScreen(state: WingmanState, vm: WingmanViewModel, mark: Modifier, onSettings: () -> Unit) {
     val draft by vm.composer.collectAsStateWithLifecycle()
     var historyOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
@@ -57,7 +57,7 @@ import io.wingman.app.core.formatMoment
         if (state.messages.isEmpty() && !state.sending) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
-                item { PresenceBand(companion, readyToChat) }
+                item { PresenceBand(companion, readyToChat, mark) }
                 item { PageHeading("A place to think together.",
                     when {
                         readyToChat -> "Ask a question or talk through an idea."

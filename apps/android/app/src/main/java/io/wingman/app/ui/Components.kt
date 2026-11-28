@@ -14,15 +14,18 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
-@Composable fun WingMark(modifier: Modifier = Modifier) {
+@Composable fun WingMark(modifier: Modifier = Modifier, decorative: Boolean = false) {
     val ink = MaterialTheme.colorScheme.primary
     val ground = MaterialTheme.colorScheme.primaryContainer
-    Canvas(modifier.clip(CircleShape).background(ground).semantics { contentDescription = "Wingman" }) {
+    val label = if (decorative) Modifier else Modifier.semantics { contentDescription = "Wingman" }
+    Canvas(modifier.clip(CircleShape).background(ground).then(label)) {
         fun feather(x: Float) = Path().apply {
             moveTo(size.width * x, size.height * .67f)
             lineTo(size.width * (x + .21f), size.height * .32f)
@@ -48,7 +51,14 @@ import androidx.compose.ui.unit.dp
     }
 }
 
-@Composable fun PresenceBand(label: String, connected: Boolean = false) {
+@Composable fun DisplayHeading(title: String) {
+    val type = MaterialTheme.typography.displayLarge
+    val compact = LocalConfiguration.current.screenWidthDp < 380
+    Text(title, style = if (compact) type.copy(fontSize = 36.sp, lineHeight = 39.sp, letterSpacing = (-1.4).sp) else type,
+        modifier = Modifier.semantics { heading() })
+}
+
+@Composable fun PresenceBand(label: String, connected: Boolean = false, mark: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Surface(shape = MaterialTheme.shapes.large, color = colors.inverseSurface,
         contentColor = colors.inverseOnSurface, modifier = Modifier.fillMaxWidth()) {
@@ -67,7 +77,7 @@ import androidx.compose.ui.unit.dp
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) ElectricViolet else colors.outline))
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                WingMark(Modifier.size(56.dp))
+                WingMark(mark.size(56.dp), decorative = true)
             }
         }
     }

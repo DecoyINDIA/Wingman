@@ -8,24 +8,22 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
 import io.wingman.app.core.formatMoment
 import java.time.LocalTime
 
-@Composable fun WelcomeScreen(state: WingmanState, vm: WingmanViewModel) {
+@Composable fun WelcomeScreen(state: WingmanState, vm: WingmanViewModel, mark: Modifier) {
     var name by rememberSaveable { mutableStateOf("Wingman") }
     var personality by rememberSaveable { mutableStateOf("Calm, thoughtful and practical") }
     var instructions by rememberSaveable { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PresenceBand("Wingman") }
+        item { PresenceBand("Wingman", mark = mark) }
         item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("One companion.\nOn your terms.", style = MaterialTheme.typography.displayLarge,
-                modifier = Modifier.semantics { heading() })
+            DisplayHeading("One companion.\nOn your terms.")
             Muted("Name your companion and decide how you’d like it to help.")
         } }
         item { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Your companion’s name") },
@@ -46,7 +44,7 @@ import java.time.LocalTime
 }
 
 @Composable fun HomeScreen(
-    state: WingmanState, onChat: () -> Unit, onSettings: () -> Unit,
+    state: WingmanState, mark: Modifier, onChat: () -> Unit, onSettings: () -> Unit, onMemory: () -> Unit,
     onTasks: () -> Unit, onActivity: () -> Unit, onConversation: (String) -> Unit
 ) {
     val companion = state.snapshot?.companion ?: return
@@ -55,10 +53,9 @@ import java.time.LocalTime
         verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PresenceBand(companion.name, state.connected && state.snapshot.settings.remoteAiEnabled)
+                PresenceBand(companion.name, state.connected && state.snapshot.settings.remoteAiEnabled, mark)
                 Text(greeting, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text("What would help\nyou today?", style = MaterialTheme.typography.displayLarge,
-                    modifier = Modifier.semantics { heading() })
+                DisplayHeading("What would help you today?")
                 Button(onClick = onChat, Modifier.heightIn(min = 52.dp), colors = WingActionColors()) { Text("Talk to " + companion.name) }
             }
         }
@@ -70,7 +67,7 @@ import java.time.LocalTime
             }
         }
         state.snapshot.conversations.firstOrNull()?.let { conversation -> item {
-            Panel(Modifier.clickable { onConversation(conversation.id) }) {
+            Panel(Modifier.clickable(role = Role.Button) { onConversation(conversation.id) }) {
                 Text("PICK UP WHERE YOU LEFT OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                 Text(conversation.title, style = MaterialTheme.typography.titleLarge)
                 Muted(formatMoment(conversation.updatedAt))
@@ -79,7 +76,8 @@ import java.time.LocalTime
         item { SectionTitle("On your mind") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(onClick = onMemory, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(20.dp)) {
                         Text(state.snapshot.memoryCount.toString(), style = MaterialTheme.typography.headlineLarge)
                         Muted("saved memories")
@@ -98,7 +96,7 @@ import java.time.LocalTime
         if (upcoming.isNotEmpty()) {
             item { SectionTitle("Coming up") { TextButton(onClick = onTasks) { Text("All tasks") } } }
             items(upcoming, key = { "task-" + it.id }) { task ->
-                Panel(Modifier.clickable(onClick = onTasks)) {
+                Panel(Modifier.clickable(role = Role.Button, onClick = onTasks)) {
                     Text(task.title, style = MaterialTheme.typography.titleMedium)
                     Muted(formatMoment(task.nextRunAt, task.timezone) + " · " + task.timezone)
                 }

@@ -25,11 +25,13 @@ All references below are iOS captures used to study interaction patterns for the
 
 ## Implementation ledger
 
-- Shared Material color, shape and typography roles unify system chrome, messages, fields, panels, dialogs, navigation, and feedback. The wing motif reuses Wingman’s existing mark.
+- Shared Material color, shape and typography roles unify system chrome, messages, fields, panels, dialogs, navigation, and feedback. The existing wing mark carries across Welcome, Home, empty Chat and Settings when source and target marks are visible. The system animation setting governs this transition. Tab changes request the platform's native tick feedback.
 - Welcome and Home lead with companion identity. Home retains saved conversation, memory, reminders and activity entry points.
 - Chat has a keyboard-aware composer, a direct disconnected-state action, and provider waiting feedback. History stays a native bottom sheet. Settings Back returns to the originating destination.
 - Memory, Tasks, Activity and Settings have task-specific hierarchy and preserve their existing persistence, permissions and provider policies.
 - The installed journey exercises onboarding, repeated memory correction, reminder review and save, Activity recreation and data reload. It now also captures empty chat, history, settings and profile editing. The installed runner collects a bounded MP4 where Android screen recording is available.
+
+Compose's shared element uses the documented shared transition layout with animated content. [Android shared element documentation](https://developer.android.com/develop/ui/compose/animation/shared-elements)
 
 ## Verification and release status
 

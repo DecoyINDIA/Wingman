@@ -139,9 +139,11 @@ jobs:
           api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
-          disable-animations: true
+          disable-animations: ${{ matrix.api == 26 }}
           emulator-options: -no-window -no-snapshot -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir artifacts/android --output artifacts/android-runtime
+          script: |
+            if [ "${{ matrix.api }}" -eq 36 ]; then adb -s emulator-5554 shell cmd uimode night yes; fi
+            python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir artifacts/android --output artifacts/android-runtime
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

@@ -59,7 +59,7 @@ def collect_journey():
         (args.output / "ui-journey-collection.txt").write_text(listing.stdout + listing.stderr)
         return []
     names = listing.stdout.splitlines()
-    if len(names) > 30 or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name) for name in names):
+    if len(names) > 48 or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name) for name in names):
         raise RuntimeError("Unexpected UI evidence file names")
     destination = args.output / "ui-journey"
     destination.mkdir(exist_ok=True)
@@ -106,7 +106,7 @@ try:
     clear_test_data()
     recording_path = "/sdcard/wingman-ui-journey.mp4"
     recorder = subprocess.Popen(
-        ["adb", "-s", args.serial, "shell", "screenrecord", "--time-limit", "45",
+        ["adb", "-s", args.serial, "shell", "screenrecord", "--time-limit", "55",
          "--bit-rate", "3000000", recording_path],
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
     )
@@ -124,7 +124,7 @@ try:
         journey_files = collect_journey()
     finally:
         try:
-            recorder.wait(timeout=50)
+            recorder.wait(timeout=58)
             if recorder.returncode == 0:
                 adb("pull", recording_path, str(args.output / "ui-journey.mp4"), timeout=30)
             else:

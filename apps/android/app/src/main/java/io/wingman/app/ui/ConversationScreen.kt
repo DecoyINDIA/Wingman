@@ -42,7 +42,7 @@ import io.wingman.app.core.formatMoment
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Text(companion, style = MaterialTheme.typography.titleMedium)
+                if (state.messages.isNotEmpty() || state.sending) Text(companion, style = MaterialTheme.typography.titleMedium)
                 Text(when {
                     readyToChat -> state.connectionModel
                     state.connected -> "Cloud AI is off"
@@ -65,7 +65,9 @@ import io.wingman.app.core.formatMoment
                         else -> "Connect an AI provider to start a conversation."
                     }) }
                 if (!readyToChat) item {
-                    TextButton(onClick = onSettings) { Text(if (state.connected) "Open AI settings" else "Connect a provider") }
+                    Button(onClick = onSettings, colors = WingActionColors()) {
+                        Text(if (state.connected) "Open AI settings" else "Connect a provider")
+                    }
                 }
             }
         } else {

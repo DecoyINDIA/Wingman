@@ -252,6 +252,9 @@ class CompanionJourneyTest {
         awaitNode(tab and isEnabled())
         compose.onNode(tab).assertIsDisplayed().performClick()
         awaitNode(tab and isSelected())
+        // Exiting and entering destinations can both expose scroll semantics
+        // until the shared transition settles.
+        compose.mainClock.advanceTimeBy(560)
     }
 
     @Test fun createCorrectTwiceScheduleAndReopenThroughTheRealInterface() {
@@ -266,7 +269,9 @@ class CompanionJourneyTest {
             compose.onNode(nameField).performTextReplacement("Finch")
             showInList(hasText("Create my companion"))
             compose.onNodeWithText("Create my companion").performClick()
-            awaitNode(hasText("Talk to Finch"))
+            awaitNode(hasText("What would help you today?"))
+            compose.onNodeWithText("Finch").assertExists()
+            compose.onNodeWithText("Connect a provider").assertExists()
             capture("02-companion-home")
 
             navigate("Memory")
@@ -313,6 +318,7 @@ class CompanionJourneyTest {
             awaitNode(saveReminder)
             compose.onNode(hasText("review the UI fixture") and hasAnyAncestor(isDialog()))
                 .assertIsDisplayed()
+            compose.onNodeWithText("One-time reminder").assertIsDisplayed()
             compose.onNodeWithText("This is a reminder on this device. It does not perform research or contact anyone.").assertExists()
             capture("04-reminder-review")
             compose.onNode(saveReminder).performClick()
@@ -330,7 +336,8 @@ class CompanionJourneyTest {
             // must load from the real store, rather than the previous UI state.
             scenario.close()
             scenario = ActivityScenario.launch(MainActivity::class.java)
-            awaitNode(hasText("Talk to Finch"))
+            awaitNode(hasText("What would help you today?"))
+            compose.onNodeWithText("Finch").assertExists()
             capture("06-reopened-home")
             navigate("Memory")
             awaitNode(hasText("Add a memory"))
@@ -359,10 +366,15 @@ class CompanionJourneyTest {
             compose.onNodeWithText("Edit companion").performClick()
             awaitNode(hasText("Permanent instructions") and hasSetTextAction())
             capture("12-companion-editor")
-            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            compose.onNodeWithText("Cancel").performClick()
             awaitNode(isDialog(), exists = false)
             compose.onNodeWithContentDescription("Back").performClick()
             awaitNode(navigationTab("Chat") and isSelected())
+            navigate("Home")
+            showInList(hasText("See all"))
+            compose.onNodeWithText("See all").performClick()
+            awaitNode(hasText("Activity log"))
+            capture("13-activity")
             evidence.resolve("result.json").writeText(JSONObject()
                 .put("passed", true)
                 .put("scope", "Real packaged Compose interface, native storage, activity recreation and fresh Activity/ViewModel relaunch")

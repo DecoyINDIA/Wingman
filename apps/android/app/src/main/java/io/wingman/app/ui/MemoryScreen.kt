@@ -32,8 +32,7 @@ import java.time.temporal.ChronoUnit
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
         start = 24.dp, top = 24.dp, end = 24.dp, bottom = 24.dp + snackbarClearance),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { PageHeading("Your memory", "Search what you’ve saved or add something you want to keep.") }
-        item { Muted("You decide what belongs here. Inspect, correct, or remove a memory at any time.") }
+        item { PageHeading("Your memory", "Find, correct, or remove anything you’ve saved.") }
         item {
             OutlinedTextField(state.memoryQuery, vm::searchMemories, Modifier.fillMaxWidth(), singleLine = true,
                 label = { Text("Search memories") }, leadingIcon = { Icon(Icons.Default.Search, null) })
@@ -47,7 +46,7 @@ import java.time.temporal.ChronoUnit
                 else "Try a different word, or clear the search to see your saved memories.")
         } }
         items(state.memories, key = { it.id }) { memory ->
-            Panel {
+            RecordEntry {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(memory.kind.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary)

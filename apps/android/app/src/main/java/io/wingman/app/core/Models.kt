@@ -105,9 +105,9 @@ data class Snapshot(
         }
     }
 }
-data class TaskProposal(val title: String, val interpretation: String, val timezone: String, val nextRunAt: Long, val json: String) {
+data class TaskProposal(val title: String, val recurring: Boolean, val timezone: String, val nextRunAt: Long, val json: String) {
     companion object {
-        fun from(j: JSONObject) = TaskProposal(j.getString("title"), j.getString("interpretation"),
+        fun from(j: JSONObject) = TaskProposal(j.getString("title"), j.getJSONObject("trigger").getString("kind") == "daily",
             j.getString("timezone"), j.getLong("next_run_at"), j.toString())
     }
 }

@@ -38,7 +38,7 @@ import io.wingman.app.core.formatMoment
         item { SectionTitle("Scheduled reminders") }
         if (state.tasks.isEmpty()) item { Panel { Muted("No reminders yet.") } }
         items(state.tasks, key = { it.id }) { task ->
-            Panel {
+            RecordEntry {
                 Text(task.title, style = MaterialTheme.typography.titleLarge)
                 Text(task.state.replace('_', ' ').replaceFirstChar { it.uppercase() },
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -61,9 +61,11 @@ import io.wingman.app.core.formatMoment
         AlertDialog(onDismissRequest = vm::clearProposal, title = { Text("Does this look right?") },
             text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(proposal.title, style = MaterialTheme.typography.titleMedium)
-                Text(proposal.interpretation)
-                Text("Next: " + formatMoment(proposal.nextRunAt, proposal.timezone))
-                Muted("Time zone: " + proposal.timezone)
+                Text(if (proposal.recurring) "Repeats daily" else "One-time reminder",
+                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("Next: " + formatMoment(proposal.nextRunAt, proposal.timezone), style = MaterialTheme.typography.bodyLarge)
+                Muted(proposal.timezone + " · Delivery may be delayed while the device is idle.")
+                if (proposal.recurring) Muted("When clocks change, a time that occurs twice uses the first occurrence. A time that doesn’t occur is skipped.")
                 Muted("This is a reminder on this device. It does not perform research or contact anyone.")
             } },
             confirmButton = { TextButton(onClick = { vm.confirmTask(); request = "" }, enabled = !state.busy) { Text("Save reminder") } },

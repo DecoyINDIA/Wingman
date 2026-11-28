@@ -51,6 +51,12 @@ import androidx.compose.ui.unit.sp
     }
 }
 
+@Composable fun RecordEntry(content: @Composable ColumnScope.() -> Unit) {
+    HorizontalDivider()
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content)
+}
+
 @Composable fun DisplayHeading(title: String) {
     val type = MaterialTheme.typography.displayLarge
     val compact = LocalConfiguration.current.screenWidthDp < 380

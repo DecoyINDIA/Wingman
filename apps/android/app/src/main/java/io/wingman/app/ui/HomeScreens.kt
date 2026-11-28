@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -43,27 +44,35 @@ import java.time.LocalTime
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable fun HomeScreen(
     state: WingmanState, mark: Modifier, onChat: () -> Unit, onSettings: () -> Unit, onMemory: () -> Unit,
     onTasks: () -> Unit, onActivity: () -> Unit, onConversation: (String) -> Unit
 ) {
     val companion = state.snapshot?.companion ?: return
+    val canChat = state.connected && state.snapshot.settings.remoteAiEnabled
     val greeting = when (LocalTime.now().hour) { in 5..11 -> "Good morning."; in 12..16 -> "Good afternoon."; else -> "Good evening." }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                PresenceBand(companion.name, state.connected && state.snapshot.settings.remoteAiEnabled, mark)
+                PresenceBand(companion.name, canChat, mark)
                 Text(greeting, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 DisplayHeading("What would help you today?")
-                Button(onClick = onChat, Modifier.heightIn(min = 52.dp), colors = WingActionColors()) { Text("Talk to " + companion.name) }
-            }
-        }
-        if (!state.connected || state.snapshot.settings.remoteAiEnabled.not()) item {
-            Panel {
-                Text("Your companion is ready.", style = MaterialTheme.typography.titleMedium)
-                Muted("Connect your own AI provider to start a conversation. Memory and reminders work on this device.")
-                TextButton(onClick = onSettings) { Text("Connect an AI provider") }
+                if (canChat) {
+                    Button(onClick = onChat, Modifier.heightIn(min = 52.dp), colors = WingActionColors()) {
+                        Text("Talk to " + companion.name)
+                    }
+                } else {
+                    Muted(if (state.connected) "Cloud AI is off. Memory and reminders still work on this device."
+                        else "Connect a provider to chat. Memory and reminders already work on this device.")
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = onSettings, Modifier.heightIn(min = 52.dp), colors = WingActionColors()) {
+                            Text(if (state.connected) "Open AI settings" else "Connect a provider")
+                        }
+                        TextButton(onClick = onChat) { Text("Open chat") }
+                    }
+                }
             }
         }
         state.snapshot.conversations.firstOrNull()?.let { conversation -> item {
@@ -73,7 +82,7 @@ import java.time.LocalTime
                 Muted(formatMoment(conversation.updatedAt))
             }
         } }
-        item { SectionTitle("On your mind") }
+        item { SectionTitle("Saved on this device") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
                 Surface(onClick = onMemory, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
@@ -120,7 +129,7 @@ import java.time.LocalTime
         item { PageHeading("Activity log", "Saved actions and outcomes appear here. The log excludes conversation text and API keys.") }
         if (state.activity.isEmpty()) item { Panel { Muted("No activity yet. Saved memories and reminder results will appear here.") } }
         items(state.activity, key = { it.id }) { event ->
-            Panel {
+            RecordEntry {
                 Text(event.kind.replace('_', ' '), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 Text(event.summary)
                 Muted(formatMoment(event.createdAt))

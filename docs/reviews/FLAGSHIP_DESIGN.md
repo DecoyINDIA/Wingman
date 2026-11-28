@@ -30,12 +30,32 @@ All references below are iOS captures used to study interaction patterns for the
 - Chat has a keyboard-aware composer, a direct disconnected-state action, and provider waiting feedback. History stays a native bottom sheet. Settings Back returns to the originating destination.
 - Memory, Tasks, Activity and Settings have task-specific hierarchy and preserve their existing persistence, permissions and provider policies.
 - The installed journey exercises onboarding, repeated memory correction, reminder review and save, Activity recreation and data reload. It now also captures empty chat, history, settings and profile editing. The installed runner collects a bounded MP4 where Android screen recording is available.
+- The tribunal's findings led to a single prominent setup action on disconnected Home, a secondary route to saved chats, quicker access to Memory search, and flat record layouts for memories, reminders and activity. Reminder review uses the existing formatted next run and the typed trigger kind. The native-proposal JSON is passed back unchanged.
 
 Compose's shared element uses the documented shared transition layout with animated content. [Android shared element documentation](https://developer.android.com/develop/ui/compose/animation/shared-elements)
 
 ## Verification and release status
 
 Runtime evidence must come from the candidate Android packages. Prior G1 evidence proves the baseline only. The scorecard stays unscored until independent review has inspected candidate renders and interaction evidence.
+
+### Initial rendered tribunal
+
+Initial candidate `9810f73` passed the strict Linux Android build and API 36 CI journey. Local API 34 night mode ran seven foundation tests and one Compose journey, retained twelve screenshots, and produced a 38.08 s recording. API 26 reached the profile editor but timed out on dismissal by injected Back. The journey now exercises the on-screen Cancel button and preserves more failure files. Runtime evidence for the initial candidate is distinct from the refinement. [Initial CI run](https://github.com/DecoyINDIA/Wingman/actions/runs/46161935376)
+
+GPT-6.1 Terra inspected all twelve local screenshots, sampled recording frames and compared the baseline. GPT-6.2 Astra inspected the candidate renders, semantics, test results and sampled recording. Their independent initial phone-only scores are below. The hypothesized short animations, live-provider paths, physical performance, tablet and large-text paths remain unscored where evidence was absent.
+
+| Category | Initial score | Independent evidence and limitation |
+| --- | ---: | --- |
+| Visual impact | 8 | Inverted companion band and electric action anchor opening screens. Utility screens have less visual character. |
+| Artistic direction | 7.5 | Signal motif ties identity screens together, although the composition repeats. |
+| Brand distinctiveness | 7 | Wing strokes and violet are recognizable. Utility screens are much closer to standard Material composition. |
+| Typography and composition | 7 | Stronger headline hierarchy. Provider messaging and Memory introduction took too much viewport space. |
+| Component craftsmanship | 6 | Coherent fields and editor. Review dialog exposed a raw timestamp and repeated zone. |
+| Animation and motion | Unscored | The sampled video established the journey, not short animation timing. |
+| User experience | 8 | Local create, memory correction and reminder paths completed. Home emphasized chat before provider readiness. |
+| Design consistency | 7 | Coherent on the inspected dark phone. No complete initial light, large-text or tablet review. |
+| Functional completeness | Unscored | Eight passing local emulator tests, one failed API 26 journey, and no live provider evidence. |
+| Production engineering | Unscored | Strict package and host jobs passed. Device and production acceptance remain open. |
 
 | Category | Target | Evidence required for scoring |
 | --- | ---: | --- |

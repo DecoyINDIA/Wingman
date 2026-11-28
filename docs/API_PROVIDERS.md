@@ -4,6 +4,8 @@ Implementation: `crates/wingman-providers`. Contract version: **0.1 development*
 
 **Gate G2 remains blocked by unfinished engineering and missing live evidence.** Only the OpenRouter consumer generation route is enabled; a second independently eligible consumer route still needs its policy/authorization implementation and adapter acceptance. Supplying two keys alone cannot meet this gate. No owner-authorized real API keys were supplied. Local socket contract tests exercise real HTTP and protocol parsing against synthetic responses; they do not establish provider availability, account eligibility, free quota, billing behavior, or commercial suitability.
 
+The [second-provider assessment](research/SECOND_PROVIDER_ASSESSMENT.md) checks current Groq, Mistral, Cerebras, Hugging Face and Cloudflare documentation. Cloudflare Workers AI is a candidate for further account/authorization investigation, not an enabled adapter. An account's free allowance is distinct from a zero model price; account changes, quota exhaustion and paid fallback require explicit policy and live evidence. The assessment does not authorize billing or approve production terms.
+
 ## What exists
 
 The gateway implements authenticated model discovery, provider-specific key-check semantics, bounded HTTP/SSE text generation, cancellation, metadata caching, normalized errors, usage events, and explicit generation policy. Two wire protocols exist: OpenAI-compatible chat completions and native Gemini streaming. OpenRouter adds an authoritative catalog price check and request-side routing constraints.
@@ -30,7 +32,7 @@ The [Gemini additional terms](https://ai.google.dev/gemini-api/terms) describe p
 
 ## Native integration contract
 
-`GatewayConfig` supports deserialization for an in-memory FFI request and deliberately has no `Serialize` implementation. Android persists the nonsecret connection settings separately from its Keystore-encrypted key. Do not save or log the complete example object.
+`GatewayConfig` supports deserialization for an in-memory FFI request and deliberately has no `Serialize` implementation. Android authenticates and encrypts the protocol, endpoint, selected model and key together in its Keystore-backed credential record, separately from the core content database. Do not save plaintext or log the complete example object.
 
 ```json
 {

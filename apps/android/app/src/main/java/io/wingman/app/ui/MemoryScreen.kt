@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
@@ -21,13 +22,15 @@ import io.wingman.app.core.formatMoment
 import java.time.Instant
 import java.time.temporal.ChronoUnit
 
-@Composable fun MemoryScreen(state: WingmanState, vm: WingmanViewModel) {
+@Composable fun MemoryScreen(state: WingmanState, vm: WingmanViewModel, snackbarClearance: Dp = 0.dp) {
     var editorOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Memory?>(null) }
     var deleting by remember { mutableStateOf<Memory?>(null) }
     LaunchedEffect(Unit) { vm.searchMemories(state.memoryQuery) }
     LaunchedEffect(state.memorySaveReceipt) { if (state.memorySaveReceipt > 0) editorOpen = false }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
+    // A success notice must not cover the last memory's edit/delete touch area.
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
+        start = 24.dp, top = 24.dp, end = 24.dp, bottom = 24.dp + snackbarClearance),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { Text("The things\nworth remembering.", style = MaterialTheme.typography.headlineLarge) }
         item { Muted("You decide what belongs here. Inspect, correct, or remove a memory at any time.") }

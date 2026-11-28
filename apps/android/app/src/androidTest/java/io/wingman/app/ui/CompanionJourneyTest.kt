@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -23,6 +24,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.util.concurrent.CountDownLatch
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Run in its own freshly cleared development installation; no native storage hooks. */
@@ -33,6 +36,7 @@ class CompanionJourneyTest {
     private val evidence get() = instrumentation.targetContext.filesDir.resolve("ui-journey").apply { mkdirs() }
     private val captures = mutableListOf<String>()
     private val captureModes = linkedMapOf<String, String>()
+    private var correctionAttempt = 0
 
     private fun awaitNode(matcher: SemanticsMatcher, exists: Boolean = true) {
         compose.waitUntil(timeoutMillis = 20_000) {
@@ -43,7 +47,7 @@ class CompanionJourneyTest {
         }
     }
 
-    private fun showInList(matcher: SemanticsMatcher) {
+    private fun showInList(matcher: SemanticsMatcher, clearOfMemoryNotice: Boolean = false) {
         // Native reads and the debounced memory query complete outside Compose's
         // test clock. Seek one item at a time, allowing a frame between seeks.
         // performScrollToNode uses an internal animated-scroll loop that cannot
@@ -52,11 +56,22 @@ class CompanionJourneyTest {
         var seeks = 0
         compose.waitUntil(timeoutMillis = 20_000) {
             compose.mainClock.advanceTimeByFrame()
-            try {
-                compose.onNode(matcher).assertIsDisplayed()
-                return@waitUntil true
+            val target = try {
+                compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
             } catch (_: AssertionError) {
                 // The target can still be outside the composed viewport.
+                null
+            }
+            if (target != null) {
+                if (!clearOfMemoryNotice) return@waitUntil true
+                val bounds = target.boundsInRoot
+                val fullyVisible = bounds.width + 0.5f >= target.size.width &&
+                    bounds.height + 0.5f >= target.size.height
+                // Keep the entire edit control exposed, with one pixel for touch
+                // rounding, while the unchanged success notice remains visible.
+                if (fullyVisible && bounds.bottom + 1f <= memoryNoticeSurfaceBounds().top) {
+                    return@waitUntil true
+                }
             }
             if (++seeks > 128) {
                 throw AssertionError("No displayed node after 128 bounded list seeks: ${matcher.description}")
@@ -80,6 +95,46 @@ class CompanionJourneyTest {
         }
     }
 
+    private fun memoryNoticeSurfaceBounds(): Rect {
+        val notice = compose.onNodeWithText("Memory saved.").assertIsDisplayed().fetchSemanticsNode()
+        val host = compose.onNode(
+            SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion) and
+                hasAnyDescendant(hasText("Memory saved."))
+        ).fetchSemanticsNode()
+        // The emitted Material semantics have a live-region host with one painted
+        // Surface child containing the notice. Host padding is not that surface.
+        return host.children.single { it.boundsInRoot.contains(notice.boundsInRoot.center) }.boundsInRoot
+    }
+
+    private fun recordMemoryTouch(matcher: SemanticsMatcher) {
+        compose.onNodeWithText("Memory saved.").assertIsDisplayed()
+        val target = compose.onNode(matcher).assertIsDisplayed().fetchSemanticsNode()
+        val bounds = target.boundsInRoot
+        val surface = memoryNoticeSurfaceBounds()
+        check(bounds.width + 0.5f >= target.size.width && bounds.height + 0.5f >= target.size.height) {
+            "The edit control is clipped before its physical tap"
+        }
+        check(bounds.bottom + 1f <= surface.top) { "The success notice covers the edit control" }
+        fun rectangle(value: Rect) = JSONObject().put("left", value.left).put("top", value.top)
+            .put("right", value.right).put("bottom", value.bottom)
+        evidence.resolve("edit-$correctionAttempt-before-touch.json").writeText(JSONObject()
+            .put("coordinate_space", "same Compose root pixels")
+            .put("button", rectangle(bounds)).put("snackbar_surface", rectangle(surface))
+            .put("touch_center_x", bounds.center.x).put("touch_center_y", bounds.center.y)
+            .put("unchanged_notice_visible", true).put("physical_touch", true).toString(2) + "\n")
+        writeSemantics("edit-$correctionAttempt-before-touch")
+        // Neither geometry collection nor scrolling may age out the regression.
+        compose.onNodeWithText("Memory saved.").assertIsDisplayed()
+    }
+
+    private fun writeSemantics(name: String) {
+        val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true)
+        val count = roots.fetchSemanticsNodes().size
+        evidence.resolve("$name.txt").writeText((0 until count).joinToString("\n\n") {
+            roots[it].printToString()
+        })
+    }
+
     private fun capture(name: String) {
         compose.waitForIdle()
         val dialogPresent = compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
@@ -99,12 +154,36 @@ class CompanionJourneyTest {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, output))
         }
         bitmap.recycle()
-        val roots = compose.onAllNodes(isRoot(), useUnmergedTree = true)
-        val count = roots.fetchSemanticsNodes().size
-        evidence.resolve("$name.txt").writeText((0 until count).joinToString("\n\n") {
-            roots[it].printToString()
-        })
+        writeSemantics(name)
         captures += name
+    }
+
+    private fun retainFailureEvidence(original: Throwable) {
+        // Diagnostic collection must not replace the failed assertion or hold the
+        // test indefinitely if the UI itself has stopped responding.
+        val recorder = Executors.newSingleThreadExecutor { action ->
+            Thread(action, "wingman-ui-failure").apply { isDaemon = true }
+        }
+        val pending = recorder.submit {
+            evidence.resolve("99-failure.json").writeText(JSONObject()
+                .put("error_type", original.javaClass.name).put("message", original.message)
+                .put("last_memory_correction", correctionAttempt).toString(2) + "\n")
+            writeSemantics("99-failure")
+            capture("99-failure")
+        }
+        try {
+            pending.get(10, TimeUnit.SECONDS)
+        } catch (error: ExecutionException) {
+            original.addSuppressed(error.cause ?: error)
+        } catch (error: InterruptedException) {
+            original.addSuppressed(error)
+            Thread.currentThread().interrupt()
+        } catch (error: Exception) {
+            original.addSuppressed(error)
+        } finally {
+            pending.cancel(true)
+            recorder.shutdownNow()
+        }
     }
 
     private fun captureLegacyDialogDisplay(): Bitmap {
@@ -177,6 +256,7 @@ class CompanionJourneyTest {
     @Test fun createCorrectTwiceScheduleAndReopenThroughTheRealInterface() {
         compose.mainClock.autoAdvance = false
         var scenario = ActivityScenario.launch(MainActivity::class.java)
+        var failure: Throwable? = null
         try {
             awaitNode(hasText("One companion.\nOn your terms."))
             capture("01-onboarding")
@@ -203,10 +283,12 @@ class CompanionJourneyTest {
 
             // Both edits occur without dismissing or waiting out the first notice.
             // A dialog tied only to equal snackbar text would remain open here.
-            listOf("I prefer quiet evenings.", "I prefer calm afternoons.").forEach { corrected ->
+            listOf("I prefer quiet evenings.", "I prefer calm afternoons.").forEachIndexed { index, corrected ->
+                correctionAttempt = index + 1
                 compose.onNodeWithText("Memory saved.").assertExists()
                 val editMemory = hasContentDescription("Edit memory") and isEnabled()
-                showInList(editMemory)
+                showInList(editMemory, clearOfMemoryNotice = true)
+                recordMemoryTouch(editMemory)
                 compose.onNode(editMemory).performClick()
                 awaitNode(hasText("Correct this memory"))
                 compose.onNode(memoryField).performTextReplacement(corrected)
@@ -228,6 +310,8 @@ class CompanionJourneyTest {
             awaitNode(hasText("Does this look right?"))
             val saveReminder = hasText("Save reminder") and isEnabled()
             awaitNode(saveReminder)
+            compose.onNode(hasText("review the UI fixture") and hasAnyAncestor(isDialog()))
+                .assertIsDisplayed()
             compose.onNodeWithText("This is a reminder on this device. It does not perform research or contact anyone.").assertExists()
             capture("04-reminder-review")
             compose.onNode(saveReminder).performClick()
@@ -268,9 +352,19 @@ class CompanionJourneyTest {
                 .put("memory_corrections", 2)
                 .put("reminder_reviewed_and_saved", true)
                 .toString(2) + "\n")
+        } catch (error: Throwable) {
+            failure = error
+            runCatching { retainFailureEvidence(error) }.onFailure { error.addSuppressed(it) }
+            throw error
         } finally {
-            scenario.close()
-            compose.mainClock.autoAdvance = true
+            try {
+                scenario.close()
+            } catch (cleanup: Throwable) {
+                val original = failure
+                if (original != null) original.addSuppressed(cleanup) else throw cleanup
+            } finally {
+                compose.mainClock.autoAdvance = true
+            }
         }
     }
 }

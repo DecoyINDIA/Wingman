@@ -2,7 +2,7 @@
 
 ## Implemented development scope
 
-`Memory` currently stores id, one of six kinds, content, source, confidence, confirmation/sensitivity/pin, creation/update timestamps, expiry/archive and optimistic version. SQLite and FTS5 are canonical plus derived search state. Android supports manual inspection/search/create/edit/delete/export. Retrieval applies limits and expiry/archive/sensitivity filters before context assembly; sensitive memories are never included in current remote requests.
+`Memory` currently stores id, one of six kinds, content, source, confidence, confirmation/sensitivity/pin, creation/update timestamps, expiry/archive and optimistic version. SQLite and FTS5 are canonical plus derived search state. Android supports manual inspection/search/create/edit/delete/export. Retrieval applies limits and expiry/archive/sensitivity filters before context assembly; sensitive-marked saved records are excluded from inference retrieval. The same text separately present in conversation messages or permanent instructions is not automatically redacted by this flag.
 
 Automatic extraction is not wired to conversation completion; a guarded proposal API exists but no model extractor or review workflow runs automatically. Embeddings, related-entity graph, last-access scoring, consolidation, document ingestion, cloud replicas and import/restore are planned. The target contract below must not be read as an implementation claim.
 

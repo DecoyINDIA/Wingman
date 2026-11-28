@@ -29,6 +29,7 @@ data class WingmanState(
     val conversationId: String? = null, val messages: List<ChatMessage> = emptyList(),
     val sending: Boolean = false, val streamingText: String = "",
     val memories: List<Memory> = emptyList(), val memoryQuery: String = "", val moreMemories: Boolean = false,
+    val memorySaveReceipt: Long = 0,
     val tasks: List<CompanionTask> = emptyList(), val proposal: TaskProposal? = null,
     val activity: List<ActivityEvent> = emptyList(),
     val connected: Boolean = false, val connectionLocked: Boolean = false, val connectionModel: String = "", val connectionProtocol: String = "",
@@ -245,8 +246,10 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
         repo.saveMemory(json)
         val query = state.value.memoryQuery
         val memories = repo.memories(query)
-        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory saved.") else
-            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory saved.") }
+        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory saved.",
+            memorySaveReceipt = it.memorySaveReceipt + 1) else
+            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory saved.",
+                memorySaveReceipt = it.memorySaveReceipt + 1) }
         reload()
     }
     fun deleteMemory(memory: Memory) = action {

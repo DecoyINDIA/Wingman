@@ -26,7 +26,7 @@ import java.time.temporal.ChronoUnit
     var editing by remember { mutableStateOf<Memory?>(null) }
     var deleting by remember { mutableStateOf<Memory?>(null) }
     LaunchedEffect(Unit) { vm.searchMemories(state.memoryQuery) }
-    LaunchedEffect(state.notice) { if (state.notice == "Memory saved.") editorOpen = false }
+    LaunchedEffect(state.memorySaveReceipt) { if (state.memorySaveReceipt > 0) editorOpen = false }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
         item { Text("The things\nworth remembering.", style = MaterialTheme.typography.headlineLarge) }
@@ -95,7 +95,7 @@ import java.time.temporal.ChronoUnit
                             label = { Text(value.replaceFirstChar { it.uppercase() }) })
                     }
                 }
-                SettingToggle("Sensitive", "Stays on this device and is excluded from AI requests in this build.", sensitive) { sensitive = it }
+                SettingToggle("Sensitive", "This saved record is excluded from AI context retrieval. The same information typed in chat can still be sent to your selected provider.", sensitive) { sensitive = it }
                 SettingToggle("Pin memory", "Keep this memory easy to find.", pinned) { pinned = it }
                 Text("Retention", style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

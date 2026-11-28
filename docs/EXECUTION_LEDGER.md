@@ -45,6 +45,7 @@
 - Strict final Gradle build passed all package, JVM test, lint and inventory tasks. Verification records506 components/995 SHA-256 entries; three rejected missing descriptors were individually matched to canonical Maven Central before inclusion. Runtime OSV results cover108 shipped components,0 published advisories; build/test dependencies are a separate scope.
 - Host indexed-memory microbenchmark completed all1,200 correctness assertions across1k/10k/50k/100k datasets. Raw samples, hardware/compiler/lock/source provenance and limitations are committed under `benchmarks/results`. This is a warm host exact-token FTS baseline, not the representative physical-device retrieval gate.
 - Actual emulator installation, test execution and first-use visual inspection remain pending at this checkpoint. Production signing, live provider tests, physical performance/battery and deployed phone/cloud synchronization remain unverified.
+- Canonical source checkpoint `7067890c62747ac286dba1aca17966d27d8cc377` contains the frozen native change and benchmark; `2e9c60972e0b68822fa55df6dc8921efa7b7a387` fixes the first-launch readiness marker to use the visible headline. Run `46133492887` passed Rust/PostgreSQL/security and the real container build. The mirror resolved the dependency-download stage, then native verification correctly refused the GitHub runner's inherited NDK27 path. CI/release now explicitly export the installed NDK28.2 path; this is a setup correction, not an application pass.
 
 ## Outstanding next verification
 

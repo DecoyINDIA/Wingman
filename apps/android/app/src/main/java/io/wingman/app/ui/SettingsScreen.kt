@@ -55,7 +55,7 @@ import java.time.ZoneId
     }
     DisposableEffect(Unit) { onDispose { vm.resetProviderSetup() } }
     LaunchedEffect(state.connected) { if (state.connected) { apiKey = ""; consent = false } }
-    LaunchedEffect(state.notice) { if (state.notice == "Companion saved.") identityOpen = false }
+    LaunchedEffect(companion.version) { identityOpen = false }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item { Text("Yours to shape.", style = MaterialTheme.typography.headlineLarge) }
@@ -150,7 +150,7 @@ import java.time.ZoneId
         item { Panel {
             SettingToggle("Use saved memories", "Include relevant saved memories in conversations when cloud AI is enabled.",
                 settings.memoryEnabled, enabled = !state.busy) { vm.updateSettings(settings.copy(memoryEnabled = it)) }
-            Muted("Sensitive memories stay on this device in this development build.")
+            Muted("Saved memories marked Sensitive are excluded from AI context retrieval. Information you type in chat can still go to your selected provider when cloud AI is enabled.")
             HorizontalDivider()
             Muted("Identity, conversations, memories and reminders are stored in this app’s private device storage. Android device encryption protects the device; the SQLite database is not separately encrypted. Device backup is disabled.")
             OutlinedButton(onClick = { exportLauncher.launch("wingman-export-" + LocalDate.now() + ".json") }, enabled = !state.busy) {

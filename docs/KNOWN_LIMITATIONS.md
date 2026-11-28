@@ -20,11 +20,11 @@ The code is a functional development foundation, not the finalized WINGMAN-MASTE
 
 - No provider keys were supplied. Protocol fixtures are not live provider/billing/quality evidence. Gemini consumer personal-context generation is disabled under the terms review. Free tiers/data policies require account/model checks.
 - Paid generation is disabled. The tested reservation primitive is not an enabled paid integration or a cross-device spending guarantee.
-- Sensitive memories stay on the device. Non-sensitive selected context requires remote-AI consent. Already transmitted provider data cannot be recalled by deleting local records.
+- Sensitive-marked saved records are excluded from inference retrieval. The same information separately included in conversation messages or permanent instructions can still be sent with remote-AI consent; there is no general content-redaction system. Already transmitted provider data cannot be recalled by deleting local records.
 - Content relies on Android app-private storage/file encryption, not SQLCipher or per-record encrypted content. Credentials use separate Keystore encryption. Authorized cloud/database operators can read cloud reminder text.
 - WorkManager timing is approximate; the phone cannot execute while switched off. The cloud worker is independent, but the Android app has no cloud mode or FCM sync yet.
 - Reminder receipts prevent duplicate supported database effects. No external write tool is enabled. Tests do not establish exactly-once Gmail, calendar, browser or payment actions.
-- Export is bounded to 100,000 rows/32 MiB per section and reports a limit error beyond it. Streaming export and import/restore are not implemented. Local tombstones do not prove replica or third-party deletion.
+- Export caps the combined memory/message/conversation/task/activity/run count at 100,000; tombstones are additional. Each exported record section has a 32 MiB source-body cap and exceeding it returns a limit error. Streaming export and import/restore are not implemented. Local tombstones do not prove replica or third-party deletion.
 - Database v1 initialization/reopen and newer-schema refusal are tested. A supported-version upgrade/rollback matrix needs historical released databases.
 - Host microbenchmarks and emulator correctness do not establish physical-device startup, FPS, RAM or battery budgets. Representative devices remain unavailable.
 - Distribution license, publisher/privacy/security contact, store declarations and signing identity are owner decisions. Public visibility is not an open-source license. Dependency notice completeness needs its own review.

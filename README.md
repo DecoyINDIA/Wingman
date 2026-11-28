@@ -14,7 +14,7 @@ Wingman is a native Android personal AI companion in active development. Kotlin/
 - Rust SQLite identity/history/memory with optimistic edits, full-text search, retention filters, deletion/tombstones and bounded export. Provider changes do not own or reset this state.
 - Real HTTP discovery/streaming adapters with bounded requests, normalized errors, cancellation and zero-price safeguards. Only catalog-verified free OpenRouter generation is enabled in this development build; live provider acceptance is unverified. Gemini consumer use, unknown-price and paid routes are held closed. Read [provider policy](docs/API_PROVIDERS.md).
 - Inspectable natural-language **reminder** proposals, once/daily schedules, IANA/DST handling, durable receipts, leases, pause/cancel and a notification outbox. Research/conditional/weekly workflows are not implemented.
-- Single-user Axum/PostgreSQL reminder API and worker with scoped tokens, durable jobs, crash fencing, idempotency, result cursors and tombstones. It has real PostgreSQL/process tests; Android cloud sync, FCM, remote inference and connected tools are not implemented.
+- Single-user Axum/PostgreSQL reminder API and worker with a hashed owner bearer token, durable jobs, crash fencing, idempotency, result cursors and tombstones. It has real PostgreSQL/process tests; per-workflow credentials, Android cloud sync, FCM, remote inference and connected tools are not implemented.
 - CI for Rust, Android, PostgreSQL contracts, dependency advisories, native packaging and emulator correctness. Production publication is blocked until all release evidence and owner signing inputs exist.
 
 ### Build and test
@@ -55,6 +55,7 @@ For the optional reminder service, follow [self-hosting instructions](docs/CLOUD
 
 ## Documentation
 
+- [Development build user guide](docs/USER_GUIDE.md), [current privacy behavior](docs/PRIVACY.md)
 - [Product](docs/PRODUCT.md), [roadmap](docs/ROADMAP.md), [execution ledger](docs/EXECUTION_LEDGER.md)
 - [Dot research/parity](docs/DOT_PARITY.md), [architecture](docs/ARCHITECTURE.md), [memory](docs/MEMORY.md), [performance](docs/PERFORMANCE.md)
 - [Security](docs/SECURITY.md), [providers](docs/API_PROVIDERS.md), [dependency evidence](docs/DEPENDENCIES.md)

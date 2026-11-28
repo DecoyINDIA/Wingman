@@ -78,9 +78,13 @@ Six downloaded third-party package archives declare licenses but contain no dete
 | `valuable` | 0.1.1 | MIT | [tokio-rs/valuable](https://github.com/tokio-rs/valuable), source commit `9efc29b6e58cef28f6566a47aa7e142a55fead77` |
 | `wasite` | 1.0.2 | Apache-2.0 OR BSL-1.0 OR MIT | [ardaku/wasite](https://github.com/ardaku/wasite), source commit `3f7d6ad926848cd52c8d2142fdb2f43ab01ae8ec` |
 
-Commit IDs above come from the downloaded package's `.cargo_vcs_info.json`; they are source-review leads, not a completed external license audit. The generator keeps these cases explicit and does not fill missing texts with generic templates. Before release, resolve required notices, choose supported license alternatives with the owner and verify the notice artifact matches the exact shipped dependency/target set.
+Commit IDs above come from the downloaded package's `.cargo_vcs_info.json`. The [exact-source follow-up supplement](licenses/README.md) now preserves actual root license texts for `jni-sys-macros`, `valuable` and `wasite`, with upstream blob hashes, file SHA-256 values and matching manifest evidence. It also preserves objc2's root policy, which explicitly raises uncertainty about Apple SDK-derived bindings; that issue remains open. The exact `r-efi` root had no license-text file, so its source/notice review also remains open.
+
+This follow-up is not a completed external license audit and does not change the archive generator's original 10 review flags. It distinguishes verified supplemental text from unresolved legal/target decisions rather than filling gaps with generic templates. Before release, assemble applicable notices, choose supported license alternatives with the owner and verify the notice artifact matches the exact shipped dependency/target set. No Wingman distribution license has been inferred or selected.
 
 ## Maintenance procedure
+
+Android uses checked-in strict Gradle verification with metadata verification enabled. The current baseline contains506 components/995 SHA-256 values. CI's optional public Google Maven Central mirror preserves those checks; newly observed metadata is rejected until compared with its canonical origin. The 108-component runtime Maven inventory and its OSV scan are a separate, explicitly narrower scope than the full Gradle build/test graph. CI pins `gradle/actions/setup-gradle` and selects its MIT-licensed `basic` cache provider rather than the default enhanced provider; the upstream [distribution document at the pinned revision](https://github.com/gradle/actions/blob/7ca78c16c887dc6c5f36fd6d0cb0f5c23d940e69/DISTRIBUTION.md) documents that choice.
 
 1. Change dependencies in a coherent branch and update the lockfile with the pinned toolchain.
 2. Review release notes, primary advisories, API/behavior changes and license changes. Re-run relevant core/provider/Android/service contracts.

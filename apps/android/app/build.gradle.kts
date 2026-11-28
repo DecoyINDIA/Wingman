@@ -108,7 +108,9 @@ val verifyNative by tasks.registering(Exec::class) {
 }
 tasks.named("preBuild").configure { dependsOn(buildNative) }
 tasks.configureEach {
-    if (name.startsWith("merge") && name.endsWith("AndroidTestAssets")) {
+    if (name.startsWith("merge") && name.endsWith("AndroidTestAssets") ||
+        name.startsWith("lintAnalyze") && name.endsWith("AndroidTest") ||
+        name.startsWith("generate") && name.endsWith("AndroidTestLintModel")) {
         dependsOn(generateAndroidTestFixtures)
     }
     if (name.startsWith("merge") && name.endsWith("NativeLibs") ||

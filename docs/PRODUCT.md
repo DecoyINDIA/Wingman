@@ -1,0 +1,55 @@
+# Wingman product requirements
+
+Document: WINGMAN-MASTER-001 implementation baseline · 2026-11-28 · owner mandate v1.0.
+
+**One companion. Any intelligence. Your memory. Your data. Your control.**
+
+Wingman is an Android personal companion that owns identity, context, tasks, permissions and history independently of its AI provider. The complete release includes transparent memory, bounded proactive assistance and authorized cloud execution while the phone is offline. This document specifies required behavior; it does not claim that all behavior exists. Current evidence lives in `EXECUTION_LEDGER.md`, `DOT_PARITY.md` and `RELEASE.md`.
+
+## Experience and scope
+
+Start with a name, communication style and a provider connection. Local usage needs no Wingman account. Explain whether a request leaves the device before first transmission. Keep chat available while background work runs; show durable progress, interruption, errors and decisions the user needs to make. A response must not say a task is completed unless its required results have been verified.
+
+The primary tabs are Companion, Memory, Tasks and Activity. Knowledge, integrations, AI configuration and privacy live in contextual destinations/settings rather than a wall of dashboards. Native light/dark styling, accessible text scaling, touch targets, meaningful motion and screen-reader semantics are required. Original visual identity: warm paper, ink, restrained copper accent, simple wing mark; no copied Dot assets. Architecture must not prescribe ten top-level tabs.
+
+## Functional acceptance groups
+
+| ID | Required behavior | Gate / proof |
+|---|---|---|
+| P01 | Native Compose install/onboarding; useful local content without network | G1/G3; install, lifecycle and UI evidence |
+| P02 | Configurable persistent companion name, personality, instructions, responsibilities, autonomy, avatar and voice | G3/G9; restart/provider-switch tests |
+| P03 | BYOK catalog, model validation/discovery, streaming, cancellation, multiple connections, accurate capability gating | G2; two live independent providers plus contract tests |
+| P04 | Cost/privacy-aware routing, role-specific models, explicitly authorized fallbacks, unknown-price denial | G2/G9; budget and concurrency tests |
+| P05 | Conversation persistence, selective context, meaningful error/retry, attachments and memory references | G3/G9; offline/restart and multimodal tests |
+| P06 | Working, episodic, semantic, procedural, prospective and knowledge memory with provenance | G4; lifecycle and retrieval tests |
+| P07 | Memory review/search/edit/pin/retention/export/delete, collection disable and sensitive-category controls | G4; index deletion, correction, migration tests |
+| P08 | Natural-language schedules with inspectable definitions, time zone and next occurrences; one-time, recurring, conditional and events | G5/G7; calendar/DST and ambiguity tests |
+| P09 | Durable workflows, progress, history, bounded retries, cancellation, approvals, crash recovery | G5; kill/restart/fencing and effect reconciliation |
+| P10 | Optional cloud/hybrid operation, authentication, encrypted secrets, durable worker, result sync, push, self-hosting | G6; phone-off and reconnection scenario |
+| P11 | Useful event-driven proactivity with novelty, categories, quiet hours, daily cap, snooze, disable | G7; deterministic eligibility + device delivery tests |
+| P12 | Trusted tool registry, outside-model permissions, argument validation and scoped expiring approval | G8; unauthorized action / injection tests |
+| P13 | Official web/GitHub/mail/calendar/files/Drive/contact/document integrations, custom APIs and MCP with revocation | G8; integration-specific live evidence |
+| P14 | Native speech input/output, interruption where supported, image/document/camera understanding | G9; permissions and real-device tests |
+| P15 | Specialist workers with own tools/context/budget behind one identity | G9; only after single-agent reliability |
+| P16 | Performance, battery, data durability, upgrades, backup/restore, privacy controls and operational visibility | G10; measured benchmarks + restoration exercises |
+| P17 | Signed APK/AAB, deployment, checksums/SBOM, release metadata, independent security review and maintenance SOP | G11; release checklist and canonical artifacts |
+
+## Mode contract
+
+| Mode | Execution | Data available remotely | Honest limit |
+|---|---|---|---|
+| Local | Android jobs and local store | Only individually authorized AI requests | No work while powered off; OS may delay jobs |
+| Hybrid (preferred) | Explicit cloud-assigned workflows, local personal store | A reviewed context package, required secret references and tool grants | Cloud cannot use local-only facts it has not received |
+| Cloud | Remote workflow/store with authenticated client sync | Data expressly chosen for remote storage/processing | Requires deployed service, account, availability and budget |
+
+No mode silently uploads the entire memory database. Changing model never changes identity or task ownership. Changing execution authority requires an explicit atomic handoff with prior authority retired, never two independent schedulers racing.
+
+## Safety, privacy and cost defaults
+
+Default: manual external actions; local storage; no remote synchronization; no sensitive-memory extraction; no proactive outbound delivery until enabled; no paid inference; no automatic fallback to a new provider; no continuous microphone. Connecting an app does not authorize monitoring or sending information to other people. Quiet hours and frequency suppressions still apply to routine completions.
+
+Confirmed personal facts cannot be silently overwritten by model inference. Show proposed changes and preserve source/version history. Deletion covers app-controlled indexes and sync replicas, with disclosed backup aging; provider retention requires separate provider controls and cannot be promised by Wingman.
+
+## Release contract
+
+The full mandate is the production scope. Intermediate builds are development artifacts, not a reduced definition of production. Optional provider breadth and specialist support can be clearly staged, but none of the 23 release scenarios can be waived by marking a screen complete. `ROADMAP.md` maps all gates. No fabricated parity, pricing, deployment or performance claim is acceptable.

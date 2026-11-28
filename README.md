@@ -6,7 +6,7 @@ Wingman is a native Android personal AI companion in active development. Kotlin/
 
 ## Status
 
-**Development foundation — production release blocked.** Phase 0 is independently approved. Implemented increments have automated and independent evidence; the complete product has not passed G1–G11. See [known limitations](docs/KNOWN_LIMITATIONS.md), [independent verification](docs/reviews/IMPLEMENTATION_REVIEW.md) and [release gates](docs/RELEASE.md).
+**G0 and G1 accepted — production release blocked.** Phase 0 and the native engineering foundation are independently verified. Clean local and CI builds produce byte-identical native libraries, unsigned APK and App Bundle; the exact CI development APK passed installed checks on API26 and API36. The complete product has not passed G2–G11. See [known limitations](docs/KNOWN_LIMITATIONS.md), [independent verification](docs/reviews/IMPLEMENTATION_REVIEW.md), [passing candidate CI](https://github.com/DecoyINDIA/Wingman/actions/runs/46143582324) and [release gates](docs/RELEASE.md).
 
 ### What exists
 

@@ -19,6 +19,8 @@
 - Fix reviewed concurrency, pagination, sensitive dedupe, lease-fencing, budget-replay, notification acknowledgement and paused-work scheduling defects.
 - Show the parsed reminder title before confirmation and keep Memory edit controls above the visible success notice.
 - Normalize native source paths, record effective compiler inputs, pin the exact JDK archive and use clean output directories for the controlled reproducibility check.
+- Remove optional AAB resource-source metadata through the supported AAPT2 flag; independently verify byte-identical native libraries and full unsigned APK/AAB across clean local and CI builds.
+- Verify the exact development APK through seven foundation cases, a real Compose companion/memory/reminder journey and cleared first launch on both API26 and API36. Physical-device, live-provider and production gates remain separate.
 - Replace vulnerable bundled SQLite and unmaintained time libraries with audited rusqlite 0.43 and Jiff 1.0 with bundled time zones.
 
 No production version or official signed release exists. Development artifacts and passing tests do not imply full product acceptance.

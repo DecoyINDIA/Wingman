@@ -2,15 +2,28 @@
   "schema_version": 1,
   "repository": "DecoyINDIA/Wingman",
   "production_ready": false,
-  "source_commit": null,
-  "independent_review": {"status": "blocked", "report": "docs/reviews/G0_REVIEW.md", "scope": "G0 plan only; no production approval"},
+  "source_commit": "e70fc79e1f9601578f6c17a4fa45c9700c3455a7",
+  "independent_review": {
+    "status": "blocked",
+    "report": "docs/reviews/IMPLEMENTATION_REVIEW.md",
+    "scope": "G0 and G1 accepted for the referenced development candidate; no production approval"
+  },
   "gates": {
-    "G0": "passed", "G1": "pending", "G2": "blocked", "G3": "pending",
-    "G4": "pending", "G5": "pending", "G6": "blocked", "G7": "pending",
-    "G8": "pending", "G9": "pending", "G10": "blocked", "G11": "blocked"
+    "G0": "passed",
+    "G1": "passed",
+    "G2": "blocked",
+    "G3": "pending",
+    "G4": "pending",
+    "G5": "pending",
+    "G6": "blocked",
+    "G7": "pending",
+    "G8": "pending",
+    "G9": "pending",
+    "G10": "blocked",
+    "G11": "blocked"
   },
   "blockers": [
-    "Two live terms-eligible providers and a verified free account",
+    "Second eligible consumer generation route, remaining gateway capabilities, two authorized live providers and verified free-account behavior",
     "Full cloud/context/credential/push/Android sync acceptance",
     "Physical Android performance and battery evidence",
     "Official owner-controlled signing identity and publisher/license/privacy inputs",

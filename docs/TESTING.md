@@ -67,7 +67,7 @@ Gradle dependency verification is strict, with metadata verification enabled and
 
 Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10`; reviewed follow-ups are recorded in `reviews/IMPLEMENTATION_REVIEW.md`.
 
-| Check | Observed result before final artifact review |
+| Check | Observed result at the reviewed development checkpoint |
 | --- | --- |
 | Locked Rust host suite | 57 passed on the final frozen native source; external PostgreSQL fixtures separately ignored |
 | Explicit real PostgreSQL suite | 12 passed plus real API/worker restart smoke |
@@ -79,7 +79,8 @@ Independent baseline: canonical commit `eb1314c01c4c581ce2ddadebb774f80af71d4d10
 | Android Kotlin/JVM/lint | Compilation passed, four JVM tests passed, debug lint passed |
 | Native libraries | Both ABIs built; independent ABI/hash/JNI/16 KB verification passed |
 | Android full packages | Final strict build passed: debug/unsigned release APKs, unsigned AAB and instrumentation APK |
-| Android instrumentation | CI46141179779 passed seven foundation cases, the full UI journey and cleared first launch on API26. API36 passed six foundation cases and failed a concurrent outbox fixture before its journey began; the revised fixture and full API36 journey remain pending |
+| Android instrumentation | CI46143582324 at e70fc79 passed seven foundation cases, the real Compose journey and cleared first launch on both API26 and API36; exact installed package, source and runner hashes independently matched |
+| Clean cross-host reproducibility | Same reviewed source and pinned toolchain, independent local/CI compilation roots: both native libraries and complete unsigned APK/AAB byte-identical; all136 debug APK payload entries and metadata identical with separate debug signing inputs |
 | Host FTS benchmark | All 1,200 exact-result checks passed; raw samples and scope limits in `../benchmarks/results/host-2026-11-28.md`; independent numerical review tracked separately |
 | Live providers, physical performance/battery, production signing/deployment | Not executed; blocking inputs and implementation gaps remain |
 
@@ -91,4 +92,21 @@ Run `46139847878` subsequently passed the complete eight-test installed suite an
 
 Run `46141179779` verifies the repaired title and Memory scroll clearance on API26. Its actual pre-touch records show the entire Edit button above the painted success notice during both corrections. API36 failed earlier at the WorkManager test's synthetic-future outbox setup: the real worker could acknowledge the newly eligible row before the fixture lowered its quota. The revised test keeps real-time delivery inside a three-hour quiet window, executes the explicit future occurrence outside that window, and verifies the exact held queue before/after zero-limit reconciliation. Real scheduling and all pause/resume/cancellation assertions remain enabled. This isolates fixture timing; it does not establish atomic settings changes during actual notification posting.
 
-Cross-host native output identity remains open at this checkpoint. The retained local and CI libraries embed different Cargo-home paths despite matching source, Rust version and NDK. Repeated CI artifact identity is narrower than a reproducible cross-environment build. G1 requires a controlled path-normalized rebuild and exact unsigned package comparison; debug signing certificates are separate build inputs.
+The earlier cross-host experiment found different Cargo-home paths in the native libraries despite matching source, Rust version and NDK. The native recipe now remaps those paths and pins the complete toolchain. CI46142576027 and its clean local counterpart produced identical native bytes and unsigned APKs, but their AABs differed in optional resource-source metadata. The supported AAPT2 `--exclude-sources` option removes that metadata at the actual linking producer; no finished archive is rewritten.
+
+## Accepted G1 candidate — e70fc79
+
+Canonical `e70fc79e1f9601578f6c17a4fa45c9700c3455a7` and CI46143582324 checkout `03be19d3b18e59643b2de1e0480db9e6da7eff48` have the same tree `ab48d5fbc148647186267913647b66ddcf611c16`. Both clean builds used the exact Microsoft JDK archive, Rust1.100.1 and NDK28.2.13676358 with distinct absolute workspace, Cargo, target and Gradle roots. The local build passed in6m56s, with145 tasks (142 executed), four JVM tests and zero lint errors. Dependency caches were reused; compiled project outputs were not.
+
+| Compared product | SHA-256 shared by both clean builds |
+| --- | --- |
+| ARM64 native library | `7851d728d8338940422c62f8a533ab8dabc42714aae1f83f3be5b58ecfba37f6` |
+| x86-64 native library | `8d99752e3cf986a20b851f6da2f9796b0c133552a89960f6cffb914757bcdf7c` |
+| Complete unsigned release APK | `c771f1847c917c98d4ac002bcc0ba3b4641f5eec8fc3fff9c77be3654fae0635` |
+| Complete unsigned AAB | `900b666a4f04e04e252fd764bc8ffe7b242c7dc778f624a9837178d6938081e7` |
+
+All136 ordered debug APK payload entries and their ZIP metadata match; the valid debug signing certificates differ between hosts. The instrumentation APK also differs in its two generated SQLite fixture assets because host SQLite versions differ. The independent reviewer checked the canonical fixture schema, exact rows and integrity, and bound each installed test result to the actual CI APK hashes. No full test-APK reproducibility claim is made.
+
+The CI debug APK SHA-256 is `0d0dbf37664364aac610063ee6703656984eafa376fd090d499865b871fbce8b`, and its test APK is `39999c4d1f83c4b1afb0492a9e44a6d9baab4d8f71a47fe104522160435cd48c`. API26 and API36 each passed seven foundation cases plus one real Compose journey, followed by a cleared first-launch check. Retained captures and semantics show companion creation, two memory corrections, reminder-title confirmation, saving and reopening state. Both complete physical Edit controls remain above the unchanged save notice. Activity recreation and fresh Activity/ViewModel creation are the tested lifecycle scope; phone process death, actual external provider calls and physical performance/battery remain unverified.
+
+GPT-6.2 Sol independently accepted G1 for this exact development candidate. The [review](reviews/IMPLEMENTATION_REVIEW.md) retains the prior failures, fixes, package identities and acceptance limits. [Canonical CI](https://github.com/DecoyINDIA/Wingman/actions/runs/46143582324) contains all five passing jobs and their artifacts. G2–G11 remain separately gated.

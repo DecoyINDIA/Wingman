@@ -71,6 +71,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    androidResources {
+        // AAB source-pool identifiers depend on host resource-directory enumeration.
+        // Keep resource definitions; omit this optional protobuf source metadata.
+        additionalParameters += "--exclude-sources"
+    }
     packaging {
         jniLibs { useLegacyPackaging = false; keepDebugSymbols += "**/libwingman_ffi.so" }
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"

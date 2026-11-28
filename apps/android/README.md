@@ -28,6 +28,8 @@ Native provenance schema2 also records the effective compiler recipe. Repository
 
 For an independent byte comparison, start with an empty `CARGO_TARGET_DIR`, run Gradle `clean --no-build-cache`, and compare the actual native libraries plus unsigned APK/AAB from distinct build roots/hosts using the same pinned tools. Dependency download caches may be reused; compiled project outputs may not. CI uses a fresh native directory and caches only Cargo downloads for the Android job. Matching tool versions or source hashes alone do not establish reproducibility; the compared artifact evidence is the acceptance result.
 
+AAPT2 receives [`--exclude-sources`](https://developer.android.com/tools/aapt2) through the [Android resource parameters](https://developer.android.com/reference/tools/gradle-api/8.13/com/android/build/api/dsl/AndroidResources). This omits optional source-file metadata from the bundle's resource protobuf. The controlled comparison found host-dependent virtual source identifiers in that metadata even when the resource definitions and unsigned APK were identical. Resource definitions remain included; build diagnostics still use the original source files. A new cross-host artifact comparison is required to verify the resulting bundle bytes.
+
 Primary build references: [Rust source-path remapping](https://doc.rust-lang.org/rustc/remap-source-paths.html), [Cargo compiler-flag precedence](https://doc.rust-lang.org/cargo/reference/config.html#buildrustflags), and the [Microsoft OpenJDK archive and checksum listing](https://learn.microsoft.com/en-us/java/openjdk/download).
 
 ## Runtime verification

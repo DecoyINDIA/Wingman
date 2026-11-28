@@ -270,7 +270,8 @@ class CompanionJourneyTest {
             showInList(hasText("Create my companion"))
             compose.onNodeWithText("Create my companion").performClick()
             awaitNode(hasText("What would help you today?"))
-            compose.onNodeWithText("Finch").assertExists()
+            awaitNode(nameField, exists = false)
+            compose.onNode(hasText("Finch") and !hasSetTextAction()).assertIsDisplayed()
             compose.onNodeWithText("Connect a provider").assertExists()
             capture("02-companion-home")
 

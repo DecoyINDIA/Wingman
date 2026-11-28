@@ -57,7 +57,7 @@ import io.wingman.app.core.formatMoment
         if (state.messages.isEmpty() && !state.sending) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
-                item { PresenceBand(companion, readyToChat, mark) }
+                item { CompanionIdentity(companion, mark) }
                 item { PageHeading("A place to think together.",
                     when {
                         readyToChat -> "Ask a question or talk through an idea."

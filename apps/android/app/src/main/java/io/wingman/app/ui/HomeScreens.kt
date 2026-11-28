@@ -20,9 +20,9 @@ import java.time.LocalTime
     var name by rememberSaveable { mutableStateOf("Wingman") }
     var personality by rememberSaveable { mutableStateOf("Calm, thoughtful and practical") }
     var instructions by rememberSaveable { mutableStateOf("") }
-    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PresenceBand("Wingman", mark = mark) }
+    LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { CompanionIdentity("Wingman", mark) }
         item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             DisplayHeading("One companion.\nOn your terms.")
             Muted("Name your companion and decide how you’d like it to help.")
@@ -30,10 +30,10 @@ import java.time.LocalTime
         item { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Your companion’s name") },
             modifier = Modifier.fillMaxWidth(), singleLine = true) }
         item { OutlinedTextField(personality, { personality = it.take(500) },
-            label = { Text("How should your companion show up?") }, modifier = Modifier.fillMaxWidth(), minLines = 2) }
-        item { OutlinedTextField(instructions, { instructions = it.take(4000) }, label = { Text("Anything else to keep in mind?") },
-            supportingText = { Text("Optional permanent instructions. You can change these later.") },
-            modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5) }
+            label = { Text("How should your companion show up?") }, modifier = Modifier.fillMaxWidth(), maxLines = 3) }
+        item { OutlinedTextField(instructions, { instructions = it.take(4000) }, label = { Text("Permanent instructions") },
+            supportingText = { Text("Optional. You can change these later.") },
+            modifier = Modifier.fillMaxWidth(), maxLines = 5) }
         item { Button(onClick = { vm.createCompanion(name, personality, instructions) },
             enabled = name.isNotBlank() && personality.isNotBlank() && !state.busy,
             colors = WingActionColors(),
@@ -52,10 +52,10 @@ import java.time.LocalTime
     val companion = state.snapshot?.companion ?: return
     val canChat = state.connected && state.snapshot.settings.remoteAiEnabled
     val greeting = when (LocalTime.now().hour) { in 5..11 -> "Good morning."; in 12..16 -> "Good afternoon."; else -> "Good evening." }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 24.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 PresenceBand(companion.name, canChat, mark)
                 Text(greeting, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 DisplayHeading("What would help you today?")

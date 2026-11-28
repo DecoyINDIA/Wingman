@@ -59,10 +59,8 @@ import java.time.ZoneId
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item { PageHeading("Your companion", "Manage identity, AI access and what stays on this device.") }
-        item { PresenceBand(companion.name, state.connected && settings.remoteAiEnabled, mark) }
         item { Panel {
-            Text("Identity", style = MaterialTheme.typography.titleLarge)
-            Muted(companion.personality)
+            CompanionIdentity(companion.name, mark, companion.personality)
             TextButton(onClick = { identityOpen = true }, enabled = !state.busy) { Text("Edit companion") }
         } }
         item { SectionTitle("AI connection") }

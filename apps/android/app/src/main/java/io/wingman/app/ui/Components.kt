@@ -64,11 +64,12 @@ import androidx.compose.ui.unit.sp
         modifier = Modifier.semantics { heading() })
 }
 
-@Composable fun PresenceBand(label: String, connected: Boolean = false, mark: Modifier = Modifier) {
+@Composable fun PresenceBand(label: String, connected: Boolean, mark: Modifier) {
     val colors = MaterialTheme.colorScheme
+    val compact = LocalConfiguration.current.screenWidthDp < 380
     Surface(shape = MaterialTheme.shapes.large, color = colors.inverseSurface,
         contentColor = colors.inverseOnSurface, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().heightIn(min = 100.dp)) {
+        Box(Modifier.fillMaxWidth().heightIn(min = if (compact) 80.dp else 100.dp)) {
             Canvas(Modifier.matchParentSize()) {
                 val center = Offset(size.width * .84f, size.height * .5f)
                 repeat(4) { index ->
@@ -79,12 +80,22 @@ import androidx.compose.ui.unit.sp
                         center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) ElectricViolet else colors.outline))
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                WingMark(mark.size(56.dp), decorative = true)
+                WingMark(mark.size(if (compact) 48.dp else 56.dp), decorative = true)
             }
+        }
+    }
+}
+
+@Composable fun CompanionIdentity(name: String, mark: Modifier, detail: String? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        WingMark(mark.size(44.dp), decorative = true)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            detail?.let { Muted(it) }
         }
     }
 }

@@ -36,7 +36,7 @@ Compose's shared element uses the documented shared transition layout with anima
 
 ## Verification and release status
 
-Runtime evidence must come from the candidate Android packages. Prior G1 evidence proves the baseline only. The scorecard stays unscored until independent review has inspected candidate renders and interaction evidence.
+Runtime evidence comes from installed candidate Android packages. Prior G1 evidence applies to the baseline only. The emulator scores below describe the inspected phone experience. Release verification has its own scope.
 
 ### Initial rendered tribunal
 
@@ -57,17 +57,27 @@ GPT-6.1 Terra inspected all twelve local screenshots, sampled recording frames a
 | Functional completeness | Unscored | Eight passing local emulator tests, one failed API 26 journey, and no live provider evidence. |
 | Production engineering | Unscored | Strict package and host jobs passed. Device and production acceptance remain open. |
 
-| Category | Target | Evidence required for scoring |
-| --- | ---: | --- |
-| Visual impact | 10 | Candidate first-launch, home and chat captures |
-| Artistic direction | 10 | Consistent presence motif and composition across candidate renders |
-| Brand distinctiveness | 10 | Original mark, signal motif and single-accent hierarchy in both themes |
-| Typography and composition | 10 | Phone, large-text, landscape and tablet layouts |
-| Component craftsmanship | 10 | Zoomed input, button, dialog and list-state captures |
-| Animation and motion | 10 | Running interaction footage with Android motion enabled and disabled |
-| User experience | 10 | Completed journeys and accessibility checks |
-| Design consistency | 10 | Full screen and state inventory in light and dark |
-| Functional completeness | 10 | Packaged journey results and live eligible provider evidence |
-| Production engineering | 10 | Exact-candidate build, lint, runtime, security and performance evidence |
+### Refinement and retest
+
+- The first compact retest reproduced a zero-area provider setup button in Chat at 320 dp. The setup action now sits above the composer and the journey requires it to be displayed before tapping it. The test also waits for the onboarding field to leave before matching the companion's name, since animated destinations can briefly coexist.
+- Revision `953ce00` passed seven foundation tests and one full Compose journey twice on local Android 14 at 320 by 640 dp. The dark run used system animation, and the light run set animator duration scale to zero. Both retained thirteen rendered screens and a recording. The diagnostic build reused both native libraries from the strict `d4da9fc` CI package and verified their packaged SHA-256 hashes. It used the installed Windows SDK AAPT2 and excluded the Linux-native Gradle verification task locally. Canonical CI still builds and verifies both ABIs before packaging. [Strict source package run](https://github.com/DecoyINDIA/Wingman/actions/runs/46163353622)
+- The refined creative review confirmed the corrected reminder composition and visible Chat setup action. It identified remaining repetition in the inverse identity band and density in the initial narrow layouts. The next pass reserves that band for Home, uses an inline mark in Welcome and Chat, integrates the companion with its Settings controls, and tightens compact Welcome and Home spacing.
+
+### Independent compact-phone scorecard
+
+GPT-6.1 Terra scored the visual categories from revision `953ce00` dark renders and recording. GPT-6.2 Astra independently checked both theme evidence sets, the 168 by 48 dp Chat setup target, the Settings return path, the package hashes and sampled the dark recording. These scores concern the observed phone experience and do not transfer unchanged to the final composition pass or to release acceptance.
+
+| Category | Score / 10 | Target | Independent evidence |
+| --- | ---: | ---: | --- |
+| Visual impact | 8 | 10 | Inverse band, bold title and concentrated violet make Home legible. Activity is quieter. |
+| Artistic direction | 7 | 10 | Signal arcs convey presence. Repeating the inverse band on four screens reduced its impact. |
+| Brand distinctiveness | 7 | 10 | Wing mark and radio geometry are recognizable. Utility views depend more on native controls. |
+| Typography and composition | 7.5 | 10 | Stronger Home reading order. Compact onboarding and lower Home content still required scrolling. |
+| Component craftsmanship | 7.5 | 10 | One-time review shows readable date and zone once. Dialog treatment remains close to Material defaults. |
+| Animation and motion | 7 | 10 | Recording shows route, keyboard and sheet changes. Short shared-mark timing, frame pacing and physical haptics lack separate measurements. |
+| User experience | 8.5 | 10 | Both 320 dp captures show a 168 by 48 dp setup target above the composer. The explanatory sentence below the full-size band was clipped at rest. |
+| Design consistency | 7.5 | 10 | Coherent dark-phone controls, typography and color. Expressive identity and utility screens differ in emphasis. |
+| Functional completeness | 8 | 10 | Both themes passed the seven foundation tests and the local UI journey. Live send/reply and process-death recovery remain unverified. |
+| Production engineering | 7.5 | 10 | Package identity and native payload hashes were independently verified. Strict packaging for this exact revision and physical-device evidence were pending at review. |
 
 Official production publication remains subject to the repository’s [release gates](../RELEASE.md).

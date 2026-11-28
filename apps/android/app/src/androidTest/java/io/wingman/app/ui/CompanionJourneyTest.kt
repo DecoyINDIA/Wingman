@@ -5,6 +5,7 @@ import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -160,9 +161,17 @@ class CompanionJourneyTest {
         }
     }
 
+    private fun navigationTab(destination: String): SemanticsMatcher =
+        hasText(destination) and hasClickAction() and
+            SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+
     private fun navigate(destination: String) {
-        compose.onNodeWithContentDescription(destination).performClick()
-        compose.mainClock.advanceTimeByFrame()
+        // Material navigation clears the icon's description from merged semantics;
+        // users activate the labelled tab, whose role and click action are exposed.
+        val tab = navigationTab(destination)
+        awaitNode(tab and isEnabled())
+        compose.onNode(tab).assertIsDisplayed().performClick()
+        awaitNode(tab and isSelected())
     }
 
     @Test fun createCorrectTwiceScheduleAndReopenThroughTheRealInterface() {
@@ -228,7 +237,7 @@ class CompanionJourneyTest {
             capture("05-saved-reminder")
 
             scenario.recreate()
-            awaitNode(hasContentDescription("Tasks"))
+            awaitNode(navigationTab("Tasks") and isSelected())
             showInList(hasText("review the UI fixture"))
             compose.onNodeWithText("Scheduled").assertExists()
 

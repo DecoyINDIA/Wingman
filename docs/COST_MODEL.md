@@ -1,5 +1,7 @@
 # Cost model and budget policy
 
+**Target policy with partial implementation.** The current gateway permits OpenRouter text generation only for models confirmed zero-price by its catalog, and disables paid generation. Local reservation/replay/overshoot primitives have tests, but shared-account spending authority, provider quota synchronization, paid routing and the complete usage interface are not implemented. The rules below define the acceptance contract for that remaining work; they are not a claim that supplying credentials enables those controls.
+
 No price table or free-tier availability is assumed permanently valid. A provider key does not prove a non-billed account. A ChatGPT/Claude subscription is not assumed to include third-party API or cloud hosting rights.
 
 ## Separate cost centers

@@ -37,7 +37,24 @@ The follow-up notification fix applies the current local-day limit when selectin
 
 ## Android development delivery candidate
 
-[GitHub CI run `46136397143`](https://github.com/DecoyINDIA/Wingman/actions/runs/46136397143) built the delivery candidate. Its synthetic merge `49351f5ce84e51d92443afdbf2fc3533cff5b0cb` and the canonical branch head `df3609658ff136c84f945cc7e3eca41efa062aea` have identical source tree `1e8e2a94a0c4ccb15eb41014f3cc390643f5d194`. The downloaded Android archive matched the GitHub-provided SHA-256 `db284b676c74014ed4a41689ea3fa824dcf3f257072e929adc7cc7635826d42b`. The Android build, Rust and PostgreSQL checks, and cloud container job passed.
+[GitHub CI run `46138669436`](https://github.com/DecoyINDIA/Wingman/actions/runs/46138669436) built the current candidate with the reviewed test harness corrections. Its synthetic merge `548e48ce634f4a470e12517b5e9f19da05d66e3d` and the canonical branch head `db5aa456b39b5cfbfff03d5f348bb8dc1afdf750` have identical source tree `6cabe34079e30ed2ab96ca0dea0d008300639bf8`. The downloaded Android archive matched the GitHub-provided SHA-256 `1cb662c98d5ed4dce5e5e2371ef3f41b055773a7fb2128e243b56c52a9d48df5`. The Android build, Rust and PostgreSQL checks, and cloud container job passed.
+
+| Artifact | Bytes | SHA-256 |
+| --- | ---: | --- |
+| `app-debug.apk` | 24,268,774 | `6eb98a70096222b08e615a519ceb906fc2ded6512f30e075ad51b912849d7735` |
+| `app-debug-androidTest.apk` | 1,126,804 | `3e0d4676e84e5d38dd7e046bb5d3f65d3c8c73190308604651452e71a2ce7f3f` |
+| `app-release-unsigned.apk` | 13,781,316 | `60683a6a913d83e0212f9577232d807c7913a1ba18c68cd9b8278425ee44aa50` |
+| `app-release.aab` (unsigned) | 9,652,271 | `ca8704ec353ed1037c7690d99754f92fff383ff874496dcdaf62f98cc7cad085` |
+
+Independent checks verified SDK levels, package IDs, v2 debug signatures with shared certificate SHA-256 `db7215718335900563e376e2d2e2f3cec36f6099dcef0a4583911084cdbdb2f1`, 16 KiB APK ZIP alignment, native provenance and 16 KiB ELF alignment. The test-only fixture matched both hashes, all 75 expected rows and database integrity checks. Every application ZIP payload entry matched CI `46136397143`, including the native libraries. The full debug APK hashes and debug signing certificates differ between the runs. The unsigned release APK and AAB have identical hashes across these two CI runs and `46133847042`. Local builds have different native bytes. The repeatable build recipe and matched CI payloads establish the scoped development build evidence.
+
+The installed runner now refuses a nonempty evidence directory before it checks or changes the emulator. An independently exercised rerun preserved the existing result byte-for-byte and failed before device actions.
+
+Both Android emulators installed the exact new packages and again passed all seven named foundation tests in 0.281 seconds on API 26 and 3.723 seconds on API 36. The Compose test passed its onboarding and companion creation assertions, advanced past the earlier scroll stall and captured the actual onboarding and home windows on both API levels. Independent visual inspection confirmed the onboarding text and the created companion `Finch`; the old API 26 loading frame is gone. The journey then failed in both runs because its Memory tab selector looked for an icon content description that Material 3 clears from the merged tree. The captured semantics show the correctly labelled clickable tab and its unmerged, cleared icon description. Memory corrections, reminder confirmation, Activity reopen and standalone first-launch capture did not run in this attempt. [API 26 evidence](https://github.com/DecoyINDIA/Wingman/actions/runs/46138669436/artifacts/15261620724) · [API 36 evidence](https://github.com/DecoyINDIA/Wingman/actions/runs/46138669436/artifacts/15261675685)
+
+## Previous CI foundation passes and journey repair
+
+[GitHub CI run `46136397143`](https://github.com/DecoyINDIA/Wingman/actions/runs/46136397143) built the previous candidate. Its synthetic merge `49351f5ce84e51d92443afdbf2fc3533cff5b0cb` and the canonical branch head `df3609658ff136c84f945cc7e3eca41efa062aea` have identical source tree `1e8e2a94a0c4ccb15eb41014f3cc390643f5d194`. The downloaded Android archive matched the GitHub-provided SHA-256 `db284b676c74014ed4a41689ea3fa824dcf3f257072e929adc7cc7635826d42b`. The Android build, Rust and PostgreSQL checks, and cloud container job passed.
 
 | Artifact | Bytes | SHA-256 |
 | --- | ---: | --- |

@@ -4,7 +4,7 @@ This document describes the current implementation. It is not a completed publis
 
 ## What is stored on the phone
 
-Wingman stores companion identity and instructions, conversations, manually saved memories, reminder definitions/results, notification preferences and limited activity records in app-private storage. API credentials are stored separately using Android Keystore-backed encryption. The SQLite content database is not separately encrypted with SQLCipher; it relies on Android app isolation and device storage encryption. Android app backup and cleartext network traffic are disabled in the manifest.
+Wingman stores companion identity and instructions, conversations, manually saved memories, reminder definitions/results, notification preferences and limited activity records in app-private storage. API credentials are stored separately using Android Keystore-backed encryption. Wingman does not separately encrypt the SQLite content database. Its protection therefore depends on Android app isolation and the device's storage encryption; this build does not verify that device encryption is enabled. Android app backup and cleartext network traffic are disabled in the manifest.
 
 The app does not require a Wingman account for supported local functions. It does not contain an analytics or advertising integration. These implementation facts do not establish that a device, keyboard, operating system, network or selected provider collects no information.
 

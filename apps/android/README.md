@@ -30,6 +30,10 @@ Use `scripts/test-installed-android.py` from the repository root with an explici
 
 The tests create fixture data. Use a test installation with no personal data. Clear that test installation before onboarding or visual checks. The diagnostic native-boundary timings from an emulator do not satisfy the physical-device startup, UI or battery gates.
 
+The paging test packages a synthetic, closed v1 SQLite database generated from the canonical migration by `scripts/generate-android-test-fixtures.py`. The fixture generator requires Python SQLite with FTS5, records schema/database hashes and checks database integrity. The test copies it before the first native open, then checks all 75 messages with identical timestamps through the packaged Rust engine. Android's separate SQLite library never writes an open companion database.
+
+The runner isolates seven foundation tests from one Compose user journey by clearing the disposable development installation between the two instrumentation invocations. The journey creates a companion through onboarding, saves a memory and corrects it twice while the previous success notice remains, reviews and saves a reminder, then checks the data after activity recreation and a fresh Activity/ViewModel launch. It captures actual Android screenshots and Compose semantics under `files/ui-journey/`; the runner collects these before the final first-launch check. Activity relaunch is not an Android process-death or physical-device performance claim.
+
 ## Dependency evidence
 
 ```sh

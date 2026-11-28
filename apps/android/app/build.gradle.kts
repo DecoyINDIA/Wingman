@@ -65,6 +65,7 @@ android {
         }
     }
     sourceSets.getByName("main").jniLibs.srcDir(layout.buildDirectory.dir("generated/native/jniLibs"))
+    sourceSets.getByName("androidTest").assets.srcDir(layout.buildDirectory.dir("generated/androidTestFixtures"))
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -78,6 +79,18 @@ android {
     testOptions { animationsDisabled = true }
 }
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
+
+val generateAndroidTestFixtures by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Create a closed, synthetic SQLite fixture from the canonical v1 migration."
+    val repository = rootProject.projectDir.resolve("../..")
+    val fixtureDirectory = layout.buildDirectory.dir("generated/androidTestFixtures")
+    workingDir(repository)
+    inputs.files(repository.resolve("scripts/generate-android-test-fixtures.py"),
+        repository.resolve("crates/wingman-core/migrations/001.sql"))
+    outputs.dir(fixtureDirectory)
+    commandLine("python3", "scripts/generate-android-test-fixtures.py", "--output", fixtureDirectory.get().asFile.absolutePath)
+}
 
 val buildNative by tasks.registering(Exec::class) {
     group = "build"
@@ -95,6 +108,9 @@ val verifyNative by tasks.registering(Exec::class) {
 }
 tasks.named("preBuild").configure { dependsOn(buildNative) }
 tasks.configureEach {
+    if (name.startsWith("merge") && name.endsWith("AndroidTestAssets")) {
+        dependsOn(generateAndroidTestFixtures)
+    }
     if (name.startsWith("merge") && name.endsWith("NativeLibs") ||
         name in setOf("packageDebug", "packageRelease", "packageDebugAndroidTest", "bundleDebug", "bundleRelease")) {
         dependsOn(verifyNative)

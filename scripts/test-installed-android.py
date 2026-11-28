@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Install actual packaged development APKs and require real instrumentation results."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -25,24 +26,82 @@ if online != [args.serial]:
 def adb(*arguments, timeout=120, check=True):
     return subprocess.run(["adb", "-s", args.serial, *arguments], capture_output=True, text=True, timeout=timeout, check=check)
 
+def clear_test_data():
+    cleared = adb("shell", "pm", "clear", "io.wingman.app.dev")
+    if cleared.stdout.strip() != "Success":
+        raise RuntimeError("Android did not confirm clearing the selected disposable test app")
+
+def instrumentation(filename, minimum, *selection):
+    result = adb("shell", "am", "instrument", "-w", "-r", *selection,
+                 "io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner", timeout=600, check=False)
+    text = result.stdout + result.stderr
+    (args.output / filename).write_text(text)
+    passed = re.search(r"OK \((\d+) tests?\)", text)
+    if (result.returncode != 0 or not passed or int(passed.group(1)) < minimum
+            or re.search(r"FAILURES|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[34]", text)):
+        raise RuntimeError("Android instrumentation failed, skipped a required test, or did not execute the required suite: " + filename)
+    return int(passed.group(1))
+
+def collect_journey():
+    listing = adb("shell", "run-as", "io.wingman.app.dev", "ls", "-1", "files/ui-journey", check=False)
+    if listing.returncode != 0:
+        (args.output / "ui-journey-collection.txt").write_text(listing.stdout + listing.stderr)
+        return []
+    names = listing.stdout.splitlines()
+    if len(names) > 30 or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name) for name in names):
+        raise RuntimeError("Unexpected UI evidence file names")
+    destination = args.output / "ui-journey"
+    destination.mkdir(exist_ok=True)
+    total = 0
+    for name in names:
+        data = subprocess.check_output(["adb", "-s", args.serial, "exec-out", "run-as", "io.wingman.app.dev",
+                                        "cat", "files/ui-journey/" + name], timeout=30)
+        total += len(data)
+        if total > 32 * 1024 * 1024:
+            raise RuntimeError("UI evidence exceeds the collection limit")
+        (destination / name).write_bytes(data)
+    return names
+
 try:
+    packages = []
     for name in ("app-debug.apk", "app-debug-androidTest.apk"):
         found = list(args.artifact_dir.rglob(name))
         if len(found) != 1:
             raise RuntimeError("Require exactly one packaged " + name)
+        digest = hashlib.sha256()
+        with found[0].open("rb") as source:
+            for chunk in iter(lambda: source.read(1024 * 1024), b""):
+                digest.update(chunk)
+        packages.append({"name": name, "sha256": digest.hexdigest(), "bytes": found[0].stat().st_size})
         adb("install", "-r", str(found[0]))
-    adb("logcat", "-c")
-    result = adb("shell", "am", "instrument", "-w", "-r", "io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner", timeout=600, check=False)
-    text = result.stdout + result.stderr
-    (args.output / "instrumentation.txt").write_text(text)
-    passed = re.search(r"OK \((\d+) tests?\)", text)
-    if result.returncode != 0 or not passed or int(passed.group(1)) < 7 or re.search(r"FAILURES|INSTRUMENTATION_FAILED|Process crashed", text):
-        raise RuntimeError("Android instrumentation failed or did not execute the required suite")
+    (args.output / "tested-packages.json").write_text(json.dumps(packages, indent=2) + "\n")
+    clear_test_data()
+    # Log-buffer cleanup is diagnostic, not an application acceptance condition.
+    # Preserve any refusal/timeout and still require every runtime assertion.
+    logcat_cleared = False
+    try:
+        cleared = adb("logcat", "-c", timeout=15, check=False)
+        logcat_cleared = cleared.returncode == 0
+        (args.output / "logcat-clear.txt").write_text(cleared.stdout + cleared.stderr)
+    except subprocess.TimeoutExpired:
+        (args.output / "logcat-clear.txt").write_text("Timed out clearing diagnostic log buffers after 15 seconds.\n")
+    foundation_passed = instrumentation("instrumentation.txt", 7,
+                                       "-e", "notClass", "io.wingman.app.ui.CompanionJourneyTest")
     measurement = adb("shell", "run-as", "io.wingman.app.dev", "cat", "files/native-boundary-measurement.json")
     json.loads(measurement.stdout)
     (args.output / "native-boundary-measurement.json").write_text(measurement.stdout)
+    # The actual UI journey owns fresh app data. A separate instrumentation
+    # invocation closes the previous process and Rust handles before pm clear.
+    clear_test_data()
+    try:
+        journey_passed = instrumentation("ui-instrumentation.txt", 1,
+                                         "-e", "class", "io.wingman.app.ui.CompanionJourneyTest")
+    finally:
+        journey_files = collect_journey()
+    if not any(name.endswith(".png") for name in journey_files):
+        raise RuntimeError("The UI journey did not preserve screenshot evidence")
     # Capture the real first-launch surface after the isolated fixture run.
-    adb("shell", "pm", "clear", "io.wingman.app.dev")
+    clear_test_data()
     launched = adb("shell", "am", "start", "-W", "-n", "io.wingman.app.dev/io.wingman.app.MainActivity")
     (args.output / "launch.txt").write_text(launched.stdout + launched.stderr)
     if not re.search(r"^Status: ok$", launched.stdout, re.MULTILINE):
@@ -69,12 +128,20 @@ try:
     (args.output / "first-launch.png").write_bytes(screenshot)
     if not ready:
         raise RuntimeError("Onboarding did not become visible within the bounded first-launch check")
-    metadata = {"scope": "emulator_correctness_only", "tests_passed": int(passed.group(1)),
+    metadata = {"scope": "emulator_correctness_only", "tests_passed": foundation_passed + journey_passed,
+                "foundation_tests_passed": foundation_passed, "ui_journey_tests_passed": journey_passed,
+                "packages": packages, "ui_journey_files": journey_files,
+                "runner_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+                "github_source_commit": os.environ.get("GITHUB_SHA"),
                 "first_launch_onboarding_observed": ready,
+                "logcat_cleared": logcat_cleared,
                 "physical_performance_gate": False,
                 "device": adb("shell", "getprop", "ro.build.fingerprint").stdout.strip()}
     (args.output / "result.json").write_text(json.dumps(metadata, indent=2) + "\n")
-    print("Packaged JNI, persistence, Keystore and WorkManager tests passed: " + passed.group(1))
+    print("Packaged foundation tests passed: " + str(foundation_passed) + "; real UI journey passed: " + str(journey_passed))
 finally:
-    log = adb("logcat", "-d", timeout=30, check=False)
-    (args.output / "logcat.txt").write_text(log.stdout + log.stderr)
+    try:
+        log = adb("logcat", "-d", timeout=30, check=False)
+        (args.output / "logcat.txt").write_text(log.stdout + log.stderr)
+    except (subprocess.TimeoutExpired, OSError) as error:
+        (args.output / "logcat.txt").write_text("Diagnostic log collection unavailable: " + type(error).__name__ + "\n")

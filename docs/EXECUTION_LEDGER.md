@@ -49,4 +49,7 @@
 
 ## Outstanding next verification
 
+- Canonical CI `46133847042` at `64f195edd640846afa271eed0426f0d76a87f78d` passed the Rust/PostgreSQL/security, Android build/JVM/lint/strict dependency/native checks, and cloud-container jobs. API36 then executed seven packaged tests: six passed and the first paging read failed with a safe storage error. The fixture had opened the live Rust-owned file with Android's separate SQLite implementation. It is being replaced with a complete closed database generated from the actual migration, preserving and strengthening all paging assertions. Independent host JNI reads of that fixture returned50+25 exact rows and then0. Android success remains pending.
+- API26 in that run installed packages but stopped because diagnostic `adb logcat -c` returned1; it did not execute the app tests. The helper now records cleanup refusals/timeouts and still requires all actual tests. A new isolated Compose journey exercises real onboarding, repeated memory edits, reminder confirmation and Activity recreation; its expected total is eight tests across two independent invocations. No passing result is claimed from compilation.
+
 Finish actual packaged emulator tests and visual inspection; independently review the correctness-checked host FTS microbenchmark; fix any remote CI findings; reconcile documentation and candidate source; then seek independent incremental acceptance. G2 live-provider evidence and G10/G11 owner/device inputs remain blocked. Every later phase still requires its full implementation and acceptance evidence.

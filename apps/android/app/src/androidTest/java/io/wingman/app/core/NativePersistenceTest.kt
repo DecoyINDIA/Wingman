@@ -8,7 +8,8 @@ import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
+import java.io.File
+import java.security.MessageDigest
 import java.util.UUID
 
 /** Uses the packaged Rust .so and Android Keystore. No provider success is simulated. */
@@ -69,29 +70,30 @@ class NativePersistenceTest {
 
     @Test fun messagesWithSameTimestampPageByStableSequence() {
         val path = path()
-        val conversation = Envelope.obj(NativeCore.nativeCreateConversation(path,"Paging fixture"))
-        val conversationId = conversation.getString("id")
-        val timestamp = Instant.now().epochSecond
-        android.database.sqlite.SQLiteDatabase.openDatabase(path,null,0).use { database ->
-            database.beginTransaction()
-            try {
-                repeat(75) { index ->
-                    val id = "fixture-message-" + index
-                    val body = JSONObject().put("id",id).put("sequence",0)
-                        .put("conversation_id",conversationId).put("role","user")
-                        .put("content","Fixture " + index).put("status","complete").put("created_at",timestamp)
-                    database.execSQL("INSERT INTO messages(id,conversation_id,created_at,body) VALUES(?,?,?,?)",
-                        arrayOf(id,conversationId,timestamp,body.toString()))
-                }
-                database.setTransactionSuccessful()
-            } finally { database.endTransaction() }
+        val assets = InstrumentationRegistry.getInstrumentation().context.assets
+        val fixture = assets.open("paging-v1.json").bufferedReader().use { JSONObject(it.readText()) }
+        // Copy a fully closed v1 store before the first JNI call. Android's SQLite
+        // must never write a database owned by an open, bundled Rust SQLite handle.
+        assets.open("paging-v1.sqlite3").use { input ->
+            File(path).outputStream().use { output -> input.copyTo(output) }
         }
+        val hash = MessageDigest.getInstance("SHA-256").digest(File(path).readBytes())
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(fixture.getString("database_sha256"),hash)
+        assertEquals(75,fixture.getInt("message_count"))
+        assertEquals(0,fixture.getInt("stored_message_sequence"))
+        val conversationId = fixture.getString("conversation_id")
         val latest = Envelope.array(NativeCore.nativeMessages(path,conversationId,0,50)).records(ChatMessage::from)
         val earlier = Envelope.array(NativeCore.nativeMessages(path,conversationId,latest.first().sequence,50)).records(ChatMessage::from)
         assertEquals(50,latest.size)
         assertEquals(25,earlier.size)
-        assertEquals(75,(earlier + latest).map { it.id }.toSet().size)
+        val combined = earlier + latest
+        assertEquals(75,combined.map { it.id }.toSet().size)
+        assertEquals((0 until 75).map { "fixture-message-" + it },combined.map { it.id })
+        assertTrue(combined.all { it.createdAt == fixture.getLong("created_at") })
+        assertTrue(combined.zipWithNext().all { (previous,next) -> previous.sequence < next.sequence })
         assertTrue(earlier.last().sequence < latest.first().sequence)
+        assertEquals(0,Envelope.array(NativeCore.nativeMessages(path,conversationId,earlier.first().sequence,50)).length())
     }
 
     @Test fun keystoreCredentialRoundTripDoesNotStorePlaintext() {

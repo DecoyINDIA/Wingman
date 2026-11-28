@@ -1,0 +1,51 @@
+# Wingman Android design and verification ledger
+
+Candidate branch: `feat/flagship-design`. Base: `f42c12c`, the verified G0–G1 foundation on canonical main.
+
+## Direction
+
+Three concepts were evaluated against recurring personal use and the need to make local ownership legible. A warm editorial journal made memories approachable but overlapped the existing app’s visual language. An instrument-panel concept was distinctive but made a personal companion feel like an operations tool. The chosen direction uses the wing mark and sparse signal arcs to express presence, with strong typography and clear reading order to give each screen a purpose.
+
+The supplied palette guide establishes the visual hierarchy. Cloud Grey (`#F1F1F4`) leads light mode, Jet Black (`#16161C`) leads dark mode, and the supporting presence surface inverts the two. Electric Violet (`#7B4DFF`) is the sole brand accent, roughly one tenth of the composition. It provides 4.83:1 contrast with white on signature actions. Accessible violet tints are used for smaller labels. Error colors remain semantic. Layout caps content at 680 dp, with scrollable forms and standard Android controls. The route entrance uses a short-distance spring and reads Android’s animator enablement before setting its initial offset.
+
+## Mobbin reference registry
+
+All references below are iOS captures used to study interaction patterns for the native Android implementation. The connector supplied stills and ordered flow screens. It exposed no recording asset in these results.
+
+| Observed reference | Pattern applied in Wingman |
+| --- | --- |
+| [Claude onboarding](https://mobbin.com/flows/b2b69e75-9b22-4e3e-8373-0efbffe8fedf?tab=screens), visible introduction and naming steps | Direct companion introduction, prominent title, labeled identity fields and a single creation action in Welcome. |
+| [Microsoft Copilot onboarding](https://mobbin.com/flows/b83a3666-782d-4077-a2ad-8fee91eae1cd?tab=screens), visible welcome and account-detail steps | Lead with identity before configuration. Wingman keeps its existing account-free local creation. |
+| [Sesame sending a message](https://mobbin.com/flows/259714f2-2892-4058-8178-ddc57fac22c2?tab=screens), visible waiting and reply steps | Persistent composer and visibly different conversation roles, with progress adjacent to the provider reply. |
+| [Muse conversation](https://mobbin.com/screens/65cf51b5-b209-4154-a26b-f724b876cc4c) | Companion identity and provider work stay visible independently of controls. |
+| [DeepSeek empty conversation](https://mobbin.com/screens/9d16c1a7-ff86-4d80-b717-4c903e92c785) | Sparse empty conversation focused on companion identity and a stable compose location. Wingman adds a direct provider-setup action when disconnected. |
+| [Muse data controls](https://mobbin.com/screens/73dfc6d4-98a2-4af9-9f51-f3daa1a699be) | Separate memory and device-data controls from provider configuration in Settings. |
+| [AllTrails saved items](https://mobbin.com/screens/3e8eac51-66a9-4c5d-b558-c6e011f702b7), structural reference | Creation and retrieval appear early in the saved-items destination, with result feedback kept separate. |
+| [Slack Later](https://mobbin.com/screens/50e0695f-9503-45f9-b9b9-4ebb1e8067d2), structural reference | Scheduled items show status and time next to the reminder, with actionable controls attached to that item. |
+
+## Implementation ledger
+
+- Shared Material color, shape and typography roles unify system chrome, messages, fields, panels, dialogs, navigation, and feedback. The wing motif reuses Wingman’s existing mark.
+- Welcome and Home lead with companion identity. Home retains saved conversation, memory, reminders and activity entry points.
+- Chat has a keyboard-aware composer, a direct disconnected-state action, and provider waiting feedback. History stays a native bottom sheet. Settings Back returns to the originating destination.
+- Memory, Tasks, Activity and Settings have task-specific hierarchy and preserve their existing persistence, permissions and provider policies.
+- The installed journey exercises onboarding, repeated memory correction, reminder review and save, Activity recreation and data reload. It now also captures empty chat, history, settings and profile editing. The installed runner collects a bounded MP4 where Android screen recording is available.
+
+## Verification and release status
+
+Runtime evidence must come from the candidate Android packages. Prior G1 evidence proves the baseline only. The scorecard stays unscored until independent review has inspected candidate renders and interaction evidence.
+
+| Category | Target | Evidence required for scoring |
+| --- | ---: | --- |
+| Visual impact | 10 | Candidate first-launch, home and chat captures |
+| Artistic direction | 10 | Consistent presence motif and composition across candidate renders |
+| Brand distinctiveness | 10 | Original mark, signal motif and single-accent hierarchy in both themes |
+| Typography and composition | 10 | Phone, large-text, landscape and tablet layouts |
+| Component craftsmanship | 10 | Zoomed input, button, dialog and list-state captures |
+| Animation and motion | 10 | Running interaction footage with Android motion enabled and disabled |
+| User experience | 10 | Completed journeys and accessibility checks |
+| Design consistency | 10 | Full screen and state inventory in light and dark |
+| Functional completeness | 10 | Packaged journey results and live eligible provider evidence |
+| Production engineering | 10 | Exact-candidate build, lint, runtime, security and performance evidence |
+
+Official production publication remains subject to the repository’s [release gates](../RELEASE.md).

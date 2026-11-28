@@ -1,15 +1,20 @@
 package io.wingman.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -31,14 +36,46 @@ import androidx.compose.ui.unit.dp
 }
 @Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
-        shape = RoundedCornerShape(24.dp)) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+        shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
+    }
+}
+
+@Composable fun PageHeading(title: String, detail: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(title, style = MaterialTheme.typography.headlineLarge, modifier = Modifier.semantics { heading() })
+        Muted(detail)
+    }
+}
+
+@Composable fun PresenceBand(label: String, connected: Boolean = false) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.large, color = colors.inverseSurface,
+        contentColor = colors.inverseOnSurface, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().heightIn(min = 100.dp)) {
+            Canvas(Modifier.matchParentSize()) {
+                val center = Offset(size.width * .84f, size.height * .5f)
+                repeat(4) { index ->
+                    val radius = (index + 1) * size.height * .22f
+                    drawArc(colors.inverseOnSurface.copy(alpha = .18f), 143f, 88f, false,
+                        center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
+                    drawArc(colors.inverseOnSurface.copy(alpha = .18f), -37f, 88f, false,
+                        center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
+                }
+            }
+            Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) ElectricViolet else colors.outline))
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                WingMark(Modifier.size(56.dp))
+            }
+        }
     }
 }
 @Composable fun SectionTitle(title: String, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f).semantics { heading() })
         trailing?.invoke()
     }
 }

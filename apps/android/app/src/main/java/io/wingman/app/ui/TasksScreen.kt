@@ -20,8 +20,7 @@ import io.wingman.app.core.formatMoment
     var cancelId by remember { mutableStateOf<String?>(null) }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        item { Text("Make a little\nroom for later.", style = MaterialTheme.typography.headlineLarge) }
-        item { Muted("Set one-time or daily reminders in your own words. Review the interpretation before saving.") }
+        item { PageHeading("Reminders", "Set a reminder in your own words and review its schedule before saving.") }
         item { OutlinedTextField(request, { request = it.take(2000) }, Modifier.fillMaxWidth(),
             label = { Text("What should I remind you about?") }, minLines = 2,
             placeholder = { Text("Remind me in 10 minutes to stretch") }) }
@@ -36,7 +35,8 @@ import io.wingman.app.core.formatMoment
             Text("Reminder notifications are off.", style = MaterialTheme.typography.titleMedium)
             Muted("Results still appear in Activity. Enable reminder notifications in Settings to receive alerts.")
         } }
-        if (state.tasks.isEmpty()) item { Panel { Muted("No reminders yet. Your first one can be something simple.") } }
+        item { SectionTitle("Scheduled reminders") }
+        if (state.tasks.isEmpty()) item { Panel { Muted("No reminders yet.") } }
         items(state.tasks, key = { it.id }) { task ->
             Panel {
                 Text(task.title, style = MaterialTheme.typography.titleLarge)
@@ -46,7 +46,7 @@ import io.wingman.app.core.formatMoment
                     Muted(formatMoment(task.nextRunAt, task.timezone) + " · " + task.timezone + if (task.recurring) " · Daily" else "")
                 }
                 task.lastResult?.let { Muted(it) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (task.state in listOf("scheduled", "pending", "retrying")) TextButton(
                         onClick = { vm.taskState(task.id, "pause") }, enabled = !state.busy) { Text("Pause") }
                     if (task.state == "paused") TextButton(

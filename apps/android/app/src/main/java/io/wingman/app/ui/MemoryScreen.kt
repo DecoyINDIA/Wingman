@@ -32,7 +32,7 @@ import java.time.temporal.ChronoUnit
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(
         start = 24.dp, top = 24.dp, end = 24.dp, bottom = 24.dp + snackbarClearance),
         verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { Text("The things\nworth remembering.", style = MaterialTheme.typography.headlineLarge) }
+        item { PageHeading("Your memory", "Search what you’ve saved or add something you want to keep.") }
         item { Muted("You decide what belongs here. Inspect, correct, or remove a memory at any time.") }
         item {
             OutlinedTextField(state.memoryQuery, vm::searchMemories, Modifier.fillMaxWidth(), singleLine = true,

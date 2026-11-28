@@ -1,5 +1,6 @@
 package io.wingman.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,6 +16,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,19 +28,26 @@ import io.wingman.app.core.ChatMessage
 import io.wingman.app.core.formatMoment
 
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable fun ConversationScreen(state: WingmanState, vm: WingmanViewModel) {
+@Composable fun ConversationScreen(state: WingmanState, vm: WingmanViewModel, onSettings: () -> Unit) {
     val draft by vm.composer.collectAsStateWithLifecycle()
     var historyOpen by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val companion = state.snapshot?.companion?.name ?: "Wingman"
+    val readyToChat = state.connected && state.snapshot?.settings?.remoteAiEnabled == true
+    val canSend = readyToChat && draft.isNotBlank() && !state.busy && !state.sending
     LaunchedEffect(state.conversationId, state.messages.lastOrNull()?.id) {
         if (state.messages.isNotEmpty()) listState.scrollToItem(0)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
                 Text(companion, style = MaterialTheme.typography.titleMedium)
-                Text(if (state.connected) state.connectionModel else "Connect your provider in Settings",
+                Text(when {
+                    readyToChat -> state.connectionModel
+                    state.connected -> "Cloud AI is off"
+                    else -> "Provider disconnected"
+                },
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2)
             }
@@ -44,13 +55,18 @@ import io.wingman.app.core.formatMoment
             IconButton(onClick = vm::newConversation, enabled = !state.busy && !state.sending) { Icon(Icons.Default.Add, "New conversation") }
         }
         if (state.messages.isEmpty() && !state.sending) {
-            Column(Modifier.weight(1f).fillMaxWidth().padding(28.dp), verticalArrangement = Arrangement.Center) {
-                WingMark(Modifier.size(56.dp))
-                Spacer(Modifier.height(24.dp))
-                Text("A place to\nthink together.", style = MaterialTheme.typography.headlineLarge)
-                Spacer(Modifier.height(14.dp))
-                Muted(if (state.connected) "Ask a question, talk through an idea, or pick up something that matters to you."
-                    else "Your conversations will stay on this device. Connect a supported AI provider in Settings to begin.")
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(24.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically)) {
+                item { PresenceBand(companion, readyToChat) }
+                item { PageHeading("A place to think together.",
+                    when {
+                        readyToChat -> "Ask a question or talk through an idea."
+                        state.connected -> "Turn on Cloud AI in Settings to send a message."
+                        else -> "Connect an AI provider to start a conversation."
+                    }) }
+                if (!readyToChat) item {
+                    TextButton(onClick = onSettings) { Text(if (state.connected) "Open AI settings" else "Connect a provider") }
+                }
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true,
@@ -62,7 +78,7 @@ import io.wingman.app.core.formatMoment
                         if (state.streamingText.isEmpty()) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                                Muted("Waiting for your provider…")
+                                Muted("Waiting for your provider…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                             }
                         } else SelectionContainer { Text(state.streamingText, style = MaterialTheme.typography.bodyLarge) }
                         Text("Responding", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -76,20 +92,31 @@ import io.wingman.app.core.formatMoment
                 }
             }
         }
-        HorizontalDivider()
-        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom,
+        Surface(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            shape = MaterialTheme.shapes.large,
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        ) {
+        Row(Modifier.padding(8.dp), verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(draft, { vm.draft(it.take(32_000)) }, Modifier.weight(1f),
-                placeholder = { Text("Talk to " + companion) }, maxLines = 5,
+            TextField(draft, { vm.draft(it.take(32_000)) }, Modifier.weight(1f),
+                label = { Text("Message " + companion, maxLines = 1) }, maxLines = 5,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { vm.send() }),
-                shape = MaterialTheme.shapes.extraLarge)
+                keyboardActions = KeyboardActions(onSend = { if (canSend) vm.send() }),
+                shape = MaterialTheme.shapes.medium,
+                colors = TextFieldDefaults.colors(
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                    unfocusedIndicatorColor = MaterialTheme.colorScheme.outlineVariant
+                ))
             FilledIconButton(onClick = { if (state.sending) vm.cancelSend() else vm.send() },
-                enabled = state.sending || (draft.isNotBlank() && !state.busy),
+                enabled = state.sending || canSend,
                 modifier = Modifier.size(52.dp)) {
                 Icon(if (state.sending) Icons.Default.Close else Icons.AutoMirrored.Filled.Send,
                     if (state.sending) "Stop response" else "Send message")
             }
+        }
         }
     }
     if (historyOpen) ModalBottomSheet(onDismissRequest = { historyOpen = false }) {

@@ -8,6 +8,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
@@ -19,10 +21,13 @@ import java.time.LocalTime
     var personality by rememberSaveable { mutableStateOf("Calm, thoughtful and practical") }
     var instructions by rememberSaveable { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(28.dp),
-        verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item { Spacer(Modifier.height(28.dp)); WingMark(Modifier.size(72.dp)) }
-        item { Text("One companion.\nOn your terms.", style = MaterialTheme.typography.displayLarge) }
-        item { Muted("A place for your conversations, what matters to you, and the things you mean to do.") }
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { PresenceBand("Wingman") }
+        item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("One companion.\nOn your terms.", style = MaterialTheme.typography.displayLarge,
+                modifier = Modifier.semantics { heading() })
+            Muted("Name your companion and decide how you’d like it to help.")
+        } }
         item { OutlinedTextField(name, { name = it.take(80) }, label = { Text("Your companion’s name") },
             modifier = Modifier.fillMaxWidth(), singleLine = true) }
         item { OutlinedTextField(personality, { personality = it.take(500) },
@@ -32,13 +37,11 @@ import java.time.LocalTime
             modifier = Modifier.fillMaxWidth(), minLines = 2, maxLines = 5) }
         item { Button(onClick = { vm.createCompanion(name, personality, instructions) },
             enabled = name.isNotBlank() && personality.isNotBlank() && !state.busy,
+            colors = WingActionColors(),
             modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp)) {
-            if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-            else Text("Create my companion")
+            Text(if (state.busy) "Creating companion…" else "Create my companion")
         } }
         item { Muted("Start on this device, without an account. Connect your own AI API key in Settings when you’re ready to talk.") }
-        item { Text("ONE COMPANION. ANY INTELLIGENCE.", style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.primary) }
     }
 }
 
@@ -52,10 +55,11 @@ import java.time.LocalTime
         verticalArrangement = Arrangement.spacedBy(24.dp)) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(greeting, style = MaterialTheme.typography.headlineLarge)
-                Text("What would help\nyou today?", style = MaterialTheme.typography.displayLarge)
-                Muted(companion.name + " is here. Your memories stay with your companion, even when you change AI providers.")
-                Button(onClick = onChat, Modifier.heightIn(min = 52.dp)) { Text("Talk to " + companion.name) }
+                PresenceBand(companion.name, state.connected && state.snapshot.settings.remoteAiEnabled)
+                Text(greeting, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text("What would help\nyou today?", style = MaterialTheme.typography.displayLarge,
+                    modifier = Modifier.semantics { heading() })
+                Button(onClick = onChat, Modifier.heightIn(min = 52.dp), colors = WingActionColors()) { Text("Talk to " + companion.name) }
             }
         }
         if (!state.connected || state.snapshot.settings.remoteAiEnabled.not()) item {
@@ -75,14 +79,14 @@ import java.time.LocalTime
         item { SectionTitle("On your mind") }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
-                Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
+                Surface(Modifier.weight(1f), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(20.dp)) {
                         Text(state.snapshot.memoryCount.toString(), style = MaterialTheme.typography.headlineLarge)
                         Muted("saved memories")
                     }
                 }
-                Surface(Modifier.weight(1f).clickable(onClick = onTasks), shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.secondaryContainer) {
+                Surface(onClick = onTasks, modifier = Modifier.weight(1f), shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceContainer) {
                     Column(Modifier.padding(20.dp)) {
                         Text(state.snapshot.activeTaskCount.toString(), style = MaterialTheme.typography.headlineLarge)
                         Muted("active reminders")
@@ -115,8 +119,7 @@ import java.time.LocalTime
 
 @Composable fun ActivityScreen(state: WingmanState) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(24.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        item { Text("What happened,\nand when.", style = MaterialTheme.typography.headlineLarge) }
-        item { Muted("A record of real actions and outcomes. Your private conversations and API keys aren’t included in activity summaries.") }
+        item { PageHeading("Activity log", "Saved actions and outcomes appear here. The log excludes conversation text and API keys.") }
         if (state.activity.isEmpty()) item { Panel { Muted("No activity yet. Saved memories and reminder results will appear here.") } }
         items(state.activity, key = { it.id }) { event ->
             Panel {

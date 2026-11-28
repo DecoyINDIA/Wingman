@@ -64,11 +64,6 @@ import io.wingman.app.core.formatMoment
                         state.connected -> "Turn on Cloud AI in Settings to send a message."
                         else -> "Connect an AI provider to start a conversation."
                     }) }
-                if (!readyToChat) item {
-                    Button(onClick = onSettings, colors = WingActionColors()) {
-                        Text(if (state.connected) "Open AI settings" else "Connect a provider")
-                    }
-                }
             }
         } else {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState, reverseLayout = true,
@@ -92,6 +87,12 @@ import io.wingman.app.core.formatMoment
                 if (state.messages.size >= 50) item(key = "load-earlier") {
                     TextButton(onClick = vm::olderMessages, enabled = !state.busy && !state.sending) { Text("Load earlier messages") }
                 }
+            }
+        }
+        if (!readyToChat && state.messages.isEmpty() && !state.sending) {
+            Button(onClick = onSettings, colors = WingActionColors(),
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 4.dp).heightIn(min = 48.dp)) {
+                Text(if (state.connected) "Open AI settings" else "Connect a provider")
             }
         }
         Surface(

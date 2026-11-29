@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -38,6 +39,11 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.wingman.app.ui.*
+
+private val primaryDestinations = listOf(
+    "Home" to Icons.Default.Home, "Chat" to Icons.Default.Email,
+    "Memory" to Icons.Default.Favorite, "Tasks" to Icons.Default.DateRange
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +72,14 @@ class MainActivity : ComponentActivity() {
     }
     BackHandler(screen != "Home", onBack = goBack)
     val created = state.snapshot?.companion != null
+    val showNavigation = created && screen != "Settings" && screen != "Activity"
+    val expanded = LocalConfiguration.current.screenWidthDp >= 840
+    val selectDestination: (String) -> Unit = { name ->
+        if (screen != name) {
+            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+            screen = name
+        }
+    }
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar, Modifier.onSizeChanged { snackbarHeightPx = it.height }) },
         topBar = {
@@ -83,15 +97,9 @@ class MainActivity : ComponentActivity() {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background))
         },
         bottomBar = {
-            if (created && screen !in listOf("Settings", "Activity")) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                listOf("Home" to Icons.Default.Home, "Chat" to Icons.Default.Email,
-                    "Memory" to Icons.Default.Favorite, "Tasks" to Icons.Default.DateRange).forEach { (name, icon) ->
-                    NavigationBarItem(selected = screen == name, onClick = {
-                        if (screen != name) {
-                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            screen = name
-                        }
-                    },
+            if (showNavigation && !expanded) NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                primaryDestinations.forEach { (name, icon) ->
+                    NavigationBarItem(selected = screen == name, onClick = { selectDestination(name) },
                         icon = { Icon(icon, null) }, label = { Text(name) },
                         colors = NavigationBarItemDefaults.colors(
                             indicatorColor = MaterialTheme.colorScheme.primaryContainer,
@@ -102,57 +110,74 @@ class MainActivity : ComponentActivity() {
             }
         }
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
-                state.error?.let { error ->
-                    Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()
-                        .semantics { liveRegion = LiveRegionMode.Polite }) {
-                        Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(error, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodyMedium)
-                            IconButton(onClick = vm::clearError) { Icon(Icons.Default.Close, "Dismiss error") }
+        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+            if (showNavigation && expanded) NavigationRail(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                primaryDestinations.forEach { (name, icon) ->
+                    NavigationRailItem(
+                        selected = screen == name,
+                        onClick = { selectDestination(name) },
+                        icon = { Icon(icon, null) },
+                        label = { Text(name) },
+                        colors = NavigationRailItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Column(Modifier.widthIn(max = 680.dp).fillMaxSize()) {
+                    state.error?.let { error ->
+                        Surface(color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth()
+                            .semantics { liveRegion = LiveRegionMode.Polite }) {
+                            Row(Modifier.padding(start = 16.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(error, modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onErrorContainer,
+                                    style = MaterialTheme.typography.bodyMedium)
+                                IconButton(onClick = vm::clearError) { Icon(Icons.Default.Close, "Dismiss error") }
+                            }
                         }
                     }
-                }
-                if (state.busy && created) LinearProgressIndicator(Modifier.fillMaxWidth())
-                val destination = if (state.loading) "Loading" else if (!created) "Welcome" else screen
-                val travel = with(LocalDensity.current) { 8.dp.roundToPx() }
-                val motionEnabled = ValueAnimator.areAnimatorsEnabled()
-                SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth()) {
-                    AnimatedContent(destination, Modifier.fillMaxSize(), label = "Wingman destination",
-                        transitionSpec = {
-                            if (motionEnabled) {
-                                (fadeIn(tween(180)) + slideInVertically(spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                )) { travel }) togetherWith fadeOut(tween(105))
-                            } else {
-                                EnterTransition.None togetherWith ExitTransition.None
-                            }
-                        }) { target ->
-                        val mark = if (motionEnabled && target in listOf("Welcome", "Home", "Chat", "Settings")) {
-                            Modifier.sharedElement(rememberSharedContentState("companion-wing"), this@AnimatedContent)
-                        } else Modifier
-                        when (target) {
-                            "Loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                                    WingMark(Modifier.size(56.dp), decorative = true)
-                                    LinearProgressIndicator(Modifier.width(88.dp))
-                                    Muted("Opening Wingman…")
+                    if (state.busy && created) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    val destination = if (state.loading) "Loading" else if (!created) "Welcome" else screen
+                    val travel = with(LocalDensity.current) { 8.dp.roundToPx() }
+                    val motionEnabled = ValueAnimator.areAnimatorsEnabled()
+                    SharedTransitionLayout(Modifier.weight(1f).fillMaxWidth()) {
+                        AnimatedContent(destination, Modifier.fillMaxSize(), label = "Wingman destination",
+                            transitionSpec = {
+                                if (motionEnabled) {
+                                    (fadeIn(tween(180)) + slideInVertically(spring(
+                                        dampingRatio = Spring.DampingRatioNoBouncy,
+                                        stiffness = Spring.StiffnessMediumLow
+                                    )) { travel }) togetherWith fadeOut(tween(105))
+                                } else {
+                                    EnterTransition.None togetherWith ExitTransition.None
                                 }
+                            }) { target ->
+                            val mark = if (motionEnabled && target in listOf("Welcome", "Home", "Chat", "Settings")) {
+                                Modifier.sharedElement(rememberSharedContentState("companion-wing"), this@AnimatedContent)
+                            } else Modifier
+                            when (target) {
+                                "Loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                        WingMark(Modifier.size(56.dp), decorative = true)
+                                        LinearProgressIndicator(Modifier.width(88.dp))
+                                        Muted("Opening Wingman…")
+                                    }
+                                }
+                                "Welcome" -> WelcomeScreen(state, vm, mark)
+                                "Home" -> HomeScreen(
+                                    state, mark, onChat = { screen = "Chat" }, onSettings = openSettings,
+                                    onMemory = { screen = "Memory" }, onTasks = { screen = "Tasks" },
+                                    onActivity = { screen = "Activity" },
+                                    onConversation = { vm.openConversation(it); screen = "Chat" }
+                                )
+                                "Chat" -> ConversationScreen(state, vm, mark, onSettings = openSettings)
+                                "Memory" -> MemoryScreen(state, vm, snackbarClearance)
+                                "Tasks" -> TasksScreen(state, vm)
+                                "Settings" -> SettingsScreen(state, vm, mark)
+                                "Activity" -> ActivityScreen(state)
                             }
-                            "Welcome" -> WelcomeScreen(state, vm, mark)
-                            "Home" -> HomeScreen(
-                                state, mark, onChat = { screen = "Chat" }, onSettings = openSettings,
-                                onMemory = { screen = "Memory" }, onTasks = { screen = "Tasks" },
-                                onActivity = { screen = "Activity" },
-                                onConversation = { vm.openConversation(it); screen = "Chat" }
-                            )
-                            "Chat" -> ConversationScreen(state, vm, mark, onSettings = openSettings)
-                            "Memory" -> MemoryScreen(state, vm, snackbarClearance)
-                            "Tasks" -> TasksScreen(state, vm)
-                            "Settings" -> SettingsScreen(state, vm, mark)
-                            "Activity" -> ActivityScreen(state)
                         }
                     }
                 }

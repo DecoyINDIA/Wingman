@@ -81,3 +81,28 @@ GPT-6.1 Terra scored the visual categories from revision `953ce00` dark renders 
 | Production engineering | 7.5 | 10 | Package identity and native payload hashes were independently verified. Strict packaging for this exact revision and physical-device evidence were pending at review. |
 
 Official production publication remains subject to the repository’s [release gates](../RELEASE.md).
+
+### Exact-tree verification and independent reassessment
+
+- CI for `4f18e68` passed the strict Android build, lint, native packaging, Rust checks and cloud container build. API 26 light mode and API 36 dark mode each passed seven foundation tests and one full UI journey and observed first-launch onboarding. Both used APK SHA-256 `e95333f4252250d69922c4fad3e583c622c7af1b28ffa126e07ad2fb68b9c36f`. The CI checkout `e1ad3d3` and PR head share Git tree `4ee8dedeafde80901454ee5290a9e835193f42f8`. Each emulator retained 13 journey screenshots and a playable recording. [CI run and downloadable evidence](https://github.com/DecoyINDIA/Wingman/actions/runs/46170505629)
+- GPT-6.1 Terra independently inspected all 26 CI journey screenshots and sampled both MP4 recordings. It confirmed that limiting the prominent presence band to Home reduced repetition and that the compact provider action and reminder schedule were readable. The motion score is withheld for this revision because sampled frames could not establish short transition timing, haptics or frame pacing.
+- In a separate API 34 manual check of the same CI APK, the 320 dp Welcome screen scrolled to a visible and operable creation button at system font scale 2.0. Tapping it reached Home. The 1280 by 800 landscape layout retained the Home actions and saved summaries. The stretched bottom bar in that capture prompted the expanded-width navigation rail.
+
+| Category | Score / 10 | Independent observation at `4f18e68` |
+| --- | ---: | --- |
+| Visual impact | 8 | First-run and Home headlines and one violet action establish focus. Utility destinations are quieter. |
+| Artistic direction | 7.5 | Wing and arcs convey presence. Reserving the inverse band for Home reduces repetition. |
+| Brand distinctiveness | 7 | Wing and violet are recognizable. Utility screens draw more heavily on Material conventions. |
+| Typography and composition | 7.5 | Strong reading order on Welcome, Home and empty Chat. Settings remains text-heavy. |
+| Component craftsmanship | 7.5 | Review shows a readable next run and zone. Dialogs and controls use familiar Android treatments. |
+| Animation and motion | Unscored | Recordings show screen and keyboard transitions. Timing, haptics and frame pacing lack sufficient evidence. |
+| User experience | 8 | Provider readiness and reminder notification state are clear. Live conversation and full accessibility coverage remain open. |
+| Design consistency | 7.5 | Both inspected themes carry the same hierarchy and control language. Theme and OS versions were paired in CI. |
+| Functional completeness | 8, local journey | Both emulators passed the local journey. Process death and live provider send/reply remain unverified. |
+| Production engineering | 7.5, CI and emulator scope | The exact source tree passed build, lint and both installed jobs. Physical performance and release approval remain open. |
+
+These ratings remain below the requested 10/10 threshold. The emulator evidence does not satisfy the physical-device, live-provider or protected publishing gates.
+
+### Expanded-width follow-up
+
+Windows diagnostic builds with the verified CI native libraries rendered a Material navigation rail at 1,280 by 800 px and 160 dpi. Physical emulator taps selected Chat and Tasks and exposed their corresponding screen headings. The app uses the same four destinations and action handlers in both layouts, choosing the rail at an available width of 840 dp or more. The device simulation covers an expanded landscape window. Physical tablet posture, foldables and multitasking remain outside this check.

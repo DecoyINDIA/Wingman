@@ -10,6 +10,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso.onView
@@ -44,6 +47,22 @@ class CompanionJourneyTest {
             // the identical prior success notice is still present.
             compose.mainClock.advanceTimeByFrame()
             compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() == exists
+        }
+    }
+
+    private fun dismissKeyboard(scenario: ActivityScenario<MainActivity>) {
+        scenario.onActivity { activity ->
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.mainClock.advanceTimeByFrame()
+            var visible = false
+            scenario.onActivity { activity ->
+                visible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+            !visible
         }
     }
 
@@ -267,6 +286,7 @@ class CompanionJourneyTest {
             val nameField = hasText("Your companion’s name") and hasSetTextAction()
             showInList(nameField)
             compose.onNode(nameField).performTextReplacement("Finch")
+            dismissKeyboard(scenario)
             showInList(hasText("Create my companion"))
             compose.onNodeWithText("Create my companion").performClick()
             awaitNode(hasText("What would help you today?"))

@@ -106,3 +106,7 @@ These ratings remain below the requested 10/10 threshold. The emulator evidence 
 ### Expanded-width follow-up
 
 Windows diagnostic builds with the verified CI native libraries rendered a Material navigation rail at 1,280 by 800 px and 160 dpi. Physical emulator taps selected Chat and Tasks and exposed their corresponding screen headings. The app uses the same four destinations and action handlers in both layouts, choosing the rail at an available width of 840 dp or more. The device simulation covers an expanded landscape window. Physical tablet posture, foldables and multitasking remain outside this check.
+
+An independent before-and-after inspection confirmed that the rail groups navigation and frees vertical space while preserving the selected destination. On the API 34 emulator, both the expanded dark-mode journey and the compact light-mode journey passed seven foundation tests plus the full UI journey once the test explicitly dismissed the keyboard after editing the companion name. The first wide attempt had left the landscape keyboard open and failed to reach Create. That adjustment belongs to the test harness.
+
+A separate 1280 by 800 emulator recording with Android's animator scale set to 1 captured actual Home–Chat navigation taps. Dense frame inspection established that the wing moves between its two placements in both directions. The reviewer scored **7.5/10 for observed motion** because the wing provided continuity while surrounding content changed more abruptly. The clip does not establish physical-device frame pacing or haptic behavior.

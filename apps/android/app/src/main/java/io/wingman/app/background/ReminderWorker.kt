@@ -110,7 +110,7 @@ object ReminderNotifications {
         val pending = PendingIntent.getActivity(context, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_wing).setContentTitle(notice.title)
+            .setSmallIcon(R.drawable.ic_notification).setContentTitle(notice.title)
             .setContentText(notice.body).setStyle(NotificationCompat.BigTextStyle().bigText(notice.body))
             .setContentIntent(pending).setAutoCancel(true).setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

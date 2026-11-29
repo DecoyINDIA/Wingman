@@ -88,7 +88,7 @@ class MainActivity : ComponentActivity() {
                 navigationIcon = {
                     if (screen == "Settings" || screen == "Activity") IconButton(onClick = goBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back")
-                    } else WingMark(Modifier.padding(start = 16.dp, end = 8.dp).size(30.dp))
+                    } else WingMark(Modifier.padding(start = 16.dp, end = 8.dp).size(30.dp), small = true)
                 },
                 actions = {
                     IconButton(onClick = vm::refresh, enabled = !state.busy && !state.sending) { Icon(Icons.Default.Refresh, "Refresh saved state") }

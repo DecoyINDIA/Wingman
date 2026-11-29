@@ -1,6 +1,10 @@
 package io.wingman.app.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.res.painterResource
+import io.wingman.app.R
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -12,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.heading
@@ -21,21 +24,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-@Composable fun WingMark(modifier: Modifier = Modifier, decorative: Boolean = false) {
-    val ink = MaterialTheme.colorScheme.primary
-    val ground = MaterialTheme.colorScheme.primaryContainer
-    val label = if (decorative) Modifier else Modifier.semantics { contentDescription = "Wingman" }
-    Canvas(modifier.clip(CircleShape).background(ground).then(label)) {
-        fun feather(x: Float) = Path().apply {
-            moveTo(size.width * x, size.height * .67f)
-            lineTo(size.width * (x + .21f), size.height * .32f)
-            lineTo(size.width * (x + .31f), size.height * .32f)
-            lineTo(size.width * (x + .11f), size.height * .67f)
-            close()
-        }
-        drawPath(feather(.22f), ink)
-        drawPath(feather(.43f), ink)
-    }
+@Composable fun WingMark(modifier: Modifier = Modifier, decorative: Boolean = false, inverse: Boolean = false, small: Boolean = false) {
+    val dark = isSystemInDarkTheme() xor inverse
+    Image(
+        painter = painterResource(if (small) {
+            if (dark) R.drawable.wingman_flat_dark else R.drawable.wingman_flat_light
+        } else if (dark) R.drawable.wingman_mark_dark else R.drawable.wingman_mark_light),
+        contentDescription = if (decorative) null else "Wingman",
+        modifier = modifier
+    )
 }
 @Composable fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainerLow,
@@ -70,21 +67,23 @@ import androidx.compose.ui.unit.sp
     Surface(shape = MaterialTheme.shapes.large, color = colors.inverseSurface,
         contentColor = colors.inverseOnSurface, modifier = Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().heightIn(min = if (compact) 80.dp else 100.dp)) {
-            Canvas(Modifier.matchParentSize()) {
-                val center = Offset(size.width * .84f, size.height * .5f)
-                repeat(4) { index ->
-                    val radius = (index + 1) * size.height * .22f
-                    drawArc(colors.inverseOnSurface.copy(alpha = .18f), 143f, 88f, false,
-                        center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
-                    drawArc(colors.inverseOnSurface.copy(alpha = .18f), -37f, 88f, false,
-                        center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
+            if (isSystemInDarkTheme()) {
+                Canvas(Modifier.matchParentSize()) {
+                    val center = Offset(size.width * .84f, size.height * .5f)
+                    repeat(4) { index ->
+                        val radius = (index + 1) * size.height * .22f
+                        drawArc(colors.inverseOnSurface.copy(alpha = .18f), 143f, 88f, false,
+                            center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
+                        drawArc(colors.inverseOnSurface.copy(alpha = .18f), -37f, 88f, false,
+                            center - Offset(radius, radius), Size(radius * 2, radius * 2), style = Stroke(1.dp.toPx()))
+                    }
                 }
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(Modifier.size(7.dp).clip(CircleShape).background(if (connected) ElectricViolet else colors.outline))
                 Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                WingMark(mark.size(if (compact) 48.dp else 56.dp), decorative = true)
+                WingMark(mark.size(if (compact) 48.dp else 56.dp), decorative = true, inverse = true, small = compact)
             }
         }
     }
@@ -92,7 +91,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable fun CompanionIdentity(name: String, mark: Modifier, detail: String? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        WingMark(mark.size(44.dp), decorative = true)
+        WingMark(mark.size(44.dp), decorative = true, small = true)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(name, style = MaterialTheme.typography.titleMedium)
             detail?.let { Muted(it) }

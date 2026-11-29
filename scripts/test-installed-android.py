@@ -59,7 +59,7 @@ def collect_journey():
         (args.output / "ui-journey-collection.txt").write_text(listing.stdout + listing.stderr)
         return []
     names = listing.stdout.splitlines()
-    if len(names) > 30 or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name) for name in names):
+    if len(names) > 48 or any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}", name) for name in names):
         raise RuntimeError("Unexpected UI evidence file names")
     destination = args.output / "ui-journey"
     destination.mkdir(exist_ok=True)
@@ -104,6 +104,12 @@ try:
     # The actual UI journey owns fresh app data. A separate instrumentation
     # invocation closes the previous process and Rust handles before pm clear.
     clear_test_data()
+    recording_path = "/sdcard/wingman-ui-journey.mp4"
+    recorder = subprocess.Popen(
+        ["adb", "-s", args.serial, "shell", "screenrecord", "--time-limit", "55",
+         "--bit-rate", "3000000", recording_path],
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
     try:
         journey_passed = instrumentation("ui-instrumentation.txt", 1,
                                          "-e", "class", "io.wingman.app.ui.CompanionJourneyTest")
@@ -116,6 +122,18 @@ try:
         raise
     else:
         journey_files = collect_journey()
+    finally:
+        try:
+            recorder.wait(timeout=58)
+            if recorder.returncode == 0:
+                adb("pull", recording_path, str(args.output / "ui-journey.mp4"), timeout=30)
+            else:
+                (args.output / "ui-recording-error.txt").write_text(
+                    f"Android screenrecord exited with status {recorder.returncode}.\n")
+        except (subprocess.SubprocessError, OSError) as error:
+            if recorder.poll() is None:
+                recorder.kill()
+            (args.output / "ui-recording-error.txt").write_text(type(error).__name__ + "\n")
     if not any(name.endswith(".png") for name in journey_files):
         raise RuntimeError("The UI journey did not preserve screenshot evidence")
     # Capture the real first-launch surface after the isolated fixture run.

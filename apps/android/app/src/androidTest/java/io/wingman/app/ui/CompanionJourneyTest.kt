@@ -10,6 +10,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.espresso.Espresso.onView
@@ -44,6 +47,22 @@ class CompanionJourneyTest {
             // the identical prior success notice is still present.
             compose.mainClock.advanceTimeByFrame()
             compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() == exists
+        }
+    }
+
+    private fun dismissKeyboard(scenario: ActivityScenario<MainActivity>) {
+        scenario.onActivity { activity ->
+            WindowCompat.getInsetsController(activity.window, activity.window.decorView)
+                .hide(WindowInsetsCompat.Type.ime())
+        }
+        compose.waitUntil(timeoutMillis = 5_000) {
+            compose.mainClock.advanceTimeByFrame()
+            var visible = false
+            scenario.onActivity { activity ->
+                visible = ViewCompat.getRootWindowInsets(activity.window.decorView)
+                    ?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            }
+            !visible
         }
     }
 
@@ -136,6 +155,7 @@ class CompanionJourneyTest {
     }
 
     private fun capture(name: String) {
+        compose.mainClock.advanceTimeBy(480)
         compose.waitForIdle()
         val dialogPresent = compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty()
         val bitmap: Bitmap
@@ -251,6 +271,9 @@ class CompanionJourneyTest {
         awaitNode(tab and isEnabled())
         compose.onNode(tab).assertIsDisplayed().performClick()
         awaitNode(tab and isSelected())
+        // Exiting and entering destinations can both expose scroll semantics
+        // until the shared transition settles.
+        compose.mainClock.advanceTimeBy(560)
     }
 
     @Test fun createCorrectTwiceScheduleAndReopenThroughTheRealInterface() {
@@ -263,9 +286,13 @@ class CompanionJourneyTest {
             val nameField = hasText("Your companion’s name") and hasSetTextAction()
             showInList(nameField)
             compose.onNode(nameField).performTextReplacement("Finch")
+            dismissKeyboard(scenario)
             showInList(hasText("Create my companion"))
             compose.onNodeWithText("Create my companion").performClick()
-            awaitNode(hasText("Talk to Finch"))
+            awaitNode(hasText("What would help you today?"))
+            awaitNode(nameField, exists = false)
+            compose.onNode(hasText("Finch") and !hasSetTextAction()).assertIsDisplayed()
+            compose.onNodeWithText("Connect a provider").assertExists()
             capture("02-companion-home")
 
             navigate("Memory")
@@ -301,7 +328,7 @@ class CompanionJourneyTest {
 
             navigate("Tasks")
             val requestField = hasText("What should I remind you about?") and hasSetTextAction()
-            awaitNode(hasText("Make a little\nroom for later."))
+            awaitNode(hasText("Reminders"))
             showInList(requestField)
             compose.onNode(requestField).performTextReplacement("Remind me in 1 day to review the UI fixture")
             val reviewReminder = hasText("Review reminder") and isEnabled()
@@ -312,6 +339,7 @@ class CompanionJourneyTest {
             awaitNode(saveReminder)
             compose.onNode(hasText("review the UI fixture") and hasAnyAncestor(isDialog()))
                 .assertIsDisplayed()
+            compose.onNodeWithText("One-time reminder").assertIsDisplayed()
             compose.onNodeWithText("This is a reminder on this device. It does not perform research or contact anyone.").assertExists()
             capture("04-reminder-review")
             compose.onNode(saveReminder).performClick()
@@ -329,7 +357,8 @@ class CompanionJourneyTest {
             // must load from the real store, rather than the previous UI state.
             scenario.close()
             scenario = ActivityScenario.launch(MainActivity::class.java)
-            awaitNode(hasText("Talk to Finch"))
+            awaitNode(hasText("What would help you today?"))
+            compose.onNodeWithText("Finch").assertExists()
             capture("06-reopened-home")
             navigate("Memory")
             awaitNode(hasText("Add a memory"))
@@ -338,10 +367,36 @@ class CompanionJourneyTest {
             compose.onNodeWithText("I prefer quiet evenings.").assertDoesNotExist()
             capture("07-reopened-memory")
             navigate("Tasks")
-            awaitNode(hasText("Make a little\nroom for later."))
+            awaitNode(hasText("Reminders"))
             showInList(hasText("review the UI fixture"))
             compose.onNodeWithText("Scheduled").assertExists()
             capture("08-reopened-reminder")
+            navigate("Chat")
+            awaitNode(hasText("A place to think together."))
+            compose.onNodeWithContentDescription("Send message").assertIsNotEnabled()
+            capture("09-chat-empty")
+            compose.onNodeWithText("History").performClick()
+            awaitNode(hasText("No conversations yet."))
+            capture("10-chat-history")
+            instrumentation.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
+            awaitNode(hasText("No conversations yet."), exists = false)
+            awaitNode(navigationTab("Chat") and isSelected())
+            val connectProvider = hasText("Connect a provider") and isEnabled()
+            compose.onNode(connectProvider).assertIsDisplayed().performClick()
+            awaitNode(hasText("Edit companion"))
+            capture("11-settings")
+            compose.onNodeWithText("Edit companion").performClick()
+            awaitNode(hasText("Permanent instructions") and hasSetTextAction())
+            capture("12-companion-editor")
+            compose.onNodeWithText("Cancel").performClick()
+            awaitNode(isDialog(), exists = false)
+            compose.onNodeWithContentDescription("Back").performClick()
+            awaitNode(navigationTab("Chat") and isSelected())
+            navigate("Home")
+            showInList(hasText("See all"))
+            compose.onNodeWithText("See all").performClick()
+            awaitNode(hasText("Activity log"))
+            capture("13-activity")
             evidence.resolve("result.json").writeText(JSONObject()
                 .put("passed", true)
                 .put("scope", "Real packaged Compose interface, native storage, activity recreation and fresh Activity/ViewModel relaunch")

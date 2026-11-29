@@ -31,7 +31,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun SettingsScreen(state: WingmanState, vm: WingmanViewModel) {
+@Composable fun SettingsScreen(state: WingmanState, vm: WingmanViewModel, mark: Modifier) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val settings = state.snapshot?.settings ?: return
@@ -58,10 +58,9 @@ import java.time.ZoneId
     LaunchedEffect(companion.version) { identityOpen = false }
     LazyColumn(Modifier.fillMaxSize().imePadding(), contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        item { Text("Yours to shape.", style = MaterialTheme.typography.headlineLarge) }
+        item { PageHeading("Your companion", "Manage identity, AI access and what stays on this device.") }
         item { Panel {
-            Text(companion.name, style = MaterialTheme.typography.titleLarge)
-            Muted(companion.personality)
+            CompanionIdentity(companion.name, mark, companion.personality)
             TextButton(onClick = { identityOpen = true }, enabled = !state.busy) { Text("Edit companion") }
         } }
         item { SectionTitle("AI connection") }

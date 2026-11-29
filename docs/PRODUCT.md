@@ -10,7 +10,7 @@ Wingman is an Android personal companion that owns identity, context, tasks, per
 
 Start with a name, communication style and a provider connection. Local usage needs no Wingman account. Explain whether a request leaves the device before first transmission. Keep chat available while background work runs; show durable progress, interruption, errors and decisions the user needs to make. A response must not say a task is completed unless its required results have been verified.
 
-The primary tabs are Companion, Memory, Tasks and Activity. Knowledge, integrations, AI configuration and privacy live in contextual destinations/settings rather than a wall of dashboards. Native light/dark styling, accessible text scaling, touch targets, meaningful motion and screen-reader semantics are required. Original visual identity: warm paper, ink, restrained copper accent, simple wing mark; no copied Dot assets. Architecture must not prescribe ten top-level tabs.
+The primary tabs are Companion, Memory, Tasks and Activity. Knowledge, integrations, AI configuration and privacy live in contextual destinations/settings rather than a wall of dashboards. Native light/dark styling, accessible text scaling, touch targets, meaningful motion and screen-reader semantics are required. Cloud Grey leads light mode and Jet Black leads dark mode. They exchange canvas and contrast roles, with Electric Violet as the sole brand accent and Wingman's original wing mark as the identifying element. Architecture must not prescribe ten top-level tabs.
 
 ## Functional acceptance groups
 

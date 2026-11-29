@@ -1,7 +1,10 @@
 package io.wingman.app.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -11,36 +14,58 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.dp
 
+internal val ElectricViolet = Color(0xFF7B4DFF)
 private val Light = lightColorScheme(
-    primary = Color(0xFF285F54), onPrimary = Color(0xFFF8FAF5),
-    primaryContainer = Color(0xFFDCEBE2), onPrimaryContainer = Color(0xFF153D33),
-    secondary = Color(0xFF855B3C), secondaryContainer = Color(0xFFF1E3D3),
-    background = Color(0xFFF5F4EE), onBackground = Color(0xFF19221E),
-    surface = Color(0xFFF5F4EE), onSurface = Color(0xFF19221E),
-    surfaceContainer = Color(0xFFEBEEE6), surfaceContainerLow = Color(0xFFFDFCF7),
-    surfaceVariant = Color(0xFFE5E9DF), onSurfaceVariant = Color(0xFF505C53),
-    outline = Color(0xFF7C897E), outlineVariant = Color(0xFFD5DBD0)
+    primary = Color(0xFF6840E6), onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFE8E1FF), onPrimaryContainer = Color(0xFF251663),
+    secondary = Color(0xFF535469), onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = Color(0xFFE9E7F5), onSecondaryContainer = Color(0xFF161824),
+    tertiary = Color(0xFF535469), onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFFE9E7F5), onTertiaryContainer = Color(0xFF161824),
+    background = Color(0xFFF1F1F4), onBackground = Color(0xFF16161C),
+    surface = Color(0xFFF1F1F4), onSurface = Color(0xFF16161C),
+    surfaceContainer = Color(0xFFE9E9EE), surfaceContainerLow = Color(0xFFFCFCFD),
+    surfaceContainerHigh = Color(0xFFE3E3EA), surfaceContainerHighest = Color(0xFFDCDCE4),
+    surfaceVariant = Color(0xFFE3E3EA), onSurfaceVariant = Color(0xFF51515F),
+    inverseSurface = Color(0xFF16161C), inverseOnSurface = Color(0xFFF1F1F4),
+    outline = Color(0xFF747388), outlineVariant = Color(0xFFD5D2E4)
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFFA0D0BB), onPrimary = Color(0xFF103A2D),
-    primaryContainer = Color(0xFF244E40), onPrimaryContainer = Color(0xFFD3EDE0),
-    secondary = Color(0xFFDFB895), secondaryContainer = Color(0xFF4A3728),
-    background = Color(0xFF121A16), onBackground = Color(0xFFE4E9DF),
-    surface = Color(0xFF121A16), onSurface = Color(0xFFE4E9DF),
-    surfaceContainer = Color(0xFF202B24), surfaceContainerLow = Color(0xFF18221C),
-    surfaceVariant = Color(0xFF334238), onSurfaceVariant = Color(0xFFBBC8BD),
-    outline = Color(0xFF89998C), outlineVariant = Color(0xFF3E4D41)
+    primary = Color(0xFFC6B9FF), onPrimary = Color(0xFF261362),
+    primaryContainer = Color(0xFF342861), onPrimaryContainer = Color(0xFFEAE2FF),
+    secondary = Color(0xFFBCBDD1), onSecondary = Color(0xFF161824),
+    secondaryContainer = Color(0xFF292C3D), onSecondaryContainer = Color(0xFFF7F7FF),
+    tertiary = Color(0xFFBCBDD1), onTertiary = Color(0xFF161824),
+    tertiaryContainer = Color(0xFF292C3D), onTertiaryContainer = Color(0xFFF7F7FF),
+    background = Color(0xFF16161C), onBackground = Color(0xFFF1F1F4),
+    surface = Color(0xFF16161C), onSurface = Color(0xFFF1F1F4),
+    surfaceContainer = Color(0xFF212129), surfaceContainerLow = Color(0xFF1B1B23),
+    surfaceContainerHigh = Color(0xFF292932), surfaceContainerHighest = Color(0xFF33333D),
+    inverseSurface = Color(0xFFF1F1F4), inverseOnSurface = Color(0xFF16161C),
+    surfaceVariant = Color(0xFF292C3D), onSurfaceVariant = Color(0xFFBCBDD1),
+    outline = Color(0xFF9194AC), outlineVariant = Color(0xFF3A3D52)
 )
 private val Type = Typography(
-    displayLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 44.sp, lineHeight = 49.sp, letterSpacing = (-1).sp),
-    headlineLarge = TextStyle(fontFamily = FontFamily.Serif, fontSize = 34.sp, lineHeight = 40.sp, letterSpacing = (-0.5).sp),
-    headlineMedium = TextStyle(fontFamily = FontFamily.Serif, fontSize = 28.sp, lineHeight = 34.sp),
+    displayLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = 46.sp, lineHeight = 48.sp, letterSpacing = (-2.2).sp),
+    headlineLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = (-1.1).sp),
+    headlineMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Bold, fontSize = 27.sp, lineHeight = 33.sp, letterSpacing = (-0.6).sp),
+    titleMedium = TextStyle(fontWeight = FontWeight.SemiBold, fontSize = 17.sp, lineHeight = 23.sp),
+    labelSmall = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 16.sp, letterSpacing = 0.45.sp),
     titleLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Medium),
     bodyLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 17.sp, lineHeight = 26.sp),
     bodyMedium = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 15.sp, lineHeight = 22.sp),
     labelLarge = TextStyle(fontFamily = FontFamily.SansSerif, fontSize = 14.sp, lineHeight = 20.sp, fontWeight = FontWeight.Medium)
 )
+private val Form = Shapes(
+    extraSmall = RoundedCornerShape(6.dp), small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp),
+    extraLarge = RoundedCornerShape(24.dp)
+)
+@Composable internal fun WingActionColors() =
+    ButtonDefaults.buttonColors(containerColor = ElectricViolet, contentColor = Color.White)
+
 @Composable fun WingmanTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, typography = Type, shapes = Form, content = content)
 }

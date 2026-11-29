@@ -81,3 +81,9 @@
 ## Next gate and remaining blockers
 
 G2 remains blocked by a second eligible consumer generation route and its account/spending design, unfinished gateway capabilities and actual authorized live-provider evidence. No provider credentials were supplied. The second-provider assessment records the unresolved account guarantee; adding another key alone does not complete the route. G3–G9 still need their documented implementation and acceptance work. G10 requires representative physical-device performance/battery/upgrade evidence; G11 additionally requires official signing, publisher/license/privacy inputs, complete feature acceptance and independent production security review. No official tag, signed production release or deployment was created.
+
+## Android design reconstruction candidate
+
+- The candidate is isolated on `feat/flagship-design` from canonical main `f42c12c`. The [design ledger](reviews/FLAGSHIP_DESIGN.md) records Mobbin screen and flow references, palette decisions, implementation scope and verification evidence.
+- Windows JDK 21 and Android SDK 36 compiled the app and instrumentation sources and passed all four JVM tests using `:app:compileDebugKotlin :app:compileDebugAndroidTestKotlin :app:testDebugUnitTest -PskipNativeBuild=true -Pandroid.aapt2FromMavenOverride=C:/Android/build-tools/36.0.0/aapt2.exe`. The SDK override was local only because the repository pins the Linux AAPT2 artifact. This was not a native package build.
+- Independent GPT-6.2 Astra source review identified a false-positive history assertion, potential mid-transition screenshot captures, and an incorrect chat-ready state with Cloud AI disabled. The updated journey asserts it remains on Chat after dismissing History and after returning from Settings. It settles the animation clock before captures. The composer gates Send using the saved connection and Cloud AI permission.

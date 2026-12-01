@@ -27,6 +27,15 @@ No calendar promise substitutes for evidence. G0 design approval authorizes impl
 6. **Advanced experience:** speech/attachments/specialists after earlier reliability gates; polish, accessibility, performance and battery profiling.
 7. **Release:** independent audits, upgrade/restore exercise, signing, release artifacts/metadata and Play readiness. A development APK does not become official by renaming it.
 
+## Pending feature: personal messaging replies (G8 follow-up)
+
+**Status: Planned.** Start with personal WhatsApp on Android, then evaluate other messengers individually. Do not imply universal messenger support or make this a requirement for the first Android release.
+
+- **Ask first by default.** With separately granted notification access, prepare a reply for an enabled chat. Show the exact app, chat and editable reply; send only after explicit approval, or let the user skip it.
+- **Optional advance permission.** The user can pre-approve a revocable, time-limited rule for a specific app and chats, trigger and fixed reply. Start with one-to-one chats. Skip ambiguous, group or sensitive messages by default. Permission to read notifications is not permission to send or to share message contents with a cloud model.
+- **Verify per app.** Test Android's notification direct-reply action on a real phone where the messenger exposes it. If unavailable, stale or ambiguous, leave a draft for manual sending. Do not use accessibility auto-tapping as a fallback.
+- **Acceptance.** Using fictional messages, verify approved and pre-approved sends, edit and skip, duplicate event handling, rule expiry/revocation, no send to the wrong chat, and clear send receipts. Treat uncertain delivery as uncertain and do not blindly retry. Keep message contents local unless the user separately authorizes cloud processing.
+
 ## All 23 release scenarios
 
 | # | Scenario | Gate | Required artifact |

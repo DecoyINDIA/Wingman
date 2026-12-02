@@ -2,6 +2,7 @@ package io.wingman.app.core
 
 import android.Manifest
 import android.app.NotificationManager
+import android.os.SystemClock
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -9,6 +10,7 @@ import androidx.test.rule.GrantPermissionRule
 import io.wingman.app.R
 import io.wingman.app.background.ReminderNotifications
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -26,8 +28,16 @@ class ReminderBrandTest {
         try {
             val notice = Notice(tag, "Wingman test reminder", "Check the notification icon", true, "")
             assertEquals("posted", ReminderNotifications.show(context, notice))
-            val posted = manager.activeNotifications.single { it.tag == tag }
-            assertEquals(R.drawable.ic_notification, posted.notification.smallIcon.resId)
+            // notify() is queued by the system, so the posted entry can appear a moment later.
+            // Poll briefly instead of reading activeNotifications once straight after posting.
+            val deadline = SystemClock.uptimeMillis() + 5_000
+            var posted = manager.activeNotifications.singleOrNull { it.tag == tag }
+            while (posted == null && SystemClock.uptimeMillis() < deadline) {
+                SystemClock.sleep(100)
+                posted = manager.activeNotifications.singleOrNull { it.tag == tag }
+            }
+            assertNotNull("The reminder notification was not posted within 5 seconds", posted)
+            assertEquals(R.drawable.ic_notification, posted!!.notification.smallIcon.resId)
         } finally {
             manager.cancel(tag, 0)
         }

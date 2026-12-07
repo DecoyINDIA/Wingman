@@ -121,3 +121,25 @@ class EvidenceMapTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class WorkspaceCoverageTests(unittest.TestCase):
+    def test_rust_entry_covers_every_workspace_member_and_external_test_path(self):
+        import re
+        manifest = (ROOT / "Cargo.toml").read_text(encoding="utf-8")
+        members = re.findall(r'"([^"]+)"', re.search(r"members\s*=\s*\[([^\]]*)\]", manifest).group(1))
+        external = []
+        for member in members:
+            for path in re.findall(r'^path\s*=\s*"([^"]+)"', (ROOT / member / "Cargo.toml").read_text(encoding="utf-8"), re.M):
+                resolved = (ROOT / member / path).resolve().relative_to(ROOT).as_posix()
+                if not resolved.startswith(member + "/"):
+                    external.append(resolved)
+        entry = next(e for e in em.load(ROOT / "releases/evidence_map.json")["entries"] if e["id"] == "rust-workspace-tests")
+        covered = set(em.covered_files(entry["globs"], ROOT))
+        self.assertTrue(members)
+        for member in members:
+            self.assertIn(f"{member}/Cargo.toml", covered, member)
+        for path in external:
+            self.assertIn(path, covered, path)
+        for pinned in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
+            self.assertIn(pinned, covered)

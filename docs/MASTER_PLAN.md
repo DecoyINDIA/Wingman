@@ -7,7 +7,7 @@ Status: Planned — owner-review draft (2026-12-07). Nothing here is Implemented
 > **CI runs observed after G1.** Four runs on main were observed:
 > - 46223480567 (faaf32e): green.
 > - 46226037294 (da7fe6b, brand kit): green.
-> - 46660281884 (be40ede): **failed** on android-runtime (36).
+> - 46660281884 (be40ede): **failed** on the `rust` and `android-runtime (36)` jobs.
 > - 46797465273 (6194f3c): green.
 >
 > **G1's independent acceptance** covered e70fc79 only. None of the commits after it has been independently reviewed.

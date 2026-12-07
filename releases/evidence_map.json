@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin. Lockfile updated after 6194f3c (serde_json 1.0.157, pin-project-lite 0.2.19) for new advisories; Tested again only once a CI run of the new files exists.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin are unchanged since the CI run that built, audited and tested them at 0e77491.",
       "globs": [
         "crates/**",
         "services/**",
@@ -12,9 +12,12 @@
         "Cargo.lock",
         "rust-toolchain.toml"
       ],
-      "status": "Planned",
-      "evidence": {},
-      "covered_digest": null
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 47829852947,
+        "commit": "0e774913b59ade15c7b441b02e133db5fc679dac"
+      },
+      "covered_digest": "4d8c222753d054ccb2b0516ab713b4be6f1501970f16ca27862aeea9a6f8141f"
     },
     {
       "id": "android-app-ci",

@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "rust-workspace-tests",
+      "claim": "Rust workspace sources, manifest and lockfile are unchanged since the CI run that built and tested them at 6194f3c.",
+      "globs": [
+        "crates/**",
+        "Cargo.toml",
+        "Cargo.lock"
+      ],
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 46797465273,
+        "commit": "6194f3ce95f0d3fb9e30d14b77fe6163859050f7"
+      },
+      "covered_digest": "1dfb6a08d99216661338eeefff06985e7be672bb88b23031fb339d92630ef667"
+    },
+    {
+      "id": "android-app-ci",
+      "claim": "Android app sources are unchanged since the CI run that built and tested them at 6194f3c.",
+      "globs": [
+        "apps/android/**"
+      ],
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 46797465273,
+        "commit": "6194f3ce95f0d3fb9e30d14b77fe6163859050f7"
+      },
+      "covered_digest": "c5e57492fdde0ac18f6b49503739d8e0bf0f4fac2930e0d1a22f375e77d2d946"
+    },
+    {
+      "id": "g1-foundation",
+      "claim": "G1 independent acceptance covers commit e70fc79 only (releases/gates.json source_commit); crates and apps/android changed after it, so no Independently verified status is claimed for current files.",
+      "globs": [
+        "crates/**",
+        "apps/android/**"
+      ],
+      "status": "Planned",
+      "evidence": {},
+      "covered_digest": null
+    }
+  ]
+}

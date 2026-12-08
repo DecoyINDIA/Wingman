@@ -111,6 +111,7 @@ class L1LaunchPackagingTests(unittest.TestCase):
             "known_limitations_item_encryption",
             "known_limitations_item_tools_proactivity",
             "known_limitations_item_cloud",
+            "known_limitations_item_device_testing",
             "known_limitations_item_reminders",
         }
         for rel in (

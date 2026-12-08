@@ -256,13 +256,14 @@
     <string name="settings_known_limitations_summary">यह L1 बिल्ड साथी पहचान, यादें, रिमाइंडर और दैनिक ब्रीफ़ बिना स्वचालित बैकअप के इसी फ़ोन पर रखता है। ऑन-डिवाइस AI, वॉइस, एन्क्रिप्टेड डेटाबेस, टूल्स और क्लाउड सिंक अगले अपडेट में आएँगे।</string>
     <string name="settings_view_known_limitations">ज्ञात सीमाएँ देखें</string>
     <string name="known_limitations_title">ज्ञात सीमाएँ (L1)</string>
-    <string name="known_limitations_intro">Wingman L1 केवल डिवाइस पर चलता है और मुफ़्त है। कुछ सुविधाएँ मासिक अपडेट U1–U5 और रिलीज़ R3 के लिए तय हैं:</string>
-    <string name="known_limitations_item_ondevice">• ऑन-डिवाइस AI मॉडल (Rung 1): योग्य फ़ोनों के लिए Wi-Fi पर U1 में आएगा।</string>
+    <string name="known_limitations_intro">Wingman L1 एक छोटा पहला रिलीज़ है जो केवल इसी फ़ोन पर चलता है और मुफ़्त है। पूरा 1.0 फ़ीचर सेट मासिक अपडेट U1–U5 के साथ आएगा; क्लाउड सुविधाएँ R3 के लिए तय हैं:</string>
+    <string name="known_limitations_item_ondevice">• ऑन-डिवाइस AI मॉडल (Rung 1) और एक ही साथी को दो AI रास्तों के बीच बदलना: योग्य फ़ोनों के लिए U1 में, केवल Wi-Fi पर डाउनलोड।</string>
     <string name="known_limitations_item_voice">• वॉइस v0 (पुश-टू-टॉक hi-IN/en-IN और रीड-बैक): U1 में आएगा। कीबोर्ड वॉइस टाइपिंग आज काम करती है।</string>
     <string name="known_limitations_item_spaces">• पुरानी बातचीत खोज, इन्कॉग्निटो और स्पेसेस: U2 में आएँगे।</string>
-    <string name="known_limitations_item_encryption">• SQLCipher डेटाबेस एन्क्रिप्शन और एन्क्रिप्टेड स्वचालित बैकअप: U3 में आएँगे। आज Android ऐप आइसोलेशन और डिवाइस एन्क्रिप्शन निजी स्टोरेज सुरक्षित रखते हैं, और फ़ोन खोने या रीसेट होने पर बिना निर्यात किया स्थानीय डेटा खो जाएगा।</string>
-    <string name="known_limitations_item_tools_proactivity">• टूल्स, आउटपुट, स्किल्स, सक्रिय सुझाव और इमेज इनपुट: U4–U5 में आएँगे।</string>
-    <string name="known_limitations_item_cloud">• फ़ोन बंद होने पर क्लाउड निष्पादन और सिंक: R3 के लिए तय (1.0 में नहीं)।</string>
+    <string name="known_limitations_item_encryption">• याद के सुझाव, निर्यात फ़ाइल से डेटा वापस लाना, SQLCipher डेटाबेस एन्क्रिप्शन और एन्क्रिप्टेड स्वचालित बैकअप: U3 में आएँगे। आज Android ऐप आइसोलेशन और डिवाइस एन्क्रिप्शन निजी स्टोरेज सुरक्षित रखते हैं, और फ़ोन खोने या रीसेट होने पर बिना निर्यात किया स्थानीय डेटा खो जाएगा।</string>
+    <string name="known_limitations_item_tools_proactivity">• कई चरणों वाले काम, टूल्स, आउटपुट और स्किल्स (U4); सक्रिय सुझाव, कैलेंडर और ईमेल ड्राफ़्ट टूल्स, और इमेज इनपुट (U5)।</string>
+    <string name="known_limitations_item_cloud">• फ़ोन बंद होने पर क्लाउड में काम और सिंक, क्लाउड पर रखी प्रतियाँ और रिकवरी सहित: R3 के लिए तय, 1.0 में नहीं। इस संस्करण में Wingman का कोई क्लाउड सर्वर नहीं है।</string>
+    <string name="known_limitations_item_device_testing">• गति और बैटरी खपत अभी केवल एमुलेटर (और जहाँ उपलब्ध हो, क्लाउड टेस्ट फ़ोन) पर जाँची गई है, असली बजट फ़ोनों पर मापी नहीं गई। असली फ़ोन पर माप U5 तक तय हैं।</string>
     <string name="known_limitations_item_reminders">• रिमाइंडर Android सटीक अलार्म अनुमति और फ़ोन निर्माता की बैटरी/ऑटोस्टार्ट सेटिंग्स पर निर्भर हैं, देर से आ सकते हैं, और फ़ोन बंद रहने पर कभी नहीं चलते।</string>
     <string name="known_limitations_close">बंद करें</string>
 

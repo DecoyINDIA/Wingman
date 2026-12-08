@@ -14,7 +14,8 @@ import shutil
 import subprocess
 import tempfile
 
-from release_contract import artifact_name, build_manifest, validate_gate, validate_manifest, verify_evidence_files
+from release_contract import (artifact_name, build_manifest, public_projection, release_notes, validate_gate,
+                              validate_manifest, verify_evidence_files)
 
 
 def run(arguments, *, binary=False):
@@ -81,11 +82,7 @@ def main():
     manifest = build_manifest(args.tag[1:], args.commit, paths, gate["signing_certificate_sha256"])
     validate_manifest(manifest)
     (args.output / "release-manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-    public_gate = {key: gate[key] for key in ("schema_version", "repository", "production_ready", "source_commit", "tag",
-                   "version_code", "signing_certificate_sha256", "gates", "acceptance_scenarios", "blockers")}
-    public_gate["independent_review"] = {key: gate["independent_review"][key] for key in ("status", "source_commit", "report")}
-    public_gate["evidence"] = [{key: record[key] for key in ("category", "path", "sha256")} for record in gate["evidence"]]
-    (args.output / "approval.json").write_text(json.dumps(public_gate, indent=2) + "\n")
+    (args.output / "approval.json").write_text(json.dumps(public_projection(gate), indent=2) + "\n")
     for name, source_path in {
         "rust-sbom.cdx.json": root / "artifacts/sbom/cargo-sbom.cdx.json",
         "rust-notices.txt": root / "artifacts/sbom/CARGO_THIRD_PARTY_NOTICES.txt",
@@ -102,11 +99,7 @@ def main():
         shutil.copyfile(source_path, args.output / name)
     for record in gate["evidence"]:
         shutil.copyfile(root / record["path"], args.output / (record["category"] + "-evidence" + Path(record["path"]).suffix))
-    (args.output / "RELEASE_NOTES.md").write_text(
-        f"# Wingman {args.tag[1:]}\n\nSource: `{args.commit}`.\n\n"
-        "G0–G11 and all 23 release scenarios are approved in the attached external approval record. "
-        "Review the attached evidence, dependency notices, checksums, and signing fingerprint before installing.\n\n"
-        f"[Deployment and limitations](https://github.com/DecoyINDIA/Wingman/tree/{args.commit}/docs).\n")
+    (args.output / "RELEASE_NOTES.md").write_text(release_notes(gate, args.commit, args.tag))
     (args.output / "SHA256SUMS").write_text("".join(
         f"{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n"
         for path in sorted(args.output.iterdir()) if path.is_file()))

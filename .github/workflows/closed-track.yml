@@ -1,0 +1,139 @@
+name: Build closed-track bundle (not a release)
+# Produces one signed Android App Bundle as a short-lived workflow artifact for MANUAL upload to the
+# Play closed track. Every job has read-only repository permissions: this workflow cannot create tags
+# or GitHub Releases, and it needs no approval record. The owner uploads the bundle by hand.
+on:
+  workflow_dispatch:
+    inputs:
+      source_commit:
+        description: Exact main-branch commit to build (40 lowercase hex characters)
+        type: string
+        required: true
+      base_version:
+        description: Base version MAJOR.MINOR.PATCH (no leading v)
+        type: string
+        required: true
+      version_code:
+        description: Android version code (positive integer, above every code already uploaded)
+        type: string
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: wingman-closed-track
+  cancel-in-progress: false
+jobs:
+  build-closed-track:
+    if: github.repository == 'DecoyINDIA/Wingman' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: closed-track
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        working-directory: source
+    env:
+      TRACK_COMMIT: ${{ inputs.source_commit }}
+      TRACK_BASE_VERSION: ${{ inputs.base_version }}
+      TRACK_VERSION_CODE: ${{ inputs.version_code }}
+      WINGMAN_USE_CENTRAL_MIRROR: 'true'
+      WINGMAN_RELEASE_CHANNEL: closed-track
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          ref: ${{ github.workflow_sha }}
+          path: release-tools
+          persist-credentials: false
+      - name: Validate dispatch input with the trusted contract
+        working-directory: ${{ github.workspace }}
+        run: |
+          python3 - <<'PY'
+          import os,pathlib,re,sys
+          sys.path.insert(0,str(pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/scripts'))
+          from release_contract import closed_track_version_name
+          assert re.fullmatch(r'[0-9a-f]{40}',os.environ['TRACK_COMMIT']), 'Exact source commit required'
+          assert re.fullmatch(r'[0-9]{1,10}',os.environ['TRACK_VERSION_CODE']), 'Numeric version code required'
+          code=int(os.environ['TRACK_VERSION_CODE'])
+          name=closed_track_version_name(os.environ['TRACK_BASE_VERSION'],code)
+          with open(os.environ['GITHUB_ENV'],'a') as out:
+              out.write('WINGMAN_VERSION_NAME='+name+'\n')
+              out.write('WINGMAN_VERSION_CODE='+str(code)+'\n')
+          PY
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          path: source
+          ref: ${{ inputs.source_commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify main ancestry and successful main CI for the exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor "$TRACK_COMMIT" origin/main
+          python3 - <<'PY'
+          import json,os,subprocess
+          runs=json.loads(subprocess.check_output(['gh','api',f"repos/DecoyINDIA/Wingman/actions/workflows/ci.yml/runs?head_sha={os.environ['TRACK_COMMIT']}&event=push&per_page=20"]))['workflow_runs']
+          assert any(r['conclusion']=='success' and r['head_branch']=='main' for r in runs), 'Successful main CI for exact commit required'
+          PY
+      - name: Install exact checksum-verified build JDK
+        run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: '1.100.1'
+          components: rustfmt, clippy
+          targets: aarch64-linux-android, x86_64-linux-android
+      - name: Select initially empty native output
+        run: |
+          native_target_dir=$(mktemp -d "$RUNNER_TEMP/wingman-native.XXXXXX")
+          printf 'CARGO_TARGET_DIR=%s\n' "$native_target_dir" >> "$GITHUB_ENV"
+      - name: Install pinned build tools
+        run: |
+          sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;28.2.13676358'
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  apps/android/gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
+      - name: Recheck source
+        run: |
+          cargo fmt --all -- --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace --lib --bins --tests
+          python3 -m unittest discover -s tests/release -p 'test_*.py'
+          python3 scripts/check-source.py
+      - name: Build and verify the upload-key-signed bundle
+        env:
+          WINGMAN_ANDROID_KEYSTORE_BASE64: ${{ secrets.WINGMAN_ANDROID_KEYSTORE_BASE64 }}
+          WINGMAN_ANDROID_STORE_PASSWORD: ${{ secrets.WINGMAN_ANDROID_STORE_PASSWORD }}
+          WINGMAN_ANDROID_KEY_ALIAS: ${{ secrets.WINGMAN_ANDROID_KEY_ALIAS }}
+          WINGMAN_ANDROID_KEY_PASSWORD: ${{ secrets.WINGMAN_ANDROID_KEY_PASSWORD }}
+          WINGMAN_UPLOAD_CERTIFICATE_SHA256: ${{ vars.WINGMAN_UPLOAD_CERTIFICATE_SHA256 }}
+        run: |
+          python3 - <<'PY'
+          import base64,os,pathlib,subprocess
+          for name in ('WINGMAN_ANDROID_KEYSTORE_BASE64','WINGMAN_ANDROID_STORE_PASSWORD','WINGMAN_ANDROID_KEY_ALIAS','WINGMAN_ANDROID_KEY_PASSWORD','WINGMAN_UPLOAD_CERTIFICATE_SHA256'):
+              assert os.environ.get(name), 'Protected signing input missing: '+name
+          directory=pathlib.Path(os.environ['RUNNER_TEMP'])
+          key=directory/'wingman-owner-signing.jks'
+          data=base64.b64decode(os.environ['WINGMAN_ANDROID_KEYSTORE_BASE64'],validate=True)
+          assert 0<len(data)<1048576, 'Invalid signing store size'
+          with open(key,'xb',opener=lambda p,f:os.open(p,f,0o600)) as out: out.write(data)
+          os.environ['WINGMAN_ANDROID_KEYSTORE']=str(key)
+          subprocess.run(['./gradlew','--no-daemon','clean','--no-build-cache',':app:testReleaseUnitTest',':app:lintRelease',':app:assembleRelease',':app:bundleRelease',':app:runtimeDependencyInventory'],cwd='apps/android',check=True)
+          subprocess.run(['python3','scripts/verify-android-native.py'],check=True)
+          subprocess.run(['python3','../release-tools/scripts/prepare-closed-track.py','--root','.','--output','artifacts/closed-track','--expected-certificate',os.environ['WINGMAN_UPLOAD_CERTIFICATE_SHA256']],check=True)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: wingman-closed-track-${{ github.run_id }}
+          path: source/artifacts/closed-track/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Remove temporary protected material
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import os,pathlib
+          (pathlib.Path(os.environ['RUNNER_TEMP'])/'wingman-owner-signing.jks').unlink(missing_ok=True)
+          PY

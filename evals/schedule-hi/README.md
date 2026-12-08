@@ -4,10 +4,10 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 
 ## Coverage
 
-- **Total utterances:** 180 (140 unambiguous parsed cases + 40 ambiguous clarification cases)
-- **Languages:** Hinglish, Devanagari Hindi, English
+- **Total utterances:** 429 in `seed.json` (300 unambiguous parsed cases + 129 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 511 across both files.
+- **Languages:** Hinglish, Devanagari Hindi, English (including Indian-English phrasings such as `Kindly remind me ...`, `Please set a reminder for ...`)
 - **Trigger kinds:**
-  - `once` (relative offsets in minutes/hours/days; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)
+  - `once` (relative offsets in minutes/hours/days, including `dedh`/`dhai ghante`; absolute dates as `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD Month YYYY` with English or Devanagari month names; one-off weekday anchors such as `somvaar ko`, `is shanivaar`, `on Friday`, or a bare full weekday name; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)
   - `daily` (`har roz`, `rozana`, `every day`, `daily`, `हर रोज़`, `प्रतिदिन`)
   - `weekly` (all 7 weekdays in English, Hinglish, and Hindi)
   - `monthly_on_day` (days `1..=31` including month-end clamping targets `29`, `30`, `31`)
@@ -18,11 +18,31 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
   - `bare_day_part`: `subah`/`dopahar`/`shaam`/`raat` without clock hour
   - `ambiguous_meridiem`: 12h clock time (`8 baje`, `saade 8`, `at 8`) without AM/PM or day-part
   - `conflicting_day_part`: incompatible day-part and hour/meridiem (`dopahar 9 baje`, `subah 8 pm`)
-  - `past_anchor`: explicit `aaj`/`today`/`आज` time that has already passed at `now_iso`
-  - `vague_time`: uncertain ranges or indefinite delays (`8 ya 9 baje`, `thodi der mein`, `later`)
+  - `past_anchor`: explicit `aaj`/`today`/`आज` time, or an explicit calendar date, that has already passed at `now_iso`
+  - `vague_time`: uncertain ranges or indefinite delays (`8 ya 9 baje`, `thodi der mein` / `थोड़ी देर में`, `later`)
   - `missing_title`: schedule expression with no reminder subject
+  - `ambiguous_date`: monthly recurrence with no day number (`har mahine subah 9 baje ...`)
 
 ## Target Quality Bar
 
 - **Unambiguous set:** >= 95% exact structured match (`title`, `trigger.kind`, schedule parameters, `next_run_at`, end conditions)
 - **Ambiguous set:** 100% single clarifying question (`status == "clarify"`), 0 guesses
+
+## Authoring Notes
+
+- Every case uses `now_iso = 2026-12-08T04:30:00Z` (Tuesday 10:00 IST, `Asia/Kolkata`) so relative days, weekday anchors, and `past_anchor` outcomes are reproducible.
+- Expected values were written from the grammar semantics (day-part to 24h mapping, `sava`/`saade`/`paune`, first-occurrence rules), not copied from parser output. When a new case failed, it was classified as a parser bug (fixed in `crates/wingman-core/src/schedule.rs` with a unit test) or a wrong expectation (expectation fixed).
+- Titles are the reminder subject after wrapper phrases (`remind me`, `yaad dilana`, `kindly`, ...), schedule tokens, and adjacent connectors are removed.
+- Not covered on purpose: weeks/months as relative offsets, year-less dates, `raat 12 baje` (midnight date is genuinely unclear), and festival names.
+
+## Held-out Split (provisional)
+
+`heldout.json` uses the same schema and is wired into `crates/wingman-core/tests/schedule_hi.rs` with the same bars. It was authored by a Claude model, the same family as the grammar work, so it is marked `"authorship": "claude-authored provisional"` in its metadata. `docs/launch/PRODUCTION_RELEASE_PLAN.md` requires the held-out split to be authored by a different model family; **that requirement is not met yet**. Re-author or replace `heldout.json` with a different model family's output before treating it as a true held-out set.
+
+## Running
+
+```
+cargo test -p wingman-core --test schedule_hi -- --nocapture
+```
+
+The test prints `parsed exact/total` and `clarify exact/total` for each split.

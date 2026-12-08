@@ -814,6 +814,15 @@ fn normalize_token_str(raw: &str) -> String {
             }
             // Strip Devanagari nukta (e.g. रोज़ -> रोज, साढ़े -> साढे)
             '\u{093C}' => {}
+            // Precomposed nukta letters (some keyboards emit these instead of base + nukta)
+            '\u{0958}' => out.push('\u{0915}'),
+            '\u{0959}' => out.push('\u{0916}'),
+            '\u{095A}' => out.push('\u{0917}'),
+            '\u{095B}' => out.push('\u{091C}'),
+            '\u{095C}' => out.push('\u{0921}'),
+            '\u{095D}' => out.push('\u{0922}'),
+            '\u{095E}' => out.push('\u{092B}'),
+            '\u{095F}' => out.push('\u{092F}'),
             _ => out.push(ch.to_ascii_lowercase()),
         }
     }
@@ -889,6 +898,8 @@ fn strip_intent_wrappers(tokens: &mut [Token]) {
     let prefixes: &[&[&str]] = &[
         &["please", "remind", "me"],
         &["pls", "remind", "me"],
+        &["kindly", "remind", "me"],
+        &["do", "remind", "me"],
         &["mujhe", "yaad", "dila", "dena"],
         &["mujhe", "yaad", "dilana"],
         &["मुझे", "याद", "दिला", "देना"],
@@ -907,17 +918,21 @@ fn strip_intent_wrappers(tokens: &mut [Token]) {
         &["मुझे"],
         &["please"],
         &["pls"],
+        &["kindly"],
     ];
-    for pat in prefixes {
-        if tokens.len() >= pat.len()
-            && tokens[..pat.len()]
-                .iter()
-                .zip(pat.iter())
-                .all(|(t, p)| t.norm == *p)
-        {
-            mark_consumed(tokens, 0, pat.len());
-            break;
-        }
+    // Wrappers may stack ("please set a reminder ...", "kindly remind me ...").
+    let mut start = 0;
+    for _ in 0..3 {
+        let matched = prefixes.iter().find(|pat| {
+            tokens.len() >= start + pat.len()
+                && tokens[start..start + pat.len()]
+                    .iter()
+                    .zip(pat.iter())
+                    .all(|(t, p)| t.norm == *p)
+        });
+        let Some(pat) = matched else { break };
+        mark_consumed(tokens, start, start + pat.len());
+        start += pat.len();
     }
 
     let suffixes: &[&[&str]] = &[
@@ -1095,6 +1110,27 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
         {
             mark_consumed(tokens, i, i + 3);
             return Ok(Some(1800));
+        }
+        // Hinglish/Hindi one-and-a-half / two-and-a-half hours: "dedh ghante mein", "ढाई घंटे बाद"
+        if i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && matches!(
+                tokens[i + 1].norm.as_str(),
+                "ghanta" | "ghante" | "घंटा" | "घंटे"
+            )
+            && matches!(
+                tokens[i + 2].norm.as_str(),
+                "mein" | "me" | "baad" | "bad" | "में" | "बाद"
+            )
+            && let Some(secs) = match tokens[i].norm.as_str() {
+                "dedh" | "डेढ" => Some(5400),
+                "dhai" | "ढाई" => Some(9000),
+                _ => None,
+            }
+        {
+            mark_consumed(tokens, i, i + 3);
+            return Ok(Some(secs));
         }
         // Hinglish/Hindi: "<N> <unit> mein/baad" (unless preceded by "har"/"every"/"हर", which is recurrence)
         let preceded_by_har = i > 0
@@ -1545,6 +1581,22 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             return Ok(Some(DateAnchor::Weekday(wd)));
         }
     }
+    // Bare full weekday name with no other anchor ("somvaar subah 9 baje", "Monday 9 AM").
+    // Short forms (mon, sat, sun, ...) stay in the title: "sat" is also the number seven.
+    for i in 0..n {
+        if tokens[i].consumed
+            || matches!(
+                tokens[i].norm.as_str(),
+                "mon" | "tue" | "tues" | "wed" | "thu" | "thur" | "thurs" | "fri" | "sat" | "sun"
+            )
+        {
+            continue;
+        }
+        if let Some(wd) = parse_weekday(&tokens[i].norm) {
+            mark_consumed(tokens, i, i + 1);
+            return Ok(Some(DateAnchor::Weekday(wd)));
+        }
+    }
     Ok(None)
 }
 
@@ -1608,7 +1660,7 @@ fn has_vague_delay(tokens: &[Token]) -> bool {
                 | ["kuch", "der"]
                 | ["baad", "mein"]
                 | ["baad", "me"]
-                | ["थोड़ी", "देर"]
+                | ["थोडी", "देर"]
                 | ["कुछ", "देर"]
                 | ["बाद", "में"]
         ) {
@@ -2427,5 +2479,86 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    fn parsed_at(text: &str) -> (String, i64) {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        match propose_with_clarification(text, "Asia/Kolkata", now).unwrap() {
+            ScheduleParseOutcome::Parsed { proposal } => {
+                (proposal.title, proposal.next_run_at - now)
+            }
+            other => panic!("expected parsed for {text:?}, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn dedh_and_dhai_ghante_are_hour_offsets_not_clock_times() {
+        assert_eq!(
+            parsed_at("dedh ghante mein chai band karna"),
+            ("chai band karna".to_string(), 5400)
+        );
+        assert_eq!(
+            parsed_at("ढाई घंटे बाद दवाई लेना"),
+            ("दवाई लेना".to_string(), 9000)
+        );
+        // The clock idioms are unchanged.
+        assert_eq!(
+            parsed_at("kal dopahar dedh baje bank jana"),
+            ("bank jana".to_string(), 99_000)
+        );
+    }
+
+    #[test]
+    fn nukta_variants_of_thodi_der_are_vague_time() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        for text in [
+            "थोड़ी देर में दवाई लेना",
+            "थो\u{0921}\u{093C}ी देर में दवाई लेना",
+            "थो\u{095C}ी देर में दवाई लेना",
+        ] {
+            assert!(
+                matches!(
+                    propose_with_clarification(text, "Asia/Kolkata", now).unwrap(),
+                    ScheduleParseOutcome::Clarify {
+                        reason: ClarificationReason::VagueTime,
+                        ..
+                    }
+                ),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn stacked_polite_wrappers_are_not_part_of_the_title() {
+        for text in [
+            "Please set a reminder for 8:30 PM today to take medicine",
+            "Kindly remind me today at 8:30 PM to take medicine",
+            "Do remind me today at 8:30 PM to take medicine",
+        ] {
+            assert_eq!(parsed_at(text).0, "take medicine", "{text}");
+        }
+    }
+
+    #[test]
+    fn bare_full_weekday_names_anchor_a_one_off_reminder() {
+        // 2026-12-08 is a Tuesday, 10:00 IST. Monday is 2026-12-14.
+        let monday_9 = 5 * 86_400 + 23 * 3600;
+        let (title, delta) = parsed_at("somvaar subah 9 baje meeting hai");
+        assert_eq!(title, "meeting hai");
+        assert_eq!(delta, monday_9);
+        assert_eq!(
+            parsed_at("Monday 9 AM standup"),
+            ("standup".to_string(), delta)
+        );
+        // Short forms stay in the title instead of being guessed as a weekday.
+        let (title, _) = parsed_at("kal 9 AM sat nav update karna");
+        assert_eq!(title, "sat nav update karna");
     }
 }

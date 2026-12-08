@@ -1,0 +1,731 @@
+{
+  "schema_version": 1,
+  "authority": {
+    "decision_id": "D35",
+    "status": "proposed"
+  },
+  "disclosed_scope": "L1",
+  "scope_order": [
+    "L1",
+    "U1",
+    "U2",
+    "U3",
+    "U4",
+    "U5",
+    "R3"
+  ],
+  "full_scopes": [
+    "1.0",
+    "R3"
+  ],
+  "decisions": {
+    "D08": "Cloud execution after 1.0 (R3); S10, S11 and the cloud halves of S16/S17 move to R3",
+    "D27": "L1 launch then U1-U5; G11 at 1.0 scope reached at U5; R3 unchanged",
+    "D28": "No device lab; real-phone performance/battery stay targets until measured",
+    "D32": "L1 ships the core loop; the rest moves to U1-U5 in a fixed order"
+  },
+  "required_evidence": {
+    "L1": [
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "U1": [
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "U2": [
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "U3": [
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "U4": [
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "U5": [
+      "battery",
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "1.0": [
+      "battery",
+      "cloud_offline_sync",
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ],
+    "R3": [
+      "battery",
+      "cloud_offline_sync",
+      "device_performance",
+      "end_to_end",
+      "independent_review",
+      "live_providers",
+      "security_review"
+    ]
+  },
+  "items": {
+    "G0": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G1": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G2": {
+      "evidence": [
+        "independent_review",
+        "live_providers"
+      ]
+    },
+    "G3": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G4": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G5": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G6": {
+      "evidence": [
+        "independent_review",
+        "cloud_offline_sync"
+      ]
+    },
+    "G7": {
+      "evidence": [
+        "independent_review"
+      ]
+    },
+    "G8": {
+      "evidence": [
+        "independent_review",
+        "security_review"
+      ],
+      "parts": {
+        "r3_integrations": {
+          "evidence": [
+            "end_to_end"
+          ]
+        }
+      }
+    },
+    "G9": {
+      "evidence": [
+        "independent_review"
+      ],
+      "parts": {
+        "r3_multimodal": {
+          "evidence": [
+            "end_to_end"
+          ]
+        }
+      }
+    },
+    "G10": {
+      "evidence": [
+        "independent_review",
+        "device_performance",
+        "security_review"
+      ]
+    },
+    "G11": {
+      "evidence": [
+        "independent_review",
+        "security_review"
+      ],
+      "parts": {
+        "hosted_service": {
+          "evidence": [
+            "cloud_offline_sync"
+          ]
+        }
+      }
+    },
+    "S01": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S02": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S03": {
+      "evidence": [
+        "live_providers"
+      ]
+    },
+    "S04": {
+      "evidence": [
+        "live_providers"
+      ]
+    },
+    "S05": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S06": {
+      "evidence": [
+        "live_providers"
+      ]
+    },
+    "S07": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S08": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S09": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S10": {
+      "evidence": [
+        "cloud_offline_sync"
+      ]
+    },
+    "S11": {
+      "evidence": [
+        "cloud_offline_sync"
+      ]
+    },
+    "S12": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S13": {
+      "evidence": [
+        "security_review"
+      ]
+    },
+    "S14": {
+      "evidence": [
+        "security_review"
+      ]
+    },
+    "S15": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S16": {
+      "evidence": [
+        "end_to_end"
+      ],
+      "parts": {
+        "cloud": {
+          "evidence": [
+            "cloud_offline_sync"
+          ]
+        }
+      }
+    },
+    "S17": {
+      "evidence": [
+        "end_to_end"
+      ],
+      "parts": {
+        "cloud": {
+          "evidence": [
+            "cloud_offline_sync"
+          ]
+        }
+      }
+    },
+    "S18": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S19": {
+      "evidence": [
+        "end_to_end"
+      ],
+      "parts": {
+        "restore": {
+          "evidence": [
+            "end_to_end"
+          ]
+        }
+      }
+    },
+    "S20": {
+      "evidence": [
+        "end_to_end"
+      ]
+    },
+    "S21": {
+      "evidence": [
+        "device_performance"
+      ]
+    },
+    "S22": {
+      "evidence": [
+        "battery"
+      ]
+    },
+    "S23": {
+      "evidence": [
+        "independent_review"
+      ]
+    }
+  },
+  "never_deferrable": {
+    "G0": "Design gate already passed",
+    "G1": "M0 is L1; foundation for every release",
+    "G10": "M13 runs for L1 and every update (5.1, D33)",
+    "S01": "M14/L1 install",
+    "S02": "M2 onboarding is L1",
+    "S03": "M2 is L1; B01 receipt is on the L1 checklist",
+    "S04": "M2 is L1",
+    "S05": "Manual memory (DP05) is L1 in section 4",
+    "S08": "M7 items 1-4 are L1",
+    "S09": "D29 emulator reminder suite is the release gate",
+    "S12": "M2 item 4 error taxonomy is L1",
+    "S13": "Section 6 zero-tolerance safety bar; D06 free-only; kill criterion 1",
+    "S14": "Section 6 zero-tolerance; forbidden registry (M1a) is L1; kill criterion 1",
+    "S15": "Manual inspect/correct is L1 (DP15)",
+    "S18": "Section 6 / kill criterion 1; reminder receipts are L1",
+    "S20": "D33 upgrade test from every released schema, every release",
+    "S23": "D25/D34 independent review every release",
+    "S16": "Only part 'cloud' may be deferred; device deletion is a section 6 safety bar",
+    "S17": "Only part 'cloud' may be deferred",
+    "S19": "Only part 'restore' may be deferred; export is L1"
+  },
+  "deferrals": [
+    {
+      "item": "G2",
+      "scopes": [
+        "L1"
+      ],
+      "decision_id": "D32",
+      "target_release": "U1",
+      "disclosures": [
+        "known_limitations_item_ondevice"
+      ]
+    },
+    {
+      "item": "G3",
+      "scopes": [
+        "L1",
+        "U1"
+      ],
+      "decision_id": "D32",
+      "target_release": "U2",
+      "disclosures": [
+        "known_limitations_item_voice",
+        "known_limitations_item_spaces"
+      ]
+    },
+    {
+      "item": "G4",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2"
+      ],
+      "decision_id": "D32",
+      "target_release": "U3",
+      "disclosures": [
+        "known_limitations_item_encryption"
+      ]
+    },
+    {
+      "item": "G5",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3"
+      ],
+      "decision_id": "D32",
+      "target_release": "U4",
+      "disclosures": [
+        "known_limitations_item_tools_proactivity"
+      ]
+    },
+    {
+      "item": "G6",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "G7",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D32",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_tools_proactivity"
+      ]
+    },
+    {
+      "item": "G8",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D32",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_tools_proactivity"
+      ]
+    },
+    {
+      "item": "G8",
+      "part": "r3_integrations",
+      "scopes": [
+        "U5"
+      ],
+      "decision_id": "D27",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_r3_integrations"
+      ]
+    },
+    {
+      "item": "G9",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D32",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_tools_proactivity"
+      ]
+    },
+    {
+      "item": "G9",
+      "part": "r3_multimodal",
+      "scopes": [
+        "U5"
+      ],
+      "decision_id": "D27",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_r3_multimodal"
+      ]
+    },
+    {
+      "item": "G11",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D27",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_intro"
+      ]
+    },
+    {
+      "item": "G11",
+      "part": "hosted_service",
+      "scopes": [
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "S06",
+      "scopes": [
+        "L1"
+      ],
+      "decision_id": "D32",
+      "target_release": "U1",
+      "disclosures": [
+        "known_limitations_item_ondevice"
+      ]
+    },
+    {
+      "item": "S07",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D32",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_tools_proactivity"
+      ]
+    },
+    {
+      "item": "S10",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "S11",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "S16",
+      "part": "cloud",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "S17",
+      "part": "cloud",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4",
+        "U5"
+      ],
+      "decision_id": "D08",
+      "target_release": "R3",
+      "disclosures": [
+        "known_limitations_item_cloud"
+      ]
+    },
+    {
+      "item": "S19",
+      "part": "restore",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2"
+      ],
+      "decision_id": "D32",
+      "target_release": "U3",
+      "disclosures": [
+        "known_limitations_item_encryption"
+      ]
+    },
+    {
+      "item": "S21",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D28",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_device_testing"
+      ]
+    },
+    {
+      "item": "S22",
+      "scopes": [
+        "L1",
+        "U1",
+        "U2",
+        "U3",
+        "U4"
+      ],
+      "decision_id": "D28",
+      "target_release": "U5",
+      "disclosures": [
+        "known_limitations_item_device_testing"
+      ]
+    }
+  ],
+  "disclosures": {
+    "known_limitations_intro": {
+      "releases": [
+        "U5"
+      ],
+      "store_terms": {
+        "en": "emulator",
+        "hi": "एमुलेटर"
+      }
+    },
+    "known_limitations_item_ondevice": {
+      "releases": [
+        "U1"
+      ],
+      "store_terms": {
+        "en": "On-device AI",
+        "hi": "ऑन-डिवाइस AI"
+      }
+    },
+    "known_limitations_item_voice": {
+      "releases": [
+        "U1"
+      ],
+      "store_terms": {
+        "en": "voice",
+        "hi": "वॉइस"
+      }
+    },
+    "known_limitations_item_spaces": {
+      "releases": [
+        "U2"
+      ],
+      "store_terms": {
+        "en": "spaces",
+        "hi": "स्पेसेस"
+      }
+    },
+    "known_limitations_item_encryption": {
+      "releases": [
+        "U3"
+      ],
+      "store_terms": {
+        "en": "restoring",
+        "hi": "वापस लाना"
+      }
+    },
+    "known_limitations_item_tools_proactivity": {
+      "releases": [
+        "U4",
+        "U5"
+      ],
+      "store_terms": {
+        "en": "tools",
+        "hi": "टूल्स"
+      }
+    },
+    "known_limitations_item_cloud": {
+      "releases": [
+        "R3"
+      ],
+      "store_terms": {
+        "en": "cloud sync",
+        "hi": "क्लाउड सिंक"
+      }
+    },
+    "known_limitations_item_device_testing": {
+      "releases": [
+        "U5"
+      ],
+      "store_terms": {
+        "en": "U5",
+        "hi": "U5"
+      }
+    },
+    "known_limitations_item_r3_integrations": {
+      "releases": [
+        "R3"
+      ],
+      "store_terms": {
+        "en": "R3",
+        "hi": "R3"
+      }
+    },
+    "known_limitations_item_r3_multimodal": {
+      "releases": [
+        "R3"
+      ],
+      "store_terms": {
+        "en": "R3",
+        "hi": "R3"
+      }
+    }
+  }
+}

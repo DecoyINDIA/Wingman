@@ -42,6 +42,8 @@
 
 ## 3. Release Dry-Run & Security Gate Verification
 
+- **Scope-aware approval (D35):** L1 approval uses `release_scope: L1`, the five L1 evidence categories and the deferrals listed in `KNOWN_LIMITATIONS.md` ("L1 deferrals (D35)"). Implemented locally on `feat/l1-gate`, pending CI and independent review. `releases/release_scopes.json` keeps `authority.status: proposed` until the owner accepts D35 in a reviewed commit, so a non-full approval fails until then.
+- **Closed track (D35):** `.github/workflows/closed-track.yml` builds the signed AAB for the Play closed test. It cannot create tags or releases. Owner setup is described in `RELEASE.md`. No closed-track build has run yet.
 - **`releases/gates.json`:** Must stay `production_ready: false` and `source_commit: e70fc79e1f9601578f6c17a4fa45c9700c3455a7` until B01/B02/B05/B06/B12 and CI matrix evidence are satisfied.
 - **Release contract & dry-run verification:**
   - `python scripts/check-source.py` — verifies no committed `.jks`/`.keystore`/`.p12`/`.pfx`/`.env`, large artifacts, or secret patterns.

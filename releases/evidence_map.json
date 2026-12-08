@@ -18,13 +18,13 @@
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI; the later D35 edits (known-limitations device-testing string and the release-channel version-name check in build.gradle.kts) were NOT rebuilt locally because Gradle dependency verification fails on this Windows host, so they await CI.",
+      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI; the later D35 edits (known-limitations device-testing string and the release-channel version-name check in build.gradle.kts) were NOT rebuilt locally because Gradle dependency verification fails on this Windows host, so they await CI; the 2026-12-09 Reminder health row layout fix (status label no longer squeezed to zero width) and the scoped instrumented-test selectors are likewise uncompiled locally and await CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "1fcae964745bce8fd79891595633267b5ee731141113273c7428d620daf1add8"
+      "covered_digest": "81b8e70ee8997f87773cbc29a09a97c98105b2e03277e9f4d63d36cbd8be76c5"
     },
     {
       "id": "g1-foundation",

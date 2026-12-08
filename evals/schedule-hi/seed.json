@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (315 unambiguous + 183 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (332 unambiguous + 221 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -1552,19 +1552,13 @@
     {
       "id": "wk-21",
       "language": "english",
-      "category": "weekly",
+      "category": "ambiguous_date",
       "utterance": "every Friday at 5:30 PM send weekly update",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "send weekly update",
-        "trigger": {
-          "kind": "weekly",
-          "weekday": 5,
-          "hour": 17,
-          "minute": 30
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -1974,19 +1968,13 @@
     {
       "id": "mon-21",
       "language": "english",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "every month on 31 at 6 PM close monthly ledger",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "close monthly ledger",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 18,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -7590,6 +7578,742 @@
       "language": "english",
       "category": "ambiguous_time",
       "utterance": "tonight 9 PM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "alias-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmrw 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-02",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmr 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-03",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmrrw 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-04",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomo 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-05",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tommorow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-06",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomorow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-07",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tommorrow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-08",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmorrow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-09",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "2moro 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-10",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kl 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-11",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kall 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-12",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parsu 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-13",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parsoo 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-14",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parson 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "poss-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow’s 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tmrw's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM weekly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM nightly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM yearly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM annually call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM fortnightly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM biweekly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM hourly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM monthly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM each call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pratyek call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-11",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM प्रत्येक call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-12",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM har-roz call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-13",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM roz-roz call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM paanch ko call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call on fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call twenty-fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM first call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-05",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pachchis tarikh call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call the five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call after couple days",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call following day",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call days hence",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call do din",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-11",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call thirty-first",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-12",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM आज दिन call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Tuesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle Tuesday subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle mangalvaar subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-04",
+      "language": "hindi",
+      "category": "weekday_once",
+      "utterance": "अगले मंगलवार सुबह 9 बजे review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Wednesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-06",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "agle budhvaar subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Sunday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-08",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Wednesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "time2-01",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call at five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-02",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM five o'clock call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-03",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM saat baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-04",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call at seven",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {

@@ -292,3 +292,32 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 - **Limitations:**
   - Local Windows host checks only; not CI evidence.
   - Native `.so` cross-compilation/verification (`build-android-native.py` / `verify-android-native.py`, skipped via `-PskipNativeBuild=true`), API 26 & API 36 emulator `androidTest` execution, Linux CI, 12 ignored PostgreSQL tests, B06 different-model-family review, and Play closed-track owner upload (B02/B12) remain pending.
+
+## 2026-12-08 — Step 3: I7 (sensitive-pattern detector & Free AI Ladder router) and I4 (Hinglish/Hindi reminder grammar & evals/schedule-hi)
+
+- **Status:** `Implemented` locally on `main`; not `Tested` (no CI run yet) and not `Independently verified` under B06 (reviews used same-model-family `Gemini 4 Hydrogen (XHigh)` because no separate model family was available in this runtime).
+- **Stream A (I7, `step3-i7-sensitive-router`, `deb3fbb` -> fixed at `5436551`):**
+  - Added `crates/wingman-core/src/sensitive.rs` and `crates/wingman-core/src/router.rs`, exposed via `lib.rs`, and extended `Settings` (`models.rs`) with serde-defaulted `keep_sensitive_local`, `prefer_on_device`, and `auto_fallback_on_limit` (updating `export.rs` determinism test to match).
+  - Implemented deterministic detection and redaction (`[AADHAAR]`, `[PAN]`, `[CARD]`, `[BANK_ACCOUNT]`, `[IFSC]`, `[OTP]`, `[UPI_PIN]`) for Aadhaar (Verhoeff), PAN, cards (Luhn), bank account + IFSC, and EN/HI/Hinglish OTP/UPI PIN phrasing, with zero raw matched spans in notices, errors, or `Debug` output.
+  - Implemented ADR-007 Free AI Ladder routing: Rung 0 local fast path (EN/HI/Hinglish), sensitive routing (`keep_sensitive_local` -> Rung 1 or safe `KeepLocalUnavailable` refusal, never remote), user route order, explicit OpenRouter daily limit state with zero silent fallback, and priced/unknown-price denial.
+  - Fixed all 5 adversarial audit findings (`5436551`: Devanagari danda word boundaries, word-bounded currency checks, explicit bank cues ahead of earlier generic phone words, multi-space/NBSP/spaced-hyphen/dot separators and cue-glued digits, and custom redacted `fmt::Debug` on `SelectedRoute`), covered by 11 tests in `crates/wingman-core/tests/sensitive_router.rs` (including 300-case Verhoeff/Luhn property tests and 100-prompt mock HTTP canary test).
+  - Review record: `docs/reviews/I7_REVIEW.md` (`APPROVED` on `5436551` by `Gemini 4 Hydrogen (XHigh)`).
+- **Stream B (I4, `step3-i4-schedule-grammar`, `9862887` -> delta fix at `5ca6471`):**
+  - Extended `crates/wingman-core/src/schedule.rs` and `crates/wingman-core/src/tasks.rs` with deterministic Hinglish, Devanagari Hindi, and English reminder parsing (`aaj`/`kal`/`parso`, `subah`/`dopahar`/`shaam`/`raat`, `baje`/`saade`/`paune`/`sava`/`dedh`/`dhai`/`bajkar`, Devanagari digits & number words), `Trigger::{Weekly, MonthlyOnDay, EveryNDays}` with leap/non-leap month-end clamping, `end_at`/`remaining_runs` termination in `tasks.rs`, serde backwards compatibility for `Once`/`Daily`, and `propose_with_clarification` returning a single clarifying question on ambiguous input (never guessing).
+  - Fixed the `apply_day_part` / `resolve_clock_with_context` `paune` hour-adjustment ordering (`5ca6471`) so `"subah paune 12 baje"` parses as `11:45` while `"subah paune 1 baje"` and `"subah 12 baje"` return `ConflictingDayPart`.
+  - Seeded `evals/schedule-hi/seed.json` (180 unique utterances: 87 Hinglish, 51 Hindi, 42 English) and `crates/wingman-core/tests/schedule_hi.rs` (5 tests: 140/140 unambiguous exact match, 40/40 ambiguous clarifying questions, month-end clamping, termination, serde compat, and 46 IANA timezone DST transitions).
+  - Review record: `docs/reviews/I4_REVIEW.md` (`APPROVED` on `5ca6471` by `Gemini 4 Hydrogen (XHigh)`).
+- **Governance & evidence:**
+  - `releases/evidence_map.json`: updated `rust-workspace-tests` (`status: "Implemented"`, `evidence: {}`, `covered_digest: 1c33760beab29dd5804373ac2a7aff06a41e91aea99d4e12c21449b066f268fa`).
+- **Environment & checks on integrated `main`:**
+  - Host: Windows 11, `rustc 1.100.1 (20ddd0171 2026-11-25)`, `cargo 1.100.1 (3acc79c0c 2026-11-05)`, `Python 3.14.5`.
+  - `cargo fmt --all -- --check`: passed (exit 0).
+  - `cargo clippy --locked -p wingman-core -p wingman-providers -p wingman-ffi --all-targets -- -D warnings`: passed (exit 0).
+  - `cargo test --locked --workspace --lib --bins --tests`: passed (exit 0) — 104 passed, 0 failed, 12 ignored (`wingman-core` lib: 12; `brief`: 15; `independent_core`: 7; `migrate`: 8; `schedule_hi`: 5; `sensitive_router`: 11; `state`: 6; `wingman-ffi`: 4; `wingman-providers`: 29; `wingman-service` lib: 7; `postgres.rs`: 12 ignored).
+  - `python scripts/check-source.py`: passed (exit 0).
+  - `python scripts/evidence_map.py --check --strict`: passed (exit 0; 3 entries, 0 stale).
+  - `python -m unittest discover -s tests/release -p "test_*.py"`: ran 54 tests with 2 pre-existing Windows CRLF failures (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`, documented in `docs/KNOWN_LIMITATIONS.md`).
+- **Limitations:**
+  - Local Windows host checks only; not CI evidence.
+  - Full workspace `cargo clippy --locked --workspace --all-targets -- -D warnings` fails on Windows only at `services/api/src/store.rs:102` (`unreachable_patterns`, documented in `docs/KNOWN_LIMITATIONS.md`).
+  - 12 PostgreSQL integration tests in `services/api/tests/postgres.rs` were ignored; Android builds/lint/emulator tests were not re-run (`apps/android/` unchanged in Step 3); B06 different-model-family review and CI run remain pending push.

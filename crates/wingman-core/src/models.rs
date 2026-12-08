@@ -29,7 +29,7 @@ pub struct Conversation {
     pub updated_at: i64,
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Role {
     User,
@@ -115,6 +115,12 @@ pub struct Settings {
     pub brief_time_minutes: u16,
     #[serde(default = "default_language")]
     pub language: String,
+    #[serde(default)]
+    pub keep_sensitive_local: bool,
+    #[serde(default = "default_true")]
+    pub prefer_on_device: bool,
+    #[serde(default)]
+    pub auto_fallback_on_limit: bool,
 }
 
 fn default_brief_time_minutes() -> u16 {
@@ -123,6 +129,10 @@ fn default_brief_time_minutes() -> u16 {
 
 fn default_language() -> String {
     "en".into()
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Settings {
@@ -142,6 +152,9 @@ impl Default for Settings {
             brief_enabled: false,
             brief_time_minutes: default_brief_time_minutes(),
             language: default_language(),
+            keep_sensitive_local: false,
+            prefer_on_device: default_true(),
+            auto_fallback_on_limit: false,
         }
     }
 }

@@ -9,7 +9,9 @@ pub mod memory;
 pub mod migrate;
 pub mod models;
 pub mod policy;
+pub mod router;
 pub mod schedule;
+pub mod sensitive;
 pub mod store;
 pub mod tasks;
 

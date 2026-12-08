@@ -83,6 +83,7 @@ Briefs for I6, I8, I10, I11 and I12 are written when their predecessors merge, f
 |---|---|
 | Plan v2.1 | `Planned`, on `main` at `7eb9b6a`; not independently reviewed |
 | Step 1 (I2: `store.rs` split, E1: daily brief v0 core) | `Implemented` locally on `main` at `3eb17e1` (73 local workspace tests passed, same-family `Gemini 4 Hydrogen (XHigh)` reviews in `docs/reviews/{I2,E1_CORE}_REVIEW.md`); CI pending push, B06 different-family review pending |
-| Step 2 (I3: migration runner & backup lifecycle, E1: brief v0 FFI & Android) | `Implemented` locally on `main` (85 local Rust workspace tests + 13 Android JVM tests + `lintDebug` + `androidTest` Kotlin compile passed; same-family `Gemini 4 Hydrogen (XHigh)` reviews in `docs/reviews/{I3,E1_APP}_REVIEW.md`); native `.so` build, API 26/36 emulator CI, B06 review, and Play closed-track owner upload (B02/B12) pending |
-| Steps 3–6 | `Planned`; nothing started |
+| Step 2 (I3: migration runner & backup lifecycle, E1: brief v0 FFI & Android) | `Implemented` locally on `main` at `9df8b49` (85 local Rust workspace tests + 13 Android JVM tests + `lintDebug` + `androidTest` Kotlin compile passed; same-family `Gemini 4 Hydrogen (XHigh)` reviews in `docs/reviews/{I3,E1_APP}_REVIEW.md`); native `.so` build, API 26/36 emulator CI, B06 review, and Play closed-track owner upload (B02/B12) pending |
+| Step 3 (I7: sensitive detector & router, I4: Hinglish/Hindi reminder grammar & `evals/schedule-hi`) | `Implemented` locally on `main` (104 local Rust workspace tests & 180-utterance `evals/schedule-hi` seed passed, same-family `Gemini 4 Hydrogen (XHigh)` reviews in `docs/reviews/{I7,I4}_REVIEW.md`); CI pending push, B06 different-family review pending |
+| Steps 4–6 | `Planned`; nothing started |
 | Owner actions | Not started |

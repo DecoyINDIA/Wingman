@@ -133,6 +133,9 @@ impl Engine {
                 Trigger::Once { at } => Some(at.max(now() + 1)),
                 _ => task.trigger.next_after(now(), &task.timezone)?,
             };
+            if task.next_run_at.is_none() {
+                return Err(CoreError::Conflict);
+            }
         }
         if target == "cancelled" {
             task.next_run_at = None;
@@ -253,7 +256,7 @@ impl Engine {
             reason: reason.into(),
         };
         task.last_result = Some(task.title.clone());
-        advance_and_persist_task(&tx, &mut task, at)?;
+        advance_and_persist_task(&tx, &mut task, at, at.max(lease.occurrence_at))?;
         tx.execute(
             "UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",
             params![
@@ -322,7 +325,7 @@ impl Engine {
             duplicate_id || brief::has_brief_for_day_conn(&tx, &day, Some(&lease.run_id))?;
 
         if already_brief_today {
-            advance_and_persist_task(&tx, &mut task, at)?;
+            advance_and_persist_task(&tx, &mut task, at, at.max(lease.occurrence_at))?;
             record_brief_skip_tx(
                 &tx,
                 &task.id,
@@ -338,7 +341,7 @@ impl Engine {
 
         let Some(composed) = brief::compose_from_conn(&tx, &settings, at, Some(&lease.run_id))?
         else {
-            advance_and_persist_task(&tx, &mut task, at)?;
+            advance_and_persist_task(&tx, &mut task, at, at.max(lease.occurrence_at))?;
             record_brief_skip_tx(
                 &tx,
                 &task.id,
@@ -367,7 +370,7 @@ impl Engine {
             reason: reason.into(),
         };
         task.last_result = Some(composed.body);
-        advance_and_persist_task(&tx, &mut task, at)?;
+        advance_and_persist_task(&tx, &mut task, at, at.max(lease.occurrence_at))?;
         tx.execute(
             "UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",
             params![
@@ -645,8 +648,14 @@ fn load_settings_tx(tx: &Transaction<'_>) -> Result<Settings> {
         .unwrap_or_default())
 }
 
-fn advance_and_persist_task(tx: &Transaction<'_>, task: &mut Task, at: i64) -> Result<()> {
-    task.next_run_at = task.trigger.next_after(at, &task.timezone)?;
+fn advance_and_persist_task(
+    tx: &Transaction<'_>,
+    task: &mut Task,
+    at: i64,
+    search_after: i64,
+) -> Result<()> {
+    task.trigger.consume_occurrence();
+    task.next_run_at = task.trigger.next_after(search_after, &task.timezone)?;
     task.state = if task.next_run_at.is_some() {
         "scheduled"
     } else {

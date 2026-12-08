@@ -77,6 +77,9 @@ mod tests {
             brief_enabled: false,
             brief_time_minutes: 480,
             language: "en".into(),
+            keep_sensitive_local: false,
+            prefer_on_device: true,
+            auto_fallback_on_limit: false,
         };
         engine.save_settings(settings).unwrap();
         engine.conn.execute("DELETE FROM activity", []).unwrap();
@@ -270,6 +273,23 @@ mod tests {
         let mut doc = engine.export().unwrap();
         assert!(doc["exported_at"].as_i64().is_some());
         doc["exported_at"] = serde_json::json!(1_700_000_000_i64);
+
+        // Removing I7's Settings additions restores byte-for-byte parity with Step 1 export.
+        {
+            let settings_obj = doc["settings"].as_object_mut().unwrap();
+            assert_eq!(
+                settings_obj.remove("keep_sensitive_local"),
+                Some(serde_json::json!(false))
+            );
+            assert_eq!(
+                settings_obj.remove("prefer_on_device"),
+                Some(serde_json::json!(true))
+            );
+            assert_eq!(
+                settings_obj.remove("auto_fallback_on_limit"),
+                Some(serde_json::json!(false))
+            );
+        }
 
         let bytes = serde_json::to_vec(&doc).unwrap();
         let digest = format!("{:x}", Sha256::digest(&bytes));

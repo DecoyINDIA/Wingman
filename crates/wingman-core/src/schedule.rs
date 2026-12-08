@@ -1,12 +1,53 @@
 use crate::{CoreError, Result, text_valid};
-use jiff::{Timestamp, civil::Time, tz::TimeZone};
+use jiff::{
+    Span, Timestamp,
+    civil::{Date, Time},
+    tz::TimeZone,
+};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Trigger {
-    Once { at: i64 },
-    Daily { hour: u8, minute: u8 },
+    Once {
+        at: i64,
+    },
+    Daily {
+        hour: u8,
+        minute: u8,
+    },
+    Weekly {
+        /// ISO weekday: 1 = Monday .. 7 = Sunday.
+        weekday: u8,
+        hour: u8,
+        minute: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_at: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remaining_runs: Option<u32>,
+    },
+    MonthlyOnDay {
+        /// Calendar day 1..=31; clamped to the target month's last day (e.g. 31 -> 28/29 Feb, 30 Apr).
+        day: u8,
+        hour: u8,
+        minute: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_at: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remaining_runs: Option<u32>,
+    },
+    EveryNDays {
+        /// Recurrence stride in local calendar days (>= 1).
+        interval_days: u32,
+        /// Epoch seconds whose local date in `timezone` establishes the phase anchor.
+        anchor_at: i64,
+        hour: u8,
+        minute: u8,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end_at: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        remaining_runs: Option<u32>,
+    },
 }
 
 impl Trigger {
@@ -16,40 +57,192 @@ impl Trigger {
         match *self {
             Self::Once { at } => Ok((at > after).then_some(at)),
             Self::Daily { hour, minute } => {
-                if hour > 23 || minute > 59 {
-                    return Err(CoreError::Invalid("Invalid daily time".into()));
-                }
-                let time = Time::new(hour as i8, minute as i8, 0, 0)
-                    .map_err(|_| CoreError::Invalid("Invalid daily time".into()))?;
-                let local = Timestamp::from_second(after)
-                    .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
-                    .to_zoned_datetime(zone.clone());
-                let mut date = local.date();
+                let time = valid_wall_time(hour, minute)?;
+                let mut date = local_date_at(after, &zone)?;
                 // DST: one occurrence per local day. Choose the first instant in a fold; skip a nonexistent wall time.
                 for day in 0..=3 {
                     if day > 0 {
                         date = date.tomorrow().map_err(|_| CoreError::Limit)?;
                     }
-                    let wall_time = date.to_datetime(time);
-                    let candidate = zone
-                        .to_ambiguous_zoned_datetime(wall_time)
-                        .earlier()
-                        .map_err(|_| CoreError::Limit)?;
-                    // Jiff resolves gaps to a nearby instant; round-trip equality distinguishes
-                    // those from real wall times without depending on platform time-zone files.
-                    if candidate.datetime() == wall_time
-                        && candidate.timestamp().as_second() > after
-                    {
-                        return Ok(Some(candidate.timestamp().as_second()));
+                    if let Some(ts) = resolve_wall_time(&zone, date, time, after)? {
+                        return Ok(Some(ts));
+                    }
+                }
+                Err(CoreError::Invalid("No valid next occurrence".into()))
+            }
+            Self::Weekly {
+                weekday,
+                hour,
+                minute,
+                end_at,
+                remaining_runs,
+            } => {
+                if !(1..=7).contains(&weekday) {
+                    return Err(CoreError::Invalid("Weekday must be 1 to 7".into()));
+                }
+                let time = valid_wall_time(hour, minute)?;
+                if bounds_exhausted(after, end_at, remaining_runs) {
+                    return Ok(None);
+                }
+                let local_date = local_date_at(after, &zone)?;
+                let current_wd = local_date.weekday().to_monday_one_offset() as u8;
+                let offset_days = ((weekday as i64 - current_wd as i64).rem_euclid(7)) as i64;
+                let mut date = add_days(local_date, offset_days)?;
+                for step in 0..=16 {
+                    if step > 0 {
+                        date = add_days(date, 7)?;
+                    }
+                    if let Some(ts) = resolve_wall_time(&zone, date, time, after)? {
+                        return Ok(within_end_at(ts, end_at));
+                    }
+                }
+                Err(CoreError::Invalid("No valid next occurrence".into()))
+            }
+            Self::MonthlyOnDay {
+                day,
+                hour,
+                minute,
+                end_at,
+                remaining_runs,
+            } => {
+                if !(1..=31).contains(&day) {
+                    return Err(CoreError::Invalid("Monthly day must be 1 to 31".into()));
+                }
+                let time = valid_wall_time(hour, minute)?;
+                if bounds_exhausted(after, end_at, remaining_runs) {
+                    return Ok(None);
+                }
+                let local_date = local_date_at(after, &zone)?;
+                let mut year = local_date.year();
+                let mut month = local_date.month();
+                for step in 0..=48 {
+                    if step > 0 {
+                        (year, month) = next_year_month(year, month)?;
+                    }
+                    let date = clamped_month_date(year, month, day)?;
+                    if let Some(ts) = resolve_wall_time(&zone, date, time, after)? {
+                        return Ok(within_end_at(ts, end_at));
+                    }
+                }
+                Err(CoreError::Invalid("No valid next occurrence".into()))
+            }
+            Self::EveryNDays {
+                interval_days,
+                anchor_at,
+                hour,
+                minute,
+                end_at,
+                remaining_runs,
+            } => {
+                if !(1..=366).contains(&interval_days) {
+                    return Err(CoreError::Invalid(
+                        "Interval days must be between 1 and 366".into(),
+                    ));
+                }
+                let time = valid_wall_time(hour, minute)?;
+                if bounds_exhausted(after, end_at, remaining_runs) {
+                    return Ok(None);
+                }
+                let anchor_date = local_date_at(anchor_at, &zone)?;
+                let after_date = local_date_at(after, &zone)?;
+                let delta_days = anchor_date
+                    .until(after_date)
+                    .map_err(|_| CoreError::Limit)?
+                    .get_days() as i64;
+                let stride = i64::from(interval_days);
+                let start_index = if delta_days <= 0 {
+                    0
+                } else {
+                    delta_days / stride
+                };
+                for step_index in start_index..=start_index + 16 {
+                    let offset = step_index.checked_mul(stride).ok_or(CoreError::Limit)?;
+                    let date = add_days(anchor_date, offset)?;
+                    if let Some(ts) = resolve_wall_time(&zone, date, time, after)? {
+                        return Ok(within_end_at(ts, end_at));
                     }
                 }
                 Err(CoreError::Invalid("No valid next occurrence".into()))
             }
         }
     }
+
+    pub(crate) fn consume_occurrence(&mut self) {
+        let remaining = match self {
+            Self::Weekly { remaining_runs, .. }
+            | Self::MonthlyOnDay { remaining_runs, .. }
+            | Self::EveryNDays { remaining_runs, .. } => remaining_runs,
+            Self::Once { .. } | Self::Daily { .. } => return,
+        };
+        if let Some(count) = remaining {
+            *count = count.saturating_sub(1);
+        }
+    }
 }
 
-#[derive(Clone, Debug, Serialize, Deserialize)]
+fn valid_wall_time(hour: u8, minute: u8) -> Result<Time> {
+    if hour > 23 || minute > 59 {
+        return Err(CoreError::Invalid("Invalid schedule time".into()));
+    }
+    Time::new(hour as i8, minute as i8, 0, 0)
+        .map_err(|_| CoreError::Invalid("Invalid schedule time".into()))
+}
+
+fn local_date_at(at: i64, zone: &TimeZone) -> Result<Date> {
+    Ok(Timestamp::from_second(at)
+        .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
+        .to_zoned_datetime(zone.clone())
+        .date())
+}
+
+fn add_days(date: Date, days: i64) -> Result<Date> {
+    date.checked_add(Span::new().days(days))
+        .map_err(|_| CoreError::Limit)
+}
+
+fn next_year_month(year: i16, month: i8) -> Result<(i16, i8)> {
+    if month == 12 {
+        let next_year = year.checked_add(1).ok_or(CoreError::Limit)?;
+        Ok((next_year, 1))
+    } else {
+        Ok((year, month + 1))
+    }
+}
+
+fn clamped_month_date(year: i16, month: i8, day: u8) -> Result<Date> {
+    let first = Date::new(year, month, 1).map_err(|_| CoreError::Limit)?;
+    let clamped = (day as i8).min(first.days_in_month());
+    Date::new(year, month, clamped).map_err(|_| CoreError::Limit)
+}
+
+fn resolve_wall_time(zone: &TimeZone, date: Date, time: Time, after: i64) -> Result<Option<i64>> {
+    let wall_time = date.to_datetime(time);
+    let candidate = zone
+        .to_ambiguous_zoned_datetime(wall_time)
+        .earlier()
+        .map_err(|_| CoreError::Limit)?;
+    // Jiff resolves gaps to a nearby instant; round-trip equality distinguishes
+    // those from real wall times without depending on platform time-zone files.
+    if candidate.datetime() == wall_time && candidate.timestamp().as_second() > after {
+        Ok(Some(candidate.timestamp().as_second()))
+    } else {
+        Ok(None)
+    }
+}
+
+fn bounds_exhausted(after: i64, end_at: Option<i64>, remaining_runs: Option<u32>) -> bool {
+    remaining_runs == Some(0) || end_at.is_some_and(|end| after >= end)
+}
+
+fn within_end_at(candidate: i64, end_at: Option<i64>) -> Option<i64> {
+    if end_at.is_some_and(|end| candidate > end) {
+        None
+    } else {
+        Some(candidate)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TaskProposal {
     pub title: String,
     pub instructions: String,
@@ -61,133 +254,1945 @@ pub struct TaskProposal {
     pub interpretation: String,
 }
 
-/// Deliberately bounded grammar. Unsupported research/action requests never become reminders silently.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ClarificationReason {
+    MissingTime,
+    BareDayPart,
+    AmbiguousMeridiem,
+    ConflictingDayPart,
+    PastAnchor,
+    VagueTime,
+    MissingTitle,
+    AmbiguousDate,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum ScheduleParseOutcome {
+    Parsed {
+        proposal: TaskProposal,
+    },
+    Clarify {
+        question: String,
+        reason: ClarificationReason,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DayPart {
+    Morning,
+    Afternoon,
+    Evening,
+    Night,
+}
+
+impl DayPart {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Morning => "morning (subah)",
+            Self::Afternoon => "afternoon (dopahar)",
+            Self::Evening => "evening (shaam)",
+            Self::Night => "night (raat)",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Meridiem {
+    Am,
+    Pm,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum RecurrenceKind {
+    Daily,
+    Weekly { weekday: u8 },
+    MonthlyOnDay { day: u8 },
+    EveryNDays { interval_days: u32 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum DateAnchor {
+    OffsetDays(i64),
+    ExactDate(Date),
+    Weekday(u8),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ParsedClock {
+    Resolved {
+        hour: u8,
+        minute: u8,
+    },
+    NeedsMeridiem {
+        hour: u8,
+        minute: u8,
+        is_paune: bool,
+    },
+    Conflict,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct TimeSpanMatch {
+    end_idx: usize,
+    clock: ParsedClock,
+}
+
+#[derive(Clone, Debug)]
+struct Token {
+    start: usize,
+    end: usize,
+    norm: String,
+    consumed: bool,
+}
+
+/// Deliberately bounded grammar for English, Hinglish, and Devanagari Hindi reminders.
+/// Unsupported research/action requests fail closed, and ambiguous reminders return a
+/// single clarifying question rather than guessing.
 pub fn propose(text: &str, timezone: &str, now: i64) -> Result<TaskProposal> {
+    match propose_with_clarification(text, timezone, now)? {
+        ScheduleParseOutcome::Parsed { proposal } => Ok(proposal),
+        ScheduleParseOutcome::Clarify { question, .. } => Err(CoreError::Invalid(question)),
+    }
+}
+
+/// Parse a natural-language English, Hinglish, or Hindi reminder utterance.
+///
+/// Clarification rules (never guesses):
+/// - Missing time when a date, recurrence, or bare task is supplied -> `Clarify(MissingTime)`
+/// - Bare day-part (`subah`/`dopahar`/`shaam`/`raat`/`morning`/...) without a clock time -> `Clarify(BareDayPart)`
+/// - Bare 12h time (`8 baje`, `saade 8`, `paune 9`, `sava 7`, `8:30`) without AM/PM or day-part -> `Clarify(AmbiguousMeridiem)`
+/// - Conflicting day-part and hour/meridiem (`dopahar 9 baje`, `subah 8 pm`) -> `Clarify(ConflictingDayPart)`
+/// - Explicit `aaj`/`today` time that already passed -> `Clarify(PastAnchor)`
+/// - Vague/uncertain time (`later`, `baad mein`, `8 ya 9 baje`, `around 8`) -> `Clarify(VagueTime)`
+/// - Empty reminder subject after parsing schedule tokens -> `Clarify(MissingTitle)`
+/// - Missing day number in monthly recurrence (`har mahine tarikh`) -> `Clarify(AmbiguousDate)`
+pub fn propose_with_clarification(
+    text: &str,
+    timezone: &str,
+    now: i64,
+) -> Result<ScheduleParseOutcome> {
     text_valid(text, 4096, "Task instruction")?;
-    TimeZone::get(timezone).map_err(|_| CoreError::Invalid("Use a valid IANA time zone".into()))?;
+    let zone = TimeZone::get(timezone)
+        .map_err(|_| CoreError::Invalid("Use a valid IANA time zone".into()))?;
+    let now_local = Timestamp::from_second(now)
+        .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
+        .to_zoned_datetime(zone.clone());
     let normalized = text.trim();
-    let lower = normalized.to_ascii_lowercase();
-    let (trigger, title) = if let Some(rest) = lower.strip_prefix("remind me in ") {
-        let mut parts = rest.splitn(3, ' ');
-        let amount: i64 = parts.next().unwrap_or("").parse().map_err(|_| {
-            CoreError::Invalid(
-                "Use an amount, for example: remind me in 10 minutes to stretch".into(),
-            )
-        })?;
-        let unit = parts.next().unwrap_or("");
-        let tail = parts.next().unwrap_or("");
-        let factor = match unit {
-            "minute" | "minutes" => 60,
-            "hour" | "hours" => 3600,
-            "day" | "days" => 86400,
-            _ => return Err(CoreError::Invalid("Use minutes, hours, or days".into())),
-        };
-        if !(1..=525600).contains(&amount) {
-            return Err(CoreError::Invalid(
-                "Reminder amount is outside the supported range".into(),
+
+    if has_unsupported_research_intent(normalized) {
+        return Err(CoreError::Invalid(
+            "Supported reminders must be deterministic time-based schedules. Research and autonomous workflows are not available yet.".into(),
+        ));
+    }
+
+    let mut tokens = tokenize(normalized);
+    if tokens.is_empty() {
+        return Ok(clarify(
+            ClarificationReason::MissingTitle,
+            "What would you like me to remind you about, and at what time?",
+        ));
+    }
+
+    strip_intent_wrappers(&mut tokens);
+
+    // 1. Relative offset ("in 10 minutes", "10 minute mein", "2 घंटे बाद")
+    if let Some(offset) = extract_relative_offset(&mut tokens)? {
+        strip_adjacent_connectors(&mut tokens);
+        let title = extract_title(normalized, &tokens);
+        if title.is_empty() {
+            return Ok(clarify(
+                ClarificationReason::MissingTitle,
+                "What should I remind you to do?",
             ));
         }
-        let offset = amount.checked_mul(factor).ok_or(CoreError::Limit)?;
-        if offset > 366 * 86400 {
-            return Err(CoreError::Invalid(
-                "Choose a reminder within one year".into(),
-            ));
-        }
-        let title = tail
-            .strip_prefix("to ")
-            .ok_or_else(|| CoreError::Invalid("Include what to remember after 'to'".into()))?;
-        let original_start = normalized.len().saturating_sub(title.len());
-        let original = normalized
-            .get(original_start..)
-            .unwrap_or(title)
-            .to_string();
-        (
-            Trigger::Once {
-                at: now.checked_add(offset).ok_or(CoreError::Limit)?,
+        text_valid(&title, 256, "Reminder title")?;
+        let at = now.checked_add(offset).ok_or(CoreError::Limit)?;
+        let trigger = Trigger::Once { at };
+        let next_run_at = trigger
+            .next_after(now, timezone)?
+            .ok_or_else(|| CoreError::Invalid("The reminder must be in the future".into()))?;
+        let interpretation = format_interpretation(&trigger, timezone, &zone)?;
+        return Ok(ScheduleParseOutcome::Parsed {
+            proposal: TaskProposal {
+                title,
+                instructions: normalized.into(),
+                timezone: timezone.into(),
+                trigger,
+                next_run_at,
+                action: "reminder".into(),
+                execution_authority: "device".into(),
+                interpretation,
             },
-            original,
-        )
-    } else if lower.starts_with("remind me every day at ")
-        || lower.starts_with("remind me daily at ")
-    {
-        let prefix = if lower.starts_with("remind me every day at ") {
-            "remind me every day at "
-        } else {
-            "remind me daily at "
-        };
-        let rest = &lower[prefix.len()..];
-        let (time, title) = rest.split_once(" to ").ok_or_else(|| {
-            CoreError::Invalid("Use: remind me every day at 6:00 AM to plan my day".into())
-        })?;
-        let (hour, minute) = parse_time(time)?;
-        let start = normalized.len().saturating_sub(title.len());
-        (
-            Trigger::Daily { hour, minute },
-            normalized.get(start..).unwrap_or(title).to_string(),
-        )
-    } else {
-        return Err(CoreError::Invalid("Supported reminders: 'remind me in 10 minutes to …' or 'remind me every day at 6 AM to …'. Research and conditional workflows are not available yet.".into()));
+        });
+    }
+
+    // 2. Optional end condition ("5 baar", "till 2026-12-31", "31/12/2026 tak")
+    let (end_at, remaining_runs) = extract_end_condition(&mut tokens, &zone)?;
+
+    // 3. Recurrence ("har roz", "har somvaar", "har mahine 5 tarikh", "har 28 din")
+    let recurrence = match extract_recurrence(&mut tokens)? {
+        RecurrenceParse::Found(r) => Some(r),
+        RecurrenceParse::MissingMonthlyDay => {
+            return Ok(clarify(
+                ClarificationReason::AmbiguousDate,
+                "Which day of the month (1-31) should I set this reminder for? (for example, '5 tarikh' or 'on the 5th')",
+            ));
+        }
+        RecurrenceParse::None => None,
     };
+
+    // 4. Date anchor if not recurring ("aaj", "kal", "parso", "2026-12-20", "on Monday")
+    let date_anchor = if recurrence.is_none() {
+        extract_date_anchor(&mut tokens, now_local.date())?
+    } else {
+        None
+    };
+
+    // 5. Check explicit uncertainty/range phrasing before resolving clock times
+    if has_vague_time_range(&tokens) {
+        return Ok(clarify(
+            ClarificationReason::VagueTime,
+            "Which exact time should I pick for this reminder? (for example, 'subah 8 baje' or '8:00 AM')",
+        ));
+    }
+
+    // 6. Clock time (with optional adjacent day-part / AM/PM)
+    let clock = extract_clock_time(&mut tokens)?;
+
+    if let Some(ParsedClock::Conflict) = clock {
+        return Ok(clarify(
+            ClarificationReason::ConflictingDayPart,
+            "That time and part of day do not match. Could you confirm the exact time with AM/PM or subah/dopahar/shaam/raat?",
+        ));
+    }
+    if let Some(ParsedClock::NeedsMeridiem {
+        hour,
+        minute,
+        is_paune,
+    }) = clock
+    {
+        let hint = if is_paune {
+            let prev_hour = if hour == 1 { 12 } else { hour - 1 };
+            format!("paune {hour} ({prev_hour:02}:45 AM or PM)")
+        } else {
+            format!("{hour}:{minute:02} AM or PM")
+        };
+        return Ok(clarify(
+            ClarificationReason::AmbiguousMeridiem,
+            &format!(
+                "Did you mean {hint} — morning (subah), afternoon (dopahar), evening (shaam), or night (raat)?"
+            ),
+        ));
+    }
+
+    // 7. If no clock time was found, check for a bare day-part or vague timing
+    if clock.is_none() {
+        if let Some(dp) = find_bare_day_part(&tokens) {
+            return Ok(clarify(
+                ClarificationReason::BareDayPart,
+                &format!(
+                    "What exact time in the {} should I set this reminder? (for example, '8 baje' or '8:00')",
+                    dp.label()
+                ),
+            ));
+        }
+        if has_vague_delay(&tokens) {
+            return Ok(clarify(
+                ClarificationReason::VagueTime,
+                "When exactly should I remind you? Tell me a specific time or delay like 'in 30 minutes' or 'shaam 6 baje'.",
+            ));
+        }
+        if recurrence.is_some() || date_anchor.is_some() {
+            return Ok(clarify(
+                ClarificationReason::MissingTime,
+                "What time should I set this reminder for? (for example, 'subah 8 baje' or '8:00 AM')",
+            ));
+        }
+        return Ok(clarify(
+            ClarificationReason::MissingTime,
+            "When and at what time should I remind you? (for example, 'kal subah 8 baje' or 'in 15 minutes')",
+        ));
+    }
+
+    let Some(ParsedClock::Resolved { hour, minute }) = clock else {
+        unreachable!();
+    };
+
+    // 8. Extract reminder title after stripping adjacent schedule connectors
+    strip_adjacent_connectors(&mut tokens);
+    let title = extract_title(normalized, &tokens);
+    if title.is_empty() {
+        return Ok(clarify(
+            ClarificationReason::MissingTitle,
+            "What would you like me to remind you about at that time?",
+        ));
+    }
     text_valid(&title, 256, "Reminder title")?;
+
+    let wall_time = valid_wall_time(hour, minute)?;
+
+    // 9. Build Trigger and compute next_run_at
+    let trigger = if let Some(rec) = recurrence {
+        match rec {
+            RecurrenceKind::Daily => {
+                if end_at.is_some() || remaining_runs.is_some() {
+                    let first_at = first_daily_occurrence(now, now_local.date(), &zone, wall_time)?;
+                    Trigger::EveryNDays {
+                        interval_days: 1,
+                        anchor_at: first_at,
+                        hour,
+                        minute,
+                        end_at,
+                        remaining_runs,
+                    }
+                } else {
+                    Trigger::Daily { hour, minute }
+                }
+            }
+            RecurrenceKind::Weekly { weekday } => Trigger::Weekly {
+                weekday,
+                hour,
+                minute,
+                end_at,
+                remaining_runs,
+            },
+            RecurrenceKind::MonthlyOnDay { day } => Trigger::MonthlyOnDay {
+                day,
+                hour,
+                minute,
+                end_at,
+                remaining_runs,
+            },
+            RecurrenceKind::EveryNDays { interval_days } => {
+                let first_at = first_daily_occurrence(now, now_local.date(), &zone, wall_time)?;
+                Trigger::EveryNDays {
+                    interval_days,
+                    anchor_at: first_at,
+                    hour,
+                    minute,
+                    end_at,
+                    remaining_runs,
+                }
+            }
+        }
+    } else {
+        // Non-recurring: check if end conditions were placed on a one-off reminder without recurrence
+        if remaining_runs.is_some() || end_at.is_some() {
+            return Ok(clarify(
+                ClarificationReason::MissingTime,
+                "How often should this reminder repeat? (for example, 'har roz', 'har somvaar', or 'har 3 din')",
+            ));
+        }
+        let target_at = match date_anchor {
+            Some(DateAnchor::OffsetDays(0)) => {
+                let today = now_local.date();
+                match resolve_wall_time(&zone, today, wall_time, now)? {
+                    Some(ts) => ts,
+                    None => {
+                        return Ok(clarify(
+                            ClarificationReason::PastAnchor,
+                            &format!(
+                                "{hour:02}:{minute:02} today has already passed. Did you mean tomorrow (kal) at {hour:02}:{minute:02}?"
+                            ),
+                        ));
+                    }
+                }
+            }
+            Some(DateAnchor::OffsetDays(days)) => {
+                let date = add_days(now_local.date(), days)?;
+                resolve_wall_time(&zone, date, wall_time, now)?.ok_or_else(|| {
+                    CoreError::Invalid(
+                        "That local time does not exist due to a daylight saving time transition."
+                            .into(),
+                    )
+                })?
+            }
+            Some(DateAnchor::ExactDate(date)) => {
+                if date < now_local.date() {
+                    return Ok(clarify(
+                        ClarificationReason::PastAnchor,
+                        "That date is already in the past. Which future date should I set this reminder for?",
+                    ));
+                }
+                match resolve_wall_time(&zone, date, wall_time, now)? {
+                    Some(ts) => ts,
+                    None if date == now_local.date() => {
+                        return Ok(clarify(
+                            ClarificationReason::PastAnchor,
+                            &format!(
+                                "{hour:02}:{minute:02} on {date} has already passed. Which future date should I use?"
+                            ),
+                        ));
+                    }
+                    None => {
+                        return Err(CoreError::Invalid(
+                            "That local time does not exist due to a daylight saving time transition."
+                                .into(),
+                        ));
+                    }
+                }
+            }
+            Some(DateAnchor::Weekday(weekday)) => {
+                let today = now_local.date();
+                let current_wd = today.weekday().to_monday_one_offset() as u8;
+                let delta = (weekday as i64 - current_wd as i64).rem_euclid(7);
+                let mut date = add_days(today, delta)?;
+                if let Some(ts) = resolve_wall_time(&zone, date, wall_time, now)? {
+                    ts
+                } else {
+                    date = add_days(date, 7)?;
+                    resolve_wall_time(&zone, date, wall_time, now)?.ok_or_else(|| {
+                        CoreError::Invalid("No valid upcoming weekday occurrence".into())
+                    })?
+                }
+            }
+            None => first_daily_occurrence(now, now_local.date(), &zone, wall_time)?,
+        };
+        Trigger::Once { at: target_at }
+    };
+
     let next_run_at = trigger
         .next_after(now, timezone)?
-        .ok_or_else(|| CoreError::Invalid("The reminder must be in the future".into()))?;
-    let interpretation = match &trigger {
+        .ok_or_else(|| CoreError::Invalid("The end date has already passed.".into()))?;
+    let interpretation = format_interpretation(&trigger, timezone, &zone)?;
+
+    Ok(ScheduleParseOutcome::Parsed {
+        proposal: TaskProposal {
+            title,
+            instructions: normalized.into(),
+            timezone: timezone.into(),
+            trigger,
+            next_run_at,
+            action: "reminder".into(),
+            execution_authority: "device".into(),
+            interpretation,
+        },
+    })
+}
+
+fn first_daily_occurrence(
+    now: i64,
+    start_date: Date,
+    zone: &TimeZone,
+    wall_time: Time,
+) -> Result<i64> {
+    let mut date = start_date;
+    for day in 0..=3 {
+        if day > 0 {
+            date = date.tomorrow().map_err(|_| CoreError::Limit)?;
+        }
+        if let Some(ts) = resolve_wall_time(zone, date, wall_time, now)? {
+            return Ok(ts);
+        }
+    }
+    Err(CoreError::Invalid("No valid next occurrence".into()))
+}
+
+fn clarify(reason: ClarificationReason, question: &str) -> ScheduleParseOutcome {
+    ScheduleParseOutcome::Clarify {
+        question: question.into(),
+        reason,
+    }
+}
+
+fn format_interpretation(trigger: &Trigger, timezone: &str, zone: &TimeZone) -> Result<String> {
+    Ok(match trigger {
         Trigger::Once { at } => format!(
             "One reminder at {} ({timezone}). Android may deliver late while idle.",
             Timestamp::from_second(*at)
                 .map_err(|_| CoreError::Limit)?
-                .to_zoned_datetime(TimeZone::get(timezone).map_err(|_| CoreError::Limit)?)
+                .to_zoned_datetime(zone.clone())
         ),
         Trigger::Daily { hour, minute } => format!(
             "Daily at {hour:02}:{minute:02} in {timezone}. In a DST fold use the first instant; skip a nonexistent wall time. Android timing is approximate."
         ),
-    };
-    Ok(TaskProposal {
-        title,
-        instructions: normalized.into(),
-        timezone: timezone.into(),
-        trigger,
-        next_run_at,
-        action: "reminder".into(),
-        execution_authority: "device".into(),
-        interpretation,
+        Trigger::Weekly {
+            weekday,
+            hour,
+            minute,
+            end_at,
+            remaining_runs,
+        } => {
+            let suffix = format_bounds_suffix(*end_at, *remaining_runs, zone)?;
+            format!(
+                "Weekly on {} at {hour:02}:{minute:02} in {timezone}{suffix}. Android timing is approximate.",
+                weekday_name(*weekday)
+            )
+        }
+        Trigger::MonthlyOnDay {
+            day,
+            hour,
+            minute,
+            end_at,
+            remaining_runs,
+        } => {
+            let suffix = format_bounds_suffix(*end_at, *remaining_runs, zone)?;
+            format!(
+                "Monthly on day {day} (clamped to month end) at {hour:02}:{minute:02} in {timezone}{suffix}. Android timing is approximate."
+            )
+        }
+        Trigger::EveryNDays {
+            interval_days,
+            hour,
+            minute,
+            end_at,
+            remaining_runs,
+            ..
+        } => {
+            let suffix = format_bounds_suffix(*end_at, *remaining_runs, zone)?;
+            format!(
+                "Every {interval_days} day(s) at {hour:02}:{minute:02} in {timezone}{suffix}. Android timing is approximate."
+            )
+        }
     })
 }
 
-fn parse_time(text: &str) -> Result<(u8, u8)> {
-    let text = text.trim();
-    let (clock, meridiem) = if let Some(v) = text.strip_suffix("am") {
-        (v.trim(), Some(false))
-    } else if let Some(v) = text.strip_suffix("pm") {
-        (v.trim(), Some(true))
+fn format_bounds_suffix(
+    end_at: Option<i64>,
+    remaining_runs: Option<u32>,
+    zone: &TimeZone,
+) -> Result<String> {
+    let mut parts = Vec::new();
+    if let Some(count) = remaining_runs {
+        parts.push(format!("for {count} time(s)"));
+    }
+    if let Some(end) = end_at {
+        let end_date = Timestamp::from_second(end)
+            .map_err(|_| CoreError::Limit)?
+            .to_zoned_datetime(zone.clone())
+            .date();
+        parts.push(format!("until {end_date}"));
+    }
+    if parts.is_empty() {
+        Ok(String::new())
     } else {
-        (text, None)
-    };
-    let mut parts = clock.split(':');
-    let mut hour: u8 = parts
-        .next()
-        .unwrap_or("")
-        .parse()
-        .map_err(|_| CoreError::Invalid("Invalid hour".into()))?;
-    let minute: u8 = parts
-        .next()
-        .unwrap_or("0")
-        .parse()
-        .map_err(|_| CoreError::Invalid("Invalid minute".into()))?;
-    if parts.next().is_some() || minute > 59 {
-        return Err(CoreError::Invalid("Invalid time".into()));
+        Ok(format!(" ({})", parts.join(", ")))
     }
-    if let Some(pm) = meridiem {
-        if !(1..=12).contains(&hour) {
-            return Err(CoreError::Invalid("AM/PM hour must be 1 to 12".into()));
+}
+
+fn weekday_name(weekday: u8) -> &'static str {
+    match weekday {
+        1 => "Monday",
+        2 => "Tuesday",
+        3 => "Wednesday",
+        4 => "Thursday",
+        5 => "Friday",
+        6 => "Saturday",
+        7 => "Sunday",
+        _ => "Unknown",
+    }
+}
+
+fn has_unsupported_research_intent(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let has_reminder_framing = ["remind", "reminder", "yaad", "रिमाइंडर", "याद"]
+        .iter()
+        .any(|w| lower.contains(w) || text.contains(w));
+    if has_reminder_framing {
+        return false;
+    }
+    [
+        "research the news",
+        "search the web",
+        "browse ",
+        "summarize the news",
+    ]
+    .iter()
+    .any(|prefix| lower.contains(prefix))
+}
+
+fn normalize_token_str(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    for ch in raw.chars() {
+        match ch {
+            // Devanagari digits ०..९
+            '\u{0966}'..='\u{096F}' => {
+                let digit = (ch as u32 - '\u{0966}' as u32) as u8;
+                out.push((b'0' + digit) as char);
+            }
+            // Strip Devanagari nukta (e.g. रोज़ -> रोज, साढ़े -> साढे)
+            '\u{093C}' => {}
+            _ => out.push(ch.to_ascii_lowercase()),
         }
-        hour = hour % 12 + if pm { 12 } else { 0 };
     }
-    if hour > 23 {
-        return Err(CoreError::Invalid("Hour must be 0 to 23".into()));
+    match out.as_str() {
+        "a.m." | "a.m" => "am".into(),
+        "p.m." | "p.m" => "pm".into(),
+        _ => out,
     }
-    Ok((hour, minute))
+}
+
+fn is_trim_punct(ch: char) -> bool {
+    matches!(
+        ch,
+        ',' | '.' | '!' | '?' | ';' | '"' | '\'' | '(' | ')' | '[' | ']' | '।' | '॥' | '-'
+    )
+}
+
+fn tokenize(text: &str) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    let bytes = text.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        while i < bytes.len() && text[i..].chars().next().is_some_and(char::is_whitespace) {
+            i += text[i..].chars().next().unwrap().len_utf8();
+        }
+        if i >= bytes.len() {
+            break;
+        }
+        let word_start = i;
+        while i < bytes.len() && !text[i..].chars().next().is_some_and(char::is_whitespace) {
+            i += text[i..].chars().next().unwrap().len_utf8();
+        }
+        let word_end = i;
+        let slice = &text[word_start..word_end];
+        let trimmed_start = slice
+            .char_indices()
+            .find(|&(_, c)| !is_trim_punct(c))
+            .map(|(idx, _)| idx);
+        let Some(rel_start) = trimmed_start else {
+            continue;
+        };
+        let rel_end = slice
+            .char_indices()
+            .rev()
+            .find(|&(_, c)| !is_trim_punct(c))
+            .map(|(idx, c)| idx + c.len_utf8())
+            .unwrap_or(slice.len());
+        let core_slice = &slice[rel_start..rel_end];
+        let norm = normalize_token_str(core_slice);
+        if !norm.is_empty() {
+            tokens.push(Token {
+                start: word_start + rel_start,
+                end: word_start + rel_end,
+                norm,
+                consumed: false,
+            });
+        }
+    }
+    tokens
+}
+
+fn mark_consumed(tokens: &mut [Token], from: usize, to: usize) {
+    for tok in tokens[from..to].iter_mut() {
+        tok.consumed = true;
+    }
+}
+
+fn strip_intent_wrappers(tokens: &mut [Token]) {
+    let len = tokens.len();
+    if len == 0 {
+        return;
+    }
+    let prefixes: &[&[&str]] = &[
+        &["please", "remind", "me"],
+        &["pls", "remind", "me"],
+        &["mujhe", "yaad", "dila", "dena"],
+        &["mujhe", "yaad", "dilana"],
+        &["मुझे", "याद", "दिला", "देना"],
+        &["मुझे", "याद", "दिलाना"],
+        &["set", "a", "reminder"],
+        &["remind", "me"],
+        &["set", "reminder"],
+        &["yaad", "dila", "dena"],
+        &["yaad", "dilana"],
+        &["याद", "दिला", "देना"],
+        &["याद", "दिलाना"],
+        &["रिमाइंडर", "सेट", "करो"],
+        &["रिमाइंडर", "लगाना"],
+        &["रिमाइंडर", "लगाओ"],
+        &["mujhe"],
+        &["मुझे"],
+        &["please"],
+        &["pls"],
+    ];
+    for pat in prefixes {
+        if tokens.len() >= pat.len()
+            && tokens[..pat.len()]
+                .iter()
+                .zip(pat.iter())
+                .all(|(t, p)| t.norm == *p)
+        {
+            mark_consumed(tokens, 0, pat.len());
+            break;
+        }
+    }
+
+    let suffixes: &[&[&str]] = &[
+        &["yaad", "dila", "dena"],
+        &["yaad", "karwa", "dena"],
+        &["remind", "kar", "dena"],
+        &["reminder", "set", "karo"],
+        &["याद", "दिला", "देना"],
+        &["याद", "करवा", "देना"],
+        &["yaad", "dilana"],
+        &["yaad", "karwana"],
+        &["remind", "karna"],
+        &["reminder", "lagana"],
+        &["ka", "reminder"],
+        &["याद", "दिलाना"],
+        &["याद", "करवाना"],
+        &["का", "रिमाइंडर"],
+        &["रिमाइंडर", "लगाना"],
+        &["रिमाइंडर", "लगाओ"],
+    ];
+    for pat in suffixes {
+        if tokens.len() >= pat.len() {
+            let start = tokens.len() - pat.len();
+            if tokens[start..]
+                .iter()
+                .zip(pat.iter())
+                .all(|(t, p)| !t.consumed && t.norm == *p)
+            {
+                mark_consumed(tokens, start, tokens.len());
+                break;
+            }
+        }
+    }
+}
+
+fn parse_number_or_word(norm: &str) -> Option<u32> {
+    if let Ok(n) = norm.parse::<u32>() {
+        return Some(n);
+    }
+    if let Some(stem) = norm
+        .strip_suffix("st")
+        .or_else(|| norm.strip_suffix("nd"))
+        .or_else(|| norm.strip_suffix("rd"))
+        .or_else(|| norm.strip_suffix("th"))
+        && let Ok(n) = stem.parse::<u32>()
+    {
+        return Some(n);
+    }
+    match norm {
+        "ek" | "एक" | "one" | "first" => Some(1),
+        "do" | "दो" | "two" | "second" => Some(2),
+        "teen" | "तीन" | "three" | "third" => Some(3),
+        "chaar" | "char" | "चार" | "four" | "fourth" => Some(4),
+        "paanch" | "panch" | "पांच" | "पाँच" | "five" | "fifth" => Some(5),
+        "chhe" | "chhah" | "che" | "छह" | "छे" | "छः" | "six" | "sixth" => Some(6),
+        "saat" | "sat" | "सात" | "seven" | "seventh" => Some(7),
+        "aath" | "ath" | "आठ" | "eight" | "eighth" => Some(8),
+        "nau" | "नौ" | "nine" | "ninth" => Some(9),
+        "das" | "दस" | "ten" | "tenth" => Some(10),
+        "gyarah" | "gyara" | "ग्यारह" | "eleven" | "eleventh" => Some(11),
+        "barah" | "bara" | "बारह" | "twelve" | "twelfth" => Some(12),
+        "terah" | "तेरह" | "thirteen" | "thirteenth" => Some(13),
+        "chaudah" | "चौदह" | "fourteen" | "fourteenth" => Some(14),
+        "pandrah" | "पंद्रह" | "पन्द्रह" | "fifteen" | "fifteenth" => {
+            Some(15)
+        }
+        "solah" | "सोलह" | "sixteen" | "sixteenth" => Some(16),
+        "satrah" | "सत्रह" | "seventeen" | "seventeenth" => Some(17),
+        "atharah" | "अठारह" | "eighteen" | "eighteenth" => Some(18),
+        "unnis" | "उन्नीस" | "nineteen" | "nineteenth" => Some(19),
+        "bees" | "बीस" | "twenty" | "twentieth" => Some(20),
+        "ikkis" | "इक्कीस" | "twenty-first" => Some(21),
+        "bais" | "बाईस" | "twenty-second" => Some(22),
+        "teis" | "तेईस" | "twenty-third" => Some(23),
+        "chaubis" | "चौबीस" | "twenty-fourth" => Some(24),
+        "pachchis" | "पच्चीस" | "twenty-fifth" => Some(25),
+        "chhabbis" | "छब्बीस" | "twenty-sixth" => Some(26),
+        "sattais" | "सत्ताईस" | "twenty-seventh" => Some(27),
+        "atthais" | "अट्ठाईस" | "twenty-eighth" => Some(28),
+        "untis" | "उनतीस" | "twenty-ninth" => Some(29),
+        "tees" | "तीस" | "thirty" | "thirtieth" => Some(30),
+        "ikattis" | "इकतीस" | "thirty-first" => Some(31),
+        _ => None,
+    }
+}
+
+fn parse_weekday(norm: &str) -> Option<u8> {
+    match norm {
+        "monday" | "mondays" | "mon" | "somvaar" | "somwar" | "सोमवार" => Some(1),
+        "tuesday" | "tuesdays" | "tue" | "tues" | "mangalvaar" | "mangalwar" | "मंगलवार" => {
+            Some(2)
+        }
+        "wednesday" | "wednesdays" | "wed" | "budhvaar" | "budhwar" | "बुधवार" => {
+            Some(3)
+        }
+        "thursday"
+        | "thursdays"
+        | "thu"
+        | "thur"
+        | "thurs"
+        | "guruvaar"
+        | "guruwar"
+        | "brihaspativaar"
+        | "brihaspatiwar"
+        | "veervar"
+        | "वीरवार"
+        | "गुरुवार"
+        | "बृहस्पतिवार" => Some(4),
+        "friday" | "fridays" | "fri" | "shukravaar" | "shukrawar" | "शुक्रवार" => {
+            Some(5)
+        }
+        "saturday" | "saturdays" | "sat" | "shanivaar" | "shaniwar" | "शनिवार" => {
+            Some(6)
+        }
+        "sunday" | "sundays" | "sun" | "ravivaar" | "raviwar" | "itvaar" | "itwar" | "रविवार"
+        | "इतवार" => Some(7),
+        _ => None,
+    }
+}
+
+fn parse_day_part(norm: &str) -> Option<DayPart> {
+    match norm {
+        "subah" | "sabere" | "savere" | "morning" | "सुबह" | "सवेरे" => {
+            Some(DayPart::Morning)
+        }
+        "dopahar" | "dopaher" | "afternoon" | "दोपहर" => Some(DayPart::Afternoon),
+        "shaam" | "sham" | "evening" | "शाम" | "सांझ" => Some(DayPart::Evening),
+        "raat" | "rat" | "night" | "रात" => Some(DayPart::Night),
+        _ => None,
+    }
+}
+
+fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        // English: "in <N> minutes/hours/days"
+        if tokens[i].norm == "in" && i + 2 < n && !tokens[i + 1].consumed && !tokens[i + 2].consumed
+        {
+            if let Some(amount) = parse_number_or_word(&tokens[i + 1].norm)
+                && let Some(factor) = offset_unit_factor(&tokens[i + 2].norm)
+            {
+                let secs = validate_offset(i64::from(amount), factor)?;
+                mark_consumed(tokens, i, i + 3);
+                return Ok(Some(secs));
+            }
+            if tokens[i + 1].norm == "half"
+                && (tokens[i + 2].norm == "hour" || tokens[i + 2].norm == "an")
+            {
+                if tokens[i + 2].norm == "an" && i + 3 < n && tokens[i + 3].norm == "hour" {
+                    mark_consumed(tokens, i, i + 4);
+                    return Ok(Some(1800));
+                }
+                if tokens[i + 2].norm == "hour" {
+                    mark_consumed(tokens, i, i + 3);
+                    return Ok(Some(1800));
+                }
+            }
+        }
+        // Hinglish/Hindi half-hour: "aadha ghanta mein/baad", "आधा घंटे में/बाद"
+        if i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && matches!(tokens[i].norm.as_str(), "aadha" | "adha" | "आधा")
+            && matches!(
+                tokens[i + 1].norm.as_str(),
+                "ghanta" | "ghante" | "घंटा" | "घंटे"
+            )
+            && matches!(
+                tokens[i + 2].norm.as_str(),
+                "mein" | "me" | "baad" | "bad" | "में" | "बाद"
+            )
+        {
+            mark_consumed(tokens, i, i + 3);
+            return Ok(Some(1800));
+        }
+        // Hinglish/Hindi: "<N> <unit> mein/baad" (unless preceded by "har"/"every"/"हर", which is recurrence)
+        let preceded_by_har = i > 0
+            && !tokens[i - 1].consumed
+            && matches!(tokens[i - 1].norm.as_str(), "har" | "every" | "हर");
+        if !preceded_by_har
+            && i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && let Some(amount) = parse_number_or_word(&tokens[i].norm)
+            && let Some(factor) = offset_unit_factor(&tokens[i + 1].norm)
+            && matches!(
+                tokens[i + 2].norm.as_str(),
+                "mein" | "me" | "baad" | "bad" | "में" | "बाद"
+            )
+        {
+            let secs = validate_offset(i64::from(amount), factor)?;
+            mark_consumed(tokens, i, i + 3);
+            return Ok(Some(secs));
+        }
+    }
+    Ok(None)
+}
+
+fn offset_unit_factor(norm: &str) -> Option<i64> {
+    match norm {
+        "minute" | "minutes" | "min" | "mins" | "मिनट" => Some(60),
+        "hour" | "hours" | "hr" | "hrs" | "ghanta" | "ghante" | "घंटा" | "घंटे" => {
+            Some(3600)
+        }
+        "day" | "days" | "din" | "दिन" => Some(86400),
+        _ => None,
+    }
+}
+
+fn validate_offset(amount: i64, factor: i64) -> Result<i64> {
+    if !(1..=525600).contains(&amount) {
+        return Err(CoreError::Invalid(
+            "Reminder amount is outside the supported range".into(),
+        ));
+    }
+    let offset = amount.checked_mul(factor).ok_or(CoreError::Limit)?;
+    if offset > 366 * 86400 {
+        return Err(CoreError::Invalid(
+            "Choose a reminder within one year".into(),
+        ));
+    }
+    Ok(offset)
+}
+
+fn extract_end_condition(
+    tokens: &mut [Token],
+    zone: &TimeZone,
+) -> Result<(Option<i64>, Option<u32>)> {
+    let mut end_at: Option<i64> = None;
+    let mut remaining_runs: Option<u32> = None;
+    let n = tokens.len();
+    let mut i = 0;
+    while i < n {
+        if tokens[i].consumed {
+            i += 1;
+            continue;
+        }
+        // Count: "for <N> times" / "<N> baar" / "<N> बार" / "<N> times"
+        if tokens[i].norm == "for"
+            && i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && matches!(
+                tokens[i + 2].norm.as_str(),
+                "time" | "times" | "baar" | "bar" | "बार"
+            )
+            && let Some(count) = parse_number_or_word(&tokens[i + 1].norm)
+        {
+            if count == 0 || count > 1000 {
+                return Err(CoreError::Invalid(
+                    "Occurrence count must be between 1 and 1000".into(),
+                ));
+            }
+            remaining_runs = Some(count);
+            mark_consumed(tokens, i, i + 3);
+            i += 3;
+            continue;
+        }
+        if i + 1 < n
+            && !tokens[i + 1].consumed
+            && matches!(
+                tokens[i + 1].norm.as_str(),
+                "baar" | "bar" | "बार" | "times"
+            )
+            && let Some(count) = parse_number_or_word(&tokens[i].norm)
+        {
+            if count == 0 || count > 1000 {
+                return Err(CoreError::Invalid(
+                    "Occurrence count must be between 1 and 1000".into(),
+                ));
+            }
+            remaining_runs = Some(count);
+            mark_consumed(tokens, i, i + 2);
+            i += 2;
+            continue;
+        }
+        // End date prefix: "till|until|upto <DATE>"
+        if matches!(tokens[i].norm.as_str(), "till" | "until" | "upto")
+            && i + 1 < n
+            && let Some((date, end_idx)) = parse_date_at(tokens, i + 1)?
+        {
+            end_at = Some(end_of_day_ts(date, zone)?);
+            mark_consumed(tokens, i, end_idx);
+            i = end_idx;
+            continue;
+        }
+        // End date suffix: "<DATE> tak|तक"
+        if let Some((date, end_idx)) = parse_date_at(tokens, i)?
+            && end_idx < n
+            && !tokens[end_idx].consumed
+            && matches!(tokens[end_idx].norm.as_str(), "tak" | "तक")
+        {
+            end_at = Some(end_of_day_ts(date, zone)?);
+            mark_consumed(tokens, i, end_idx + 1);
+            i = end_idx + 1;
+            continue;
+        }
+        i += 1;
+    }
+    Ok((end_at, remaining_runs))
+}
+
+fn end_of_day_ts(date: Date, zone: &TimeZone) -> Result<i64> {
+    let wall = date.to_datetime(Time::new(23, 59, 59, 0).map_err(|_| CoreError::Limit)?);
+    Ok(zone
+        .to_ambiguous_zoned_datetime(wall)
+        .later()
+        .map_err(|_| CoreError::Limit)?
+        .timestamp()
+        .as_second())
+}
+
+fn parse_date_at(tokens: &[Token], start: usize) -> Result<Option<(Date, usize)>> {
+    if start >= tokens.len() || tokens[start].consumed {
+        return Ok(None);
+    }
+    let s = &tokens[start].norm;
+    // YYYY-MM-DD
+    if let Some(d) = parse_iso_date(s)? {
+        return Ok(Some((d, start + 1)));
+    }
+    // DD/MM/YYYY or DD-MM-YYYY
+    if let Some(d) = parse_dmy_slash_or_dash(s)? {
+        return Ok(Some((d, start + 1)));
+    }
+    // DD <Month> YYYY
+    if start + 2 < tokens.len()
+        && !tokens[start + 1].consumed
+        && !tokens[start + 2].consumed
+        && let Some(day) = parse_number_or_word(s)
+        && let Some(month) = parse_month_name(&tokens[start + 1].norm)
+        && let Ok(year) = tokens[start + 2].norm.parse::<i16>()
+        && (1970..=2100).contains(&year)
+    {
+        let date = Date::new(year, month, day as i8)
+            .map_err(|_| CoreError::Invalid("Invalid calendar date".into()))?;
+        return Ok(Some((date, start + 3)));
+    }
+    // <Month> DD YYYY
+    if start + 2 < tokens.len()
+        && !tokens[start + 1].consumed
+        && !tokens[start + 2].consumed
+        && let Some(month) = parse_month_name(s)
+        && let Some(day) = parse_number_or_word(&tokens[start + 1].norm)
+        && let Ok(year) = tokens[start + 2].norm.parse::<i16>()
+        && (1970..=2100).contains(&year)
+    {
+        let date = Date::new(year, month, day as i8)
+            .map_err(|_| CoreError::Invalid("Invalid calendar date".into()))?;
+        return Ok(Some((date, start + 3)));
+    }
+    Ok(None)
+}
+
+fn parse_iso_date(s: &str) -> Result<Option<Date>> {
+    let parts: Vec<&str> = s.split('-').collect();
+    if parts.len() != 3 || parts[0].len() != 4 {
+        return Ok(None);
+    }
+    let Ok(year) = parts[0].parse::<i16>() else {
+        return Ok(None);
+    };
+    let Ok(month) = parts[1].parse::<i8>() else {
+        return Err(CoreError::Invalid("Invalid date month".into()));
+    };
+    let Ok(day) = parts[2].parse::<i8>() else {
+        return Err(CoreError::Invalid("Invalid date day".into()));
+    };
+    let date = Date::new(year, month, day)
+        .map_err(|_| CoreError::Invalid("Invalid calendar date".into()))?;
+    Ok(Some(date))
+}
+
+fn parse_dmy_slash_or_dash(s: &str) -> Result<Option<Date>> {
+    let sep = if s.contains('/') {
+        '/'
+    } else if s.contains('-') {
+        '-'
+    } else {
+        return Ok(None);
+    };
+    let parts: Vec<&str> = s.split(sep).collect();
+    if parts.len() != 3 || parts[2].len() != 4 {
+        return Ok(None);
+    }
+    let Ok(day) = parts[0].parse::<i8>() else {
+        return Ok(None);
+    };
+    let Ok(month) = parts[1].parse::<i8>() else {
+        return Err(CoreError::Invalid("Invalid date month".into()));
+    };
+    let Ok(year) = parts[2].parse::<i16>() else {
+        return Err(CoreError::Invalid("Invalid date year".into()));
+    };
+    let date = Date::new(year, month, day)
+        .map_err(|_| CoreError::Invalid("Invalid calendar date".into()))?;
+    Ok(Some(date))
+}
+
+fn parse_month_name(norm: &str) -> Option<i8> {
+    match norm {
+        "jan" | "january" | "जनवरी" => Some(1),
+        "feb" | "february" | "फरवरी" => Some(2),
+        "mar" | "march" | "मार्च" => Some(3),
+        "apr" | "april" | "अप्रैल" => Some(4),
+        "may" | "मई" => Some(5),
+        "jun" | "june" | "जून" => Some(6),
+        "jul" | "july" | "जुलाई" => Some(7),
+        "aug" | "august" | "अगस्त" => Some(8),
+        "sep" | "sept" | "september" | "सितंबर" | "सितम्बर" => Some(9),
+        "oct" | "october" | "अक्टूबर" => Some(10),
+        "nov" | "november" | "नवंबर" | "नवम्बर" => Some(11),
+        "dec" | "december" | "दिसंबर" | "दिसम्बर" => Some(12),
+        _ => None,
+    }
+}
+
+enum RecurrenceParse {
+    None,
+    Found(RecurrenceKind),
+    MissingMonthlyDay,
+}
+
+fn extract_recurrence(tokens: &mut [Token]) -> Result<RecurrenceParse> {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        let w = tokens[i].norm.as_str();
+
+        // Single-word daily
+        if matches!(
+            w,
+            "daily"
+                | "everyday"
+                | "rozana"
+                | "rojana"
+                | "roz"
+                | "roj"
+                | "रोज"
+                | "रोजाना"
+                | "प्रतिदिन"
+        ) {
+            mark_consumed(tokens, i, i + 1);
+            return Ok(RecurrenceParse::Found(RecurrenceKind::Daily));
+        }
+
+        // Plural English weekday ("mondays", "sundays")
+        if w.ends_with("days")
+            && let Some(wd) = parse_weekday(w)
+        {
+            mark_consumed(tokens, i, i + 1);
+            return Ok(RecurrenceParse::Found(RecurrenceKind::Weekly {
+                weekday: wd,
+            }));
+        }
+
+        // Monthly starting with "monthly"
+        if w == "monthly" {
+            if let Some((day, end_idx)) = parse_monthly_tail(tokens, i + 1)? {
+                mark_consumed(tokens, i, end_idx);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::MonthlyOnDay { day }));
+            }
+            return Ok(RecurrenceParse::MissingMonthlyDay);
+        }
+
+        // Phrases starting with "har" / "every" / "हर"
+        if matches!(w, "har" | "every" | "हर") && i + 1 < n && !tokens[i + 1].consumed {
+            let next = tokens[i + 1].norm.as_str();
+            // Daily: "har roz", "har din", "every day", "हर रोज", "हर दिन"
+            if matches!(next, "roz" | "roj" | "day" | "din" | "रोज" | "दिन") {
+                mark_consumed(tokens, i, i + 2);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::Daily));
+            }
+            // Weekly: "har somvaar", "every Monday", "हर सोमवार"
+            if let Some(wd) = parse_weekday(next) {
+                mark_consumed(tokens, i, i + 2);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::Weekly {
+                    weekday: wd,
+                }));
+            }
+            // Monthly: "har mahine [ki] N [tarikh]", "every month [on] [the] Nth", "हर महीने [की] N [तारीख]"
+            if matches!(next, "mahine" | "mahina" | "month" | "महीने" | "माह") {
+                let Some((day, end_idx)) = parse_monthly_tail(tokens, i + 2)? else {
+                    return Ok(RecurrenceParse::MissingMonthlyDay);
+                };
+                mark_consumed(tokens, i, end_idx);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::MonthlyOnDay { day }));
+            }
+            // Alternate day: "har doosre din" / "every alternate day"
+            if matches!(next, "doosre" | "dusre" | "alternate" | "other" | "दूसरे")
+                && i + 2 < n
+                && !tokens[i + 2].consumed
+                && matches!(tokens[i + 2].norm.as_str(), "din" | "day" | "दिन")
+            {
+                mark_consumed(tokens, i, i + 3);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::EveryNDays {
+                    interval_days: 2,
+                }));
+            }
+            // Every N days: "har N din", "every N days", "हर N दिन"
+            if let Some(interval) = parse_number_or_word(next)
+                && i + 2 < n
+                && !tokens[i + 2].consumed
+                && matches!(
+                    tokens[i + 2].norm.as_str(),
+                    "din" | "dino" | "day" | "days" | "दिन" | "दिनों"
+                )
+            {
+                if !(1..=366).contains(&interval) {
+                    return Err(CoreError::Invalid(
+                        "Every-N-days interval must be between 1 and 366".into(),
+                    ));
+                }
+                let mut end = i + 3;
+                if end < n
+                    && !tokens[end].consumed
+                    && matches!(
+                        tokens[end].norm.as_str(),
+                        "mein" | "me" | "par" | "pe" | "में" | "पर"
+                    )
+                {
+                    end += 1;
+                }
+                mark_consumed(tokens, i, end);
+                return Ok(RecurrenceParse::Found(RecurrenceKind::EveryNDays {
+                    interval_days: interval,
+                }));
+            }
+        }
+    }
+    Ok(RecurrenceParse::None)
+}
+
+fn parse_monthly_tail(tokens: &[Token], start: usize) -> Result<Option<(u8, usize)>> {
+    let mut idx = start;
+    while idx < tokens.len()
+        && !tokens[idx].consumed
+        && matches!(
+            tokens[idx].norm.as_str(),
+            "ki" | "ke" | "ka" | "ko" | "on" | "the" | "of" | "की" | "के" | "को"
+        )
+    {
+        idx += 1;
+    }
+    if idx >= tokens.len() || tokens[idx].consumed {
+        return Ok(None);
+    }
+    let Some(day) = parse_number_or_word(&tokens[idx].norm) else {
+        return Ok(None);
+    };
+    if !(1..=31).contains(&day) {
+        return Err(CoreError::Invalid(
+            "Monthly reminder day must be between 1 and 31".into(),
+        ));
+    }
+    let mut end = idx + 1;
+    if end < tokens.len()
+        && !tokens[end].consumed
+        && matches!(
+            tokens[end].norm.as_str(),
+            "tarikh" | "tareekh" | "date" | "तारीख"
+        )
+    {
+        end += 1;
+    }
+    Ok(Some((day as u8, end)))
+}
+
+fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<DateAnchor>> {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        // "day after tomorrow"
+        if i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && tokens[i].norm == "day"
+            && tokens[i + 1].norm == "after"
+            && tokens[i + 2].norm == "tomorrow"
+        {
+            mark_consumed(tokens, i, i + 3);
+            return Ok(Some(DateAnchor::OffsetDays(2)));
+        }
+        match tokens[i].norm.as_str() {
+            "aaj" | "today" | "आज" => {
+                mark_consumed(tokens, i, i + 1);
+                return Ok(Some(DateAnchor::OffsetDays(0)));
+            }
+            "kal" | "tomorrow" | "कल" => {
+                mark_consumed(tokens, i, i + 1);
+                return Ok(Some(DateAnchor::OffsetDays(1)));
+            }
+            "parso" | "parsoon" | "parson" | "परसों" | "परसो" => {
+                mark_consumed(tokens, i, i + 1);
+                return Ok(Some(DateAnchor::OffsetDays(2)));
+            }
+            _ => {}
+        }
+        if let Some((date, end_idx)) = parse_date_at(tokens, i)? {
+            mark_consumed(tokens, i, end_idx);
+            return Ok(Some(DateAnchor::ExactDate(date)));
+        }
+        // One-off weekday: "on Monday", "is somvaar", "somvaar ko", "सोमवार को"
+        if matches!(tokens[i].norm.as_str(), "on" | "is" | "इस")
+            && i + 1 < n
+            && !tokens[i + 1].consumed
+            && let Some(wd) = parse_weekday(&tokens[i + 1].norm)
+        {
+            mark_consumed(tokens, i, i + 2);
+            return Ok(Some(DateAnchor::Weekday(wd)));
+        }
+        if let Some(wd) = parse_weekday(&tokens[i].norm)
+            && i + 1 < n
+            && !tokens[i + 1].consumed
+            && matches!(tokens[i + 1].norm.as_str(), "ko" | "को")
+        {
+            mark_consumed(tokens, i, i + 2);
+            return Ok(Some(DateAnchor::Weekday(wd)));
+        }
+    }
+    Ok(None)
+}
+
+fn has_vague_time_range(tokens: &[Token]) -> bool {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        if matches!(
+            tokens[i].norm.as_str(),
+            "around" | "approx" | "approximately"
+        ) && i + 1 < n
+            && !tokens[i + 1].consumed
+            && parse_number_or_word(&tokens[i + 1].norm).is_some()
+        {
+            return true;
+        }
+        if i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && matches!(tokens[i + 1].norm.as_str(), "ya" | "or" | "या")
+            && parse_number_or_word(&tokens[i].norm).is_some()
+            && parse_number_or_word(&tokens[i + 2].norm).is_some()
+        {
+            return true;
+        }
+        if i + 2 < n
+            && !tokens[i + 1].consumed
+            && !tokens[i + 2].consumed
+            && tokens[i].norm == "ke"
+            && matches!(tokens[i + 1].norm.as_str(), "aas" | "aaspass" | "aaspaas")
+        {
+            return true;
+        }
+        if tokens[i].norm == "aaspaas" || tokens[i].norm == "aaspass" {
+            return true;
+        }
+    }
+    false
+}
+
+fn has_vague_delay(tokens: &[Token]) -> bool {
+    let active: Vec<&str> = tokens
+        .iter()
+        .filter(|t| !t.consumed)
+        .map(|t| t.norm.as_str())
+        .collect();
+    if active.iter().any(|w| {
+        matches!(
+            *w,
+            "later" | "sometime" | "kabhi" | "कभी" | "soon" | "jaldi"
+        )
+    }) {
+        return true;
+    }
+    for win in active.windows(2) {
+        if matches!(
+            win,
+            ["thodi", "der"]
+                | ["kuch", "der"]
+                | ["baad", "mein"]
+                | ["baad", "me"]
+                | ["थोड़ी", "देर"]
+                | ["कुछ", "देर"]
+                | ["बाद", "में"]
+        ) {
+            return true;
+        }
+    }
+    false
+}
+
+fn find_bare_day_part(tokens: &[Token]) -> Option<DayPart> {
+    tokens
+        .iter()
+        .filter(|t| !t.consumed)
+        .find_map(|t| parse_day_part(&t.norm))
+}
+
+fn extract_clock_time(tokens: &mut [Token]) -> Result<Option<ParsedClock>> {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        if let Some(m) = try_match_time_at(tokens, i)? {
+            mark_consumed(tokens, i, m.end_idx);
+            return Ok(Some(m.clock));
+        }
+    }
+    Ok(None)
+}
+
+fn skip_time_connectors(tokens: &[Token], mut idx: usize) -> usize {
+    while idx < tokens.len()
+        && !tokens[idx].consumed
+        && matches!(
+            tokens[idx].norm.as_str(),
+            "at" | "ko" | "ke" | "ki" | "me" | "mein" | "in" | "the" | "on" | "को" | "के" | "में"
+        )
+    {
+        idx += 1;
+    }
+    idx
+}
+
+fn try_match_time_at(tokens: &[Token], start: usize) -> Result<Option<TimeSpanMatch>> {
+    let n = tokens.len();
+    let mut idx = start;
+    let mut leading_dp: Option<DayPart> = None;
+
+    // Optional leading day-part ("subah [ke] 8 baje", "evening at 6")
+    if let Some(dp) = parse_day_part(&tokens[idx].norm) {
+        let after_dp = skip_time_connectors(tokens, idx + 1);
+        if after_dp < n
+            && !tokens[after_dp].consumed
+            && let Some(core) = try_match_core_time(tokens, after_dp)?
+        {
+            leading_dp = Some(dp);
+            idx = after_dp;
+            let _ = core;
+        } else {
+            return Ok(None);
+        }
+    } else if tokens[idx].norm == "at" {
+        let after_at = idx + 1;
+        if after_at < n && !tokens[after_at].consumed {
+            if let Some(dp) = parse_day_part(&tokens[after_at].norm) {
+                let after_dp = skip_time_connectors(tokens, after_at + 1);
+                if after_dp < n
+                    && !tokens[after_dp].consumed
+                    && try_match_core_time(tokens, after_dp)?.is_some()
+                {
+                    leading_dp = Some(dp);
+                    idx = after_dp;
+                } else {
+                    return Ok(None);
+                }
+            } else if try_match_core_time(tokens, after_at)?.is_some() {
+                idx = after_at;
+            } else {
+                return Ok(None);
+            }
+        } else {
+            return Ok(None);
+        }
+    }
+
+    let had_at_prefix = idx > start && tokens[start].norm == "at";
+    let Some(core) = try_match_core_time(tokens, idx)? else {
+        return Ok(None);
+    };
+
+    // Bare "at 8" (no baje, no colon, no am/pm): only treat as a time if prefixed with "at"
+    if core.bare_integer_only && !had_at_prefix && leading_dp.is_none() {
+        // Check trailing meridiem or trailing day-part ("8 am", "8 in the evening")
+        let mut peek = core.end_idx;
+        let has_trailing_meridiem =
+            peek < n && !tokens[peek].consumed && parse_meridiem(&tokens[peek].norm).is_some();
+        let peek_dp = skip_time_connectors(tokens, peek);
+        let has_trailing_dp = peek_dp < n
+            && !tokens[peek_dp].consumed
+            && parse_day_part(&tokens[peek_dp].norm).is_some();
+        if !has_trailing_meridiem && !has_trailing_dp {
+            peek = core.end_idx;
+            let _ = peek;
+            return Ok(None);
+        }
+    }
+
+    let mut end_idx = core.end_idx;
+    let mut meridiem = core.meridiem;
+    let mut trailing_dp: Option<DayPart> = None;
+
+    // Optional trailing meridiem ("8:30 pm", "paune 8 pm")
+    if meridiem.is_none()
+        && end_idx < n
+        && !tokens[end_idx].consumed
+        && let Some(m) = parse_meridiem(&tokens[end_idx].norm)
+    {
+        meridiem = Some(m);
+        end_idx += 1;
+    }
+
+    // Optional trailing day-part ("8 baje shaam ko", "8 in the morning")
+    let after_conn = skip_time_connectors(tokens, end_idx);
+    if after_conn < n
+        && !tokens[after_conn].consumed
+        && let Some(dp) = parse_day_part(&tokens[after_conn].norm)
+    {
+        trailing_dp = Some(dp);
+        end_idx = after_conn + 1;
+        if end_idx < n
+            && !tokens[end_idx].consumed
+            && matches!(
+                tokens[end_idx].norm.as_str(),
+                "ko" | "me" | "mein" | "को" | "में"
+            )
+        {
+            end_idx += 1;
+        }
+    }
+
+    let day_part = match (leading_dp, trailing_dp) {
+        (Some(a), Some(b)) if a != b => {
+            return Ok(Some(TimeSpanMatch {
+                end_idx,
+                clock: ParsedClock::Conflict,
+            }));
+        }
+        (Some(a), _) | (_, Some(a)) => Some(a),
+        (None, None) => None,
+    };
+
+    let clock = resolve_clock_with_context(
+        core.hour,
+        core.minute,
+        core.is_24h_unambiguous,
+        core.is_paune,
+        meridiem,
+        day_part,
+    );
+
+    Ok(Some(TimeSpanMatch { end_idx, clock }))
+}
+
+struct CoreTimeMatch {
+    end_idx: usize,
+    hour: u8,
+    minute: u8,
+    meridiem: Option<Meridiem>,
+    is_24h_unambiguous: bool,
+    is_paune: bool,
+    bare_integer_only: bool,
+}
+
+fn parse_meridiem(norm: &str) -> Option<Meridiem> {
+    match norm {
+        "am" => Some(Meridiem::Am),
+        "pm" => Some(Meridiem::Pm),
+        _ => None,
+    }
+}
+
+fn try_match_core_time(tokens: &[Token], idx: usize) -> Result<Option<CoreTimeMatch>> {
+    let n = tokens.len();
+    if idx >= n || tokens[idx].consumed {
+        return Ok(None);
+    }
+    let w = tokens[idx].norm.as_str();
+
+    // 1. Hindi idiomatic prefixes: sava / saade / paune / dedh / dhai
+    if matches!(w, "sava" | "sawa" | "सवा")
+        && idx + 1 < n
+        && !tokens[idx + 1].consumed
+        && let Some(h) = parse_hour_1_to_12(&tokens[idx + 1].norm)
+    {
+        let end_idx = consume_optional_baje(tokens, idx + 2);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: h,
+            minute: 15,
+            meridiem: None,
+            is_24h_unambiguous: false,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    if matches!(w, "saade" | "sadhe" | "sade" | "साढे")
+        && idx + 1 < n
+        && !tokens[idx + 1].consumed
+        && let Some(h) = parse_hour_1_to_12(&tokens[idx + 1].norm)
+    {
+        let end_idx = consume_optional_baje(tokens, idx + 2);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: h,
+            minute: 30,
+            meridiem: None,
+            is_24h_unambiguous: false,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    if matches!(w, "paune" | "pone" | "पौने")
+        && idx + 1 < n
+        && !tokens[idx + 1].consumed
+        && let Some(h) = parse_hour_1_to_12(&tokens[idx + 1].norm)
+    {
+        let end_idx = consume_optional_baje(tokens, idx + 2);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: h,
+            minute: 45,
+            meridiem: None,
+            is_24h_unambiguous: false,
+            is_paune: true,
+            bare_integer_only: false,
+        }));
+    }
+
+    if matches!(w, "dedh" | "डेढ" | "डेढ़") {
+        let end_idx = consume_optional_baje(tokens, idx + 1);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: 1,
+            minute: 30,
+            meridiem: None,
+            is_24h_unambiguous: false,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    if matches!(w, "dhai" | "ढाई") {
+        let end_idx = consume_optional_baje(tokens, idx + 1);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: 2,
+            minute: 30,
+            meridiem: None,
+            is_24h_unambiguous: false,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    // 2. Attached suffixes: "8am", "8:30pm", "8बजे", "8:30बजे"
+    if let Some((prefix, m)) = w
+        .strip_suffix("am")
+        .map(|p| (p, Meridiem::Am))
+        .or_else(|| w.strip_suffix("pm").map(|p| (p, Meridiem::Pm)))
+        && let Some((h, min, _)) = parse_hh_or_hhmm(prefix)?
+    {
+        return Ok(Some(CoreTimeMatch {
+            end_idx: idx + 1,
+            hour: h,
+            minute: min,
+            meridiem: Some(m),
+            is_24h_unambiguous: false,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+    if let Some(prefix) = w.strip_suffix("baje").or_else(|| w.strip_suffix("बजे"))
+        && let Some((h, min, _)) = parse_hh_or_hhmm(prefix)?
+    {
+        return Ok(Some(CoreTimeMatch {
+            end_idx: idx + 1,
+            hour: h,
+            minute: min,
+            meridiem: None,
+            is_24h_unambiguous: h >= 13 || h == 0,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    // 3. "HH:MM"
+    if w.contains(':')
+        && let Some((h, min, _)) = parse_hh_or_hhmm(w)?
+    {
+        let end_idx = consume_optional_baje(tokens, idx + 1);
+        return Ok(Some(CoreTimeMatch {
+            end_idx,
+            hour: h,
+            minute: min,
+            meridiem: None,
+            is_24h_unambiguous: h >= 13 || h == 0,
+            is_paune: false,
+            bare_integer_only: false,
+        }));
+    }
+
+    // 4. "<N> bajkar <M> [minute]" / "<N> baje" / "<N>" (number word or integer)
+    if let Some(h_u32) = parse_number_or_word(w)
+        && h_u32 <= 23
+    {
+        let h = h_u32 as u8;
+        // "<N> bajkar <M> [minute]"
+        if idx + 2 < n
+            && !tokens[idx + 1].consumed
+            && !tokens[idx + 2].consumed
+            && matches!(
+                tokens[idx + 1].norm.as_str(),
+                "bajkar" | "bajke" | "बजकर" | "बजके"
+            )
+            && let Some(m_u32) = parse_number_or_word(&tokens[idx + 2].norm)
+            && m_u32 <= 59
+        {
+            let mut end_idx = idx + 3;
+            if end_idx < n
+                && !tokens[end_idx].consumed
+                && matches!(
+                    tokens[end_idx].norm.as_str(),
+                    "minute" | "minutes" | "min" | "mins" | "मिनट"
+                )
+            {
+                end_idx += 1;
+            }
+            return Ok(Some(CoreTimeMatch {
+                end_idx,
+                hour: h,
+                minute: m_u32 as u8,
+                meridiem: None,
+                is_24h_unambiguous: h >= 13 || h == 0,
+                is_paune: false,
+                bare_integer_only: false,
+            }));
+        }
+
+        // "<N> baje" / "<N> बजे"
+        if idx + 1 < n
+            && !tokens[idx + 1].consumed
+            && matches!(tokens[idx + 1].norm.as_str(), "baje" | "bje" | "बजे")
+        {
+            return Ok(Some(CoreTimeMatch {
+                end_idx: idx + 2,
+                hour: h,
+                minute: 0,
+                meridiem: None,
+                is_24h_unambiguous: h >= 13 || h == 0,
+                is_paune: false,
+                bare_integer_only: false,
+            }));
+        }
+
+        // Bare number (only valid with "at", day-part, or trailing am/pm — enforced by caller)
+        if !w.ends_with("st") && !w.ends_with("nd") && !w.ends_with("rd") && !w.ends_with("th") {
+            return Ok(Some(CoreTimeMatch {
+                end_idx: idx + 1,
+                hour: h,
+                minute: 0,
+                meridiem: None,
+                is_24h_unambiguous: h >= 13 || h == 0,
+                is_paune: false,
+                bare_integer_only: true,
+            }));
+        }
+    }
+
+    Ok(None)
+}
+
+fn consume_optional_baje(tokens: &[Token], idx: usize) -> usize {
+    if idx < tokens.len()
+        && !tokens[idx].consumed
+        && matches!(tokens[idx].norm.as_str(), "baje" | "bje" | "बजे")
+    {
+        idx + 1
+    } else {
+        idx
+    }
+}
+
+fn parse_hour_1_to_12(norm: &str) -> Option<u8> {
+    let n = parse_number_or_word(norm)?;
+    (1..=12).contains(&n).then_some(n as u8)
+}
+
+fn parse_hh_or_hhmm(s: &str) -> Result<Option<(u8, u8, bool)>> {
+    if s.is_empty() {
+        return Ok(None);
+    }
+    if let Some((h_str, m_str)) = s.split_once(':') {
+        let Ok(hour) = h_str.parse::<u8>() else {
+            return Ok(None);
+        };
+        let Ok(minute) = m_str.parse::<u8>() else {
+            return Err(CoreError::Invalid("Invalid minute".into()));
+        };
+        if hour > 23 || minute > 59 {
+            return Err(CoreError::Invalid("Invalid time".into()));
+        }
+        Ok(Some((hour, minute, true)))
+    } else {
+        let Ok(hour) = s.parse::<u8>() else {
+            return Ok(None);
+        };
+        if hour > 23 {
+            return Err(CoreError::Invalid("Hour must be 0 to 23".into()));
+        }
+        Ok(Some((hour, 0, false)))
+    }
+}
+
+fn resolve_clock_with_context(
+    raw_hour: u8,
+    minute: u8,
+    is_24h_unambiguous: bool,
+    is_paune: bool,
+    meridiem: Option<Meridiem>,
+    day_part: Option<DayPart>,
+) -> ParsedClock {
+    // Compute the 24-hour target hour `target_h` (1..=24 for paune, or 0..=23 otherwise).
+    let resolved_24h: Option<u8> = if is_24h_unambiguous {
+        if meridiem.is_some() {
+            return ParsedClock::Conflict;
+        }
+        if let Some(dp) = day_part
+            && !day_part_matches_24h(dp, raw_hour)
+        {
+            return ParsedClock::Conflict;
+        }
+        Some(raw_hour)
+    } else if let Some(m) = meridiem {
+        if !(1..=12).contains(&raw_hour) {
+            return ParsedClock::Conflict;
+        }
+        let h24 = match (raw_hour, m) {
+            (12, Meridiem::Am) => {
+                if is_paune {
+                    24
+                } else {
+                    0
+                }
+            }
+            (12, Meridiem::Pm) => 12,
+            (h, Meridiem::Am) => h,
+            (h, Meridiem::Pm) => h + 12,
+        };
+        if let Some(dp) = day_part {
+            let adjusted_h = if is_paune {
+                ((u16::from(h24) + 23) % 24) as u8
+            } else {
+                h24 % 24
+            };
+            if !day_part_matches_24h(dp, adjusted_h) {
+                return ParsedClock::Conflict;
+            }
+        }
+        Some(h24)
+    } else if let Some(dp) = day_part {
+        match apply_day_part(dp, raw_hour, is_paune) {
+            Some(h24) => Some(h24),
+            None => return ParsedClock::Conflict,
+        }
+    } else {
+        None
+    };
+
+    match resolved_24h {
+        Some(h24) => {
+            let final_hour = if is_paune {
+                ((u16::from(h24) + 23) % 24) as u8
+            } else {
+                h24 % 24
+            };
+            ParsedClock::Resolved {
+                hour: final_hour,
+                minute,
+            }
+        }
+        None => ParsedClock::NeedsMeridiem {
+            hour: raw_hour,
+            minute,
+            is_paune,
+        },
+    }
+}
+
+fn apply_day_part(dp: DayPart, hour: u8, is_paune: bool) -> Option<u8> {
+    if !(1..=12).contains(&hour) {
+        return None;
+    }
+    match dp {
+        DayPart::Morning => {
+            if is_paune {
+                (2..=12).contains(&hour).then_some(hour)
+            } else {
+                (1..=11).contains(&hour).then_some(hour)
+            }
+        }
+        DayPart::Afternoon => match hour {
+            12 => Some(12),
+            1..=5 => Some(hour + 12),
+            _ => None,
+        },
+        DayPart::Evening => (4..=9).contains(&hour).then_some(hour + 12),
+        DayPart::Night => match hour {
+            7..=11 => Some(hour + 12),
+            1..=3 => Some(hour),
+            12 if is_paune => Some(24),
+            _ => None,
+        },
+    }
+}
+
+fn day_part_matches_24h(dp: DayPart, hour24: u8) -> bool {
+    match dp {
+        DayPart::Morning => (1..=11).contains(&hour24),
+        DayPart::Afternoon => (12..=17).contains(&hour24),
+        DayPart::Evening => (16..=21).contains(&hour24),
+        DayPart::Night => (19..=23).contains(&hour24) || (0..=3).contains(&hour24),
+    }
+}
+
+fn strip_adjacent_connectors(tokens: &mut [Token]) {
+    let n = tokens.len();
+    for i in 0..n {
+        if tokens[i].consumed {
+            continue;
+        }
+        let prev_consumed = i > 0 && tokens[i - 1].consumed;
+        let next_consumed = i + 1 < n && tokens[i + 1].consumed;
+        let w = tokens[i].norm.as_str();
+        // Strip Hindi/Hinglish postpositions right AFTER a consumed schedule token,
+        // or English prepositions ("to", "for") right AFTER a consumed schedule token,
+        // or "the" between consumed tokens.
+        let is_post_connector = prev_consumed
+            && matches!(
+                w,
+                "ko" | "pe"
+                    | "par"
+                    | "mein"
+                    | "me"
+                    | "se"
+                    | "to"
+                    | "for"
+                    | "को"
+                    | "पे"
+                    | "पर"
+                    | "में"
+                    | "से"
+            );
+        let is_between_connector = prev_consumed
+            && next_consumed
+            && matches!(
+                w,
+                "at" | "on" | "in" | "the" | "ke" | "ki" | "ka" | "के" | "की"
+            );
+        if is_post_connector || is_between_connector {
+            tokens[i].consumed = true;
+        }
+    }
+}
+
+fn extract_title(original: &str, tokens: &[Token]) -> String {
+    let mut parts = Vec::new();
+    for tok in tokens {
+        if !tok.consumed {
+            parts.push(&original[tok.start..tok.end]);
+        }
+    }
+    parts.join(" ")
 }
 
 pub fn day_key(at: i64, timezone: &str) -> Result<String> {
@@ -257,6 +2262,7 @@ pub fn propose_daily_brief(
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
     fn deterministic_reminders_not_fictional_research() {
         let p = propose("Remind me in 10 minutes to Stretch", "Asia/Kolkata", 1000).unwrap();
@@ -273,6 +2279,7 @@ mod tests {
         assert!(propose("remind me in 0 minutes to stretch", "UTC", 1000).is_err());
         assert!(propose("remind me in 10 minutes to stretch", "invented/zone", 1000).is_err());
     }
+
     #[test]
     fn daily_is_local_calendar_time() {
         let now = "2026-11-28T00:00:00Z"
@@ -290,6 +2297,7 @@ mod tests {
             86400
         );
     }
+
     #[test]
     fn dst_gap_skips_and_fold_runs_once() {
         let spring = "2026-03-08T05:00:00Z"
@@ -322,5 +2330,102 @@ mod tests {
             t.next_after(first, "America/New_York").unwrap().unwrap() - first,
             90000
         );
+    }
+
+    #[test]
+    fn ambiguous_monthly_day_and_hindi_paune_one() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        let monthly = propose_with_clarification(
+            "har mahine tarikh subah 9 baje rent dena",
+            "Asia/Kolkata",
+            now,
+        )
+        .unwrap();
+        assert!(matches!(
+            monthly,
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::AmbiguousDate,
+                ..
+            }
+        ));
+
+        let paune_one =
+            propose_with_clarification("kal dopahar paune 1 baje call karna", "Asia/Kolkata", now)
+                .unwrap();
+        let ScheduleParseOutcome::Parsed { proposal } = paune_one else {
+            panic!("expected parsed proposal");
+        };
+        assert_eq!(proposal.title, "call karna");
+        assert_eq!(
+            proposal.next_run_at,
+            "2026-12-09T07:15:00Z"
+                .parse::<Timestamp>()
+                .unwrap()
+                .as_second()
+        );
+
+        let subah_paune_12 = propose_with_clarification(
+            "kal subah paune 12 baje lunch prep karna",
+            "Asia/Kolkata",
+            now,
+        )
+        .unwrap();
+        let ScheduleParseOutcome::Parsed { proposal } = subah_paune_12 else {
+            panic!("expected parsed proposal for subah paune 12");
+        };
+        assert_eq!(proposal.title, "lunch prep karna");
+        assert_eq!(
+            proposal.next_run_at,
+            "2026-12-09T06:15:00Z" // 11:45 IST
+                .parse::<Timestamp>()
+                .unwrap()
+                .as_second()
+        );
+
+        let raat_paune_12 =
+            propose_with_clarification("kal raat paune 12 baje lights off", "Asia/Kolkata", now)
+                .unwrap();
+        let ScheduleParseOutcome::Parsed { proposal } = raat_paune_12 else {
+            panic!("expected parsed proposal for raat paune 12");
+        };
+        assert_eq!(
+            proposal.next_run_at,
+            "2026-12-09T18:15:00Z" // 23:45 IST
+                .parse::<Timestamp>()
+                .unwrap()
+                .as_second()
+        );
+
+        let raat_paune_1 =
+            propose_with_clarification("kal raat paune 1 baje alarm check", "Asia/Kolkata", now)
+                .unwrap();
+        let ScheduleParseOutcome::Parsed { proposal } = raat_paune_1 else {
+            panic!("expected parsed proposal for raat paune 1");
+        };
+        assert_eq!(
+            proposal.next_run_at,
+            "2026-12-08T19:15:00Z" // 00:45 IST on 2026-12-09
+                .parse::<Timestamp>()
+                .unwrap()
+                .as_second()
+        );
+
+        assert!(matches!(
+            propose_with_clarification("kal subah paune 1 baje test", "Asia/Kolkata", now).unwrap(),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::ConflictingDayPart,
+                ..
+            }
+        ));
+        assert!(matches!(
+            propose_with_clarification("kal subah 12 baje test", "Asia/Kolkata", now).unwrap(),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::ConflictingDayPart,
+                ..
+            }
+        ));
     }
 }

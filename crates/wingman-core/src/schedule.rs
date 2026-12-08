@@ -444,6 +444,12 @@ pub fn propose_with_clarification(
     };
 
     // 4. Date anchor if not recurring ("aaj", "kal", "parso", "2026-12-20", "on Monday")
+    if recurrence.is_none() && has_multiple_weekdays(&tokens) {
+        return Ok(clarify(
+            ClarificationReason::AmbiguousDate,
+            "I found more than one weekday. Which day should I set this reminder for?",
+        ));
+    }
     let date_anchor = if recurrence.is_none() {
         extract_date_anchor(&mut tokens, now_local.date())?
     } else {
@@ -922,7 +928,7 @@ fn strip_intent_wrappers(tokens: &mut [Token]) {
     ];
     // Wrappers may stack ("please set a reminder ...", "kindly remind me ...").
     let mut start = 0;
-    for _ in 0..3 {
+    while start < tokens.len() {
         let matched = prefixes.iter().find(|pat| {
             tokens.len() >= start + pat.len()
                 && tokens[start..start + pat.len()]
@@ -1112,7 +1118,12 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
             return Ok(Some(1800));
         }
         // Hinglish/Hindi one-and-a-half / two-and-a-half hours: "dedh ghante mein", "ढाई घंटे बाद"
-        if i + 2 < n
+        // (unless preceded by "har"/"every"/"हर", which is recurrence and falls through)
+        let preceded_by_har = i > 0
+            && !tokens[i - 1].consumed
+            && matches!(tokens[i - 1].norm.as_str(), "har" | "every" | "हर");
+        if !preceded_by_har
+            && i + 2 < n
             && !tokens[i + 1].consumed
             && !tokens[i + 2].consumed
             && matches!(
@@ -1133,9 +1144,6 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
             return Ok(Some(secs));
         }
         // Hinglish/Hindi: "<N> <unit> mein/baad" (unless preceded by "har"/"every"/"हर", which is recurrence)
-        let preceded_by_har = i > 0
-            && !tokens[i - 1].consumed
-            && matches!(tokens[i - 1].norm.as_str(), "har" | "every" | "हर");
         if !preceded_by_har
             && i + 2 < n
             && !tokens[i + 1].consumed
@@ -1527,6 +1535,31 @@ fn parse_monthly_tail(tokens: &[Token], start: usize) -> Result<Option<(u8, usiz
     Ok(Some((day as u8, end)))
 }
 
+/// True when more than one unconsumed full weekday name is present (short forms like "sat" are ignored).
+fn has_multiple_weekdays(tokens: &[Token]) -> bool {
+    tokens
+        .iter()
+        .filter(|t| {
+            !t.consumed
+                && !matches!(
+                    t.norm.as_str(),
+                    "mon"
+                        | "tue"
+                        | "tues"
+                        | "wed"
+                        | "thu"
+                        | "thur"
+                        | "thurs"
+                        | "fri"
+                        | "sat"
+                        | "sun"
+                )
+                && parse_weekday(&t.norm).is_some()
+        })
+        .count()
+        > 1
+}
+
 fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<DateAnchor>> {
     let n = tokens.len();
     for i in 0..n {
@@ -1593,7 +1626,39 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             continue;
         }
         if let Some(wd) = parse_weekday(&tokens[i].norm) {
-            mark_consumed(tokens, i, i + 1);
+            // A weekday that modifies a noun ("Monday ki report") is not a date anchor.
+            if i + 1 < n
+                && !tokens[i + 1].consumed
+                && matches!(
+                    tokens[i + 1].norm.as_str(),
+                    "ki" | "ka"
+                        | "ke"
+                        | "wali"
+                        | "wala"
+                        | "wale"
+                        | "vali"
+                        | "vala"
+                        | "की"
+                        | "का"
+                        | "के"
+                        | "वाली"
+                        | "वाला"
+                        | "वाले"
+                )
+            {
+                continue;
+            }
+            let mut start = i;
+            if i > 0
+                && !tokens[i - 1].consumed
+                && matches!(
+                    tokens[i - 1].norm.as_str(),
+                    "next" | "agle" | "agla" | "अगले" | "अगला"
+                )
+            {
+                start = i - 1;
+            }
+            mark_consumed(tokens, start, i + 1);
             return Ok(Some(DateAnchor::Weekday(wd)));
         }
     }
@@ -2382,6 +2447,47 @@ mod tests {
             t.next_after(first, "America/New_York").unwrap().unwrap() - first,
             90000
         );
+    }
+
+    #[test]
+    fn review_regressions_dedh_har_weekday_modifiers() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        let run = |t: &str| propose_with_clarification(t, "Asia/Kolkata", now).unwrap();
+        for text in [
+            "har dedh ghante mein paani peena",
+            "हर ढाई घंटे बाद पानी पीना",
+        ] {
+            assert!(
+                matches!(run(text), ScheduleParseOutcome::Clarify { .. }),
+                "{text}"
+            );
+        }
+        assert!(matches!(
+            run("Sunday Monday 9 AM call"),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::AmbiguousDate,
+                ..
+            }
+        ));
+        let ScheduleParseOutcome::Parsed { proposal } = run("Monday ki report shaam 6 baje bhejna")
+        else {
+            panic!("expected parse");
+        };
+        assert!(proposal.title.contains("Monday"), "{}", proposal.title);
+        assert!(proposal.next_run_at - now < 24 * 3600);
+        let ScheduleParseOutcome::Parsed { proposal } = run("next Monday 9 AM meeting") else {
+            panic!("expected parse");
+        };
+        assert_eq!(proposal.title, "meeting");
+        let ScheduleParseOutcome::Parsed { proposal } =
+            run("please please please please remind me kal 9 AM call")
+        else {
+            panic!("expected parse");
+        };
+        assert_eq!(proposal.title, "call");
     }
 
     #[test]

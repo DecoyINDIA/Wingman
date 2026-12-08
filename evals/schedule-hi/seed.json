@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (300 unambiguous + 129 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (300 unambiguous + 132 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -6711,6 +6711,42 @@
       "expected": {
         "status": "clarify",
         "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-har-dedh-01",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "har dedh ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-har-dhai-01",
+      "language": "hindi",
+      "category": "ambiguous_meridiem",
+      "utterance": "हर ढाई घंटे बाद पानी पीना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-two-weekdays-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Sunday Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     }
   ]

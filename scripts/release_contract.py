@@ -226,7 +226,7 @@ def deferrals(gate: dict) -> list:
     """(item, part|None, decision_id, target_release) for every deferral, in item order."""
     found = []
     for group in (gate["gates"], gate["acceptance_scenarios"]):
-        for item in sorted(group):
+        for item in (GATE_IDS if group is gate["gates"] else SCENARIO_IDS):
             value = group[item]
             if value["status"] == "deferred":
                 found.append((item, None, value["decision_id"], value["target_release"]))
@@ -261,7 +261,8 @@ def release_notes(gate: dict, commit: str, tag: str) -> str:
     if scope in FULL_SCOPES:
         return (heading + "G0–G11 and all 23 release scenarios are approved in the attached external approval record. "
                 "Review the attached evidence, dependency notices, checksums, and signing fingerprint before installing.\n\n" + link)
-    passed = [i for group in (gate["gates"], gate["acceptance_scenarios"]) for i in sorted(group) if group[i]["status"] == "passed"]
+    passed = [i for ids, group in ((GATE_IDS, gate["gates"]), (SCENARIO_IDS, gate["acceptance_scenarios"]))
+              for i in ids if group[i]["status"] == "passed"]
     lines = [f"- {item}{'.' + part if part else ''} -> {target} ({decision})" for item, part, decision, target in deferrals(gate)]
     return (heading + f"Release scope {scope} (D35). Approved in the attached external approval record: "
             + ", ".join(passed) + ".\n\nNot in this release (deferred by the recorded decisions):\n\n"
@@ -372,7 +373,9 @@ def build_closed_track_metadata(version_name: str, version_code: int, commit: st
 def validate_closed_track_metadata(metadata: dict) -> None:
     if not isinstance(metadata, dict) or CLOSED_TRACK_FORBIDDEN & set(metadata) or set(metadata) != CLOSED_TRACK_KEYS:
         raise ValueError("Closed-track metadata has wrong or forbidden keys")
-    if metadata["schema_version"] != 1 or type(metadata["schema_version"]) is not int             or metadata["channel"] != "closed-track" or metadata["not_a_release"] is not True             or metadata["distribution"] != CLOSED_TRACK_DISTRIBUTION:
+    if metadata["schema_version"] != 1 or type(metadata["schema_version"]) is not int \
+            or metadata["channel"] != "closed-track" or metadata["not_a_release"] is not True \
+            or metadata["distribution"] != CLOSED_TRACK_DISTRIBUTION:
         raise ValueError("Invalid closed-track channel metadata")
     name = closed_track_artifact_name(metadata["version_name"])
     code = metadata["version_code"]
@@ -385,5 +388,7 @@ def validate_closed_track_metadata(metadata: dict) -> None:
     if metadata["disclosed_scope"] not in SCOPE_ORDER:
         raise ValueError("Closed-track disclosed scope is unknown")
     aab = metadata["aab"]
-    if not isinstance(aab, dict) or set(aab) != {"name", "sha256", "size_bytes"} or aab["name"] != name             or type(aab["sha256"]) is not str or not SHA256.fullmatch(aab["sha256"])             or type(aab["size_bytes"]) is not int or aab["size_bytes"] <= 0:
+    if not isinstance(aab, dict) or set(aab) != {"name", "sha256", "size_bytes"} or aab["name"] != name \
+            or type(aab["sha256"]) is not str or not SHA256.fullmatch(aab["sha256"]) \
+            or type(aab["size_bytes"]) is not int or aab["size_bytes"] <= 0:
         raise ValueError("Invalid closed-track bundle integrity metadata")

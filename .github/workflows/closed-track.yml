@@ -111,7 +111,12 @@ jobs:
           WINGMAN_UPLOAD_CERTIFICATE_SHA256: ${{ vars.WINGMAN_UPLOAD_CERTIFICATE_SHA256 }}
         run: |
           python3 - <<'PY'
-          import base64,os,pathlib,subprocess
+          import base64,json,os,pathlib,subprocess,sys
+          sys.path.insert(0,str(pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/scripts'))
+          from release_contract import canonical_digest
+          candidate=json.loads((pathlib.Path.cwd()/'releases/release_scopes.json').read_text(encoding='utf-8'))
+          trusted=json.loads((pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/releases/release_scopes.json').read_text(encoding='utf-8'))
+          assert canonical_digest(candidate)==canonical_digest(trusted), 'candidate scope table differs from trusted release tooling'
           for name in ('WINGMAN_ANDROID_KEYSTORE_BASE64','WINGMAN_ANDROID_STORE_PASSWORD','WINGMAN_ANDROID_KEY_ALIAS','WINGMAN_ANDROID_KEY_PASSWORD','WINGMAN_UPLOAD_CERTIFICATE_SHA256'):
               assert os.environ.get(name), 'Protected signing input missing: '+name
           directory=pathlib.Path(os.environ['RUNNER_TEMP'])

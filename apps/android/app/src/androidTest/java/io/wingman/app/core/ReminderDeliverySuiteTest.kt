@@ -11,6 +11,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -216,8 +218,18 @@ class ReminderDeliverySuiteTest {
             }
         }
 
+        // performScrollToNode scrolls at LazyColumn item granularity. The three device-status rows live in
+        // one tall Panel item, so a row can be composed yet clipped below the fold on short or low-density
+        // screens. Nudge the list until the target is actually on screen; the assertion stays strict.
         val scrollTo: (SemanticsMatcher) -> Unit = { matcher ->
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+            var attempts = 0
+            while (attempts < 6 && runCatching { compose.onNode(matcher).assertIsDisplayed() }.isFailure) {
+                compose.onNode(hasScrollToNodeAction()).performTouchInput {
+                    swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f)
+                }
+                attempts++
+            }
         }
         compose.onNodeWithText("Reminder health").assertIsDisplayed()
         scrollTo(hasText("Blocked"))

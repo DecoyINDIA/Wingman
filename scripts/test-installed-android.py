@@ -154,7 +154,7 @@ try:
                 if hierarchy.returncode == 0:
                     (args.output / "first-launch.xml").write_text(hierarchy.stdout)
                     root = ET.fromstring(hierarchy.stdout)
-                    ready = any(" ".join(node.attrib.get("text", "").split()) == "One companion. On your terms." for node in root.iter("node"))
+                    ready = any(" ".join(node.attrib.get("text", "").split()) == "Who will be at your side?" for node in root.iter("node"))
                     if ready:
                         break
         except (subprocess.TimeoutExpired, ET.ParseError):

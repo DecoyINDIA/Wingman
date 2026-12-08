@@ -126,3 +126,49 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 - Fix, with no advisory suppressed: `cargo update -p serde_json -p pin-project-lite` moved them to 1.0.157 and 0.2.19 and changed nothing else in `Cargo.lock`. `docs/DEPENDENCIES.md` updated. Local run (Windows 11, toolchain 1.100.1; not CI evidence): `cargo test --locked --workspace --lib --bins --tests` 57 passed, 0 failed, 12 ignored; `cargo audit --deny warnings` reported no vulnerabilities or warnings against 1,626 advisories.
 - Because `Cargo.lock` is covered, the `rust-workspace-tests` evidence-map entry was demoted from `Tested` to `Planned` (run `46797465273` no longer covers the current files). It can return to `Tested` only by citing a green CI run of the new commit.
 - Remote CI run `47829852947` on `0e774913b59ade15c7b441b02e133db5fc679dac` concluded `success` for all five jobs (`rust`, `android`, `android-runtime (26)`, `android-runtime (36)`, `cloud-container`). `android-runtime (36)` first failed at the harness's final `adb shell pm clear` (exit 1) after the journey ran, with no Android source change, and passed on a rerun of the failed job alone; it is treated as an emulator flake, not fixed. `rust-workspace-tests` returned to `Tested`, citing that run, after `git diff --quiet` confirmed the covered files are unchanged since `0e77491`.
+
+## 2026-12-08 — Quiet Intelligence redesign (Android UI)
+
+- **Implemented** on branch `SJ/recursing-engelbart-a253ed`:
+  - a full Compose UI and brand redesign. The design system is in [design/DESIGN.md](design/DESIGN.md) and the review record is in [reviews/QUIET_INTELLIGENCE_REDESIGN.md](reviews/QUIET_INTELLIGENCE_REDESIGN.md).
+  - The violet kit and PNG marks are replaced by vector "pair" marks.
+  - The tabs are now Companion, Memory, Reminders and Activity, and Settings is a pushed screen.
+  - `WingmanViewModel`, core, FFI and Rust code are unchanged, so Rust checks were not rerun.
+- Environment: Windows 11, Microsoft JDK 21.0.11, Android SDK 36 with the local AAPT2 override.
+- `gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest -PskipNativeBuild=true -Pandroid.aapt2FromMavenOverride=C:/Android/build-tools/36.0.0/aapt2.exe -x :app:verifyNative` passed.
+  - 4 JVM tests passed.
+  - Lint had 0 errors. The remaining warnings are pre-existing dependency and target-version notices.
+  - This change fixed four new lint warnings: launcher icons merged into `mipmap-anydpi` with monochrome, `LocalWindowInfo` instead of `Configuration.screenWidthDp`, and the unused drawable removed.
+  - Debug APK SHA-256: `08c64b0319e6566786598e06ad69defc56e3e5bfa5f8412ed54db45f79bd250c`.
+- **Limitation:** the native libraries were reused from an earlier CI artifact and not rebuilt.
+  - Packaged hashes: arm64 `7851d728…37f6` and x86-64 `8d99752e…7c`.
+  - `verifyNative` was skipped. Commit `6194f3c` later changed `Cargo.lock` (sha2), so these libraries may not match current Rust source byte for byte.
+  - This build is a UI test build, not a release candidate.
+- **Tested** on emulator `sh_test`, API 34 x86-64 (`UE1A.230829.050`), with:
+  - `python scripts/test-installed-android.py --artifact-dir apps/android/app/build/outputs/apk --output artifacts/redesign-instrumentation --serial emulator-5554`. Light mode: 8 foundation tests (including `ReminderBrandTest`), the full `CompanionJourneyTest` and the cleared first-launch check all passed.
+  - The same command with `cmd uimode night yes` and output `artifacts/redesign-instrumentation-dark`. Dark mode: all passed.
+  - The journey and first-launch anchors were updated for the new copy: "Who will be at your side?", the Reminders and Companion tabs, the "Conversation history" control and the Activity description.
+- Contrast was computed from the palette hex values. All text pairs are at least 4.5:1, with the figures in DESIGN.md. The light and dark captures were inspected visually.
+- **Independent review:** a Claude Sonnet agent (a different model from the author) reviewed the diff statically with the screenshots and logs. Its verdict was approve with fixes, with no behavioural regression. All its major findings were fixed before the final test run listed above. This is not owner approval.
+- **Not verified:**
+  - font scale above 1.0
+  - tablet or rail layout
+  - TalkBack
+  - the conversation transcript and streaming with a live provider, because no credentials were supplied
+  - Attending motion on screen
+  - physical devices
+  - themed monochrome icon rendering
+- Mobbin was unavailable because the connector was not authenticated.
+- No release, tag or signing change was made.
+- Follow-up to the PR #5 CI run:
+  - **Rust audit fix:** `cargo audit` failed on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (serde_json 1.0.154, published 2026-12-06) and on a yanked pin-project-lite 0.2.18. Ran `cargo update -p serde_json --precise 1.0.157` and `cargo update -p pin-project-lite` (to 0.2.19). Afterwards `cargo audit` was clean, and `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -D warnings` and `cargo test --locked --workspace --lib --bins --tests` all passed locally.
+  - **Journey test failure:** on CI's 320x640 emulators the journey could not find "Connect a provider", because the Companion Today list was lazy and opened at its top, leaving the action uncomposed below the fold. Today is now a short scrolling column that opens at its end, so the greeting and its action are visible first on short screens.
+  - **Small-screen run:** the same installed-test command passed on the local emulator set to 640x1280 at 320 dpi (320x640 dp). That run produced 8 foundation tests, the full journey and first launch.
+  - **Limitations:** screenshots taken after the relaunch in that resized run are black frames. The semantic dumps confirm the asserted content. I did not reproduce the original failure locally before the fix.
+- Merged `origin/main` at `5741e85` (I1 planning and evidence checks) into the branch.
+  - **Ledger conflict:** both branches appended to the ledger. I kept both sections in date order.
+  - **Cargo.lock:** `main` had made the same serde_json and pin-project-lite update, so the lockfile merged cleanly.
+  - **Evidence map:** the Android redesign changes files covered by `android-app-ci` in `releases/evidence_map.json`, which made that entry stale. Following the map's own rule, it is demoted to `Planned` with no digest. It can return to `Tested` only by citing a green CI run of this branch's commit.
+  - **Local checks** (not CI evidence):
+    - `python scripts/evidence_map.py --check --strict` reports 3 entries, 0 stale.
+    - `python -m unittest discover -s tests/release -p "test_*.py"` ran 54 tests with 2 failures. Both are the Windows-only failures `main` already records (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`).

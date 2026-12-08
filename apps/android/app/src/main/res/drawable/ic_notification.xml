@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- The pair: your stone, and the companion's at its shoulder. Master: docs/design/wingman-mark.svg -->
+    <group android:translateX="0" android:translateY="0" android:scaleX="1" android:scaleY="1">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M9.4,4.2C13.6,4.2 16.2,7.3 16.2,11.6C16.2,16.2 13.4,19.8 9.2,19.8C5.2,19.8 2.6,16.8 2.6,12.6C2.6,7.8 5.4,4.2 9.4,4.2Z" />
+        <group android:translateX="19.2" android:translateY="14.8" android:rotation="12">
+            <path android:fillColor="#FFFFFFFF"
+                android:pathData="M-2.6,0a2.6,4 0,1 0,5.2 0a2.6,4 0,1 0,-5.2 0Z" />
+        </group>
+    </group>
+</vector>

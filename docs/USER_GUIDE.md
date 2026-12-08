@@ -14,11 +14,11 @@ adb -s YOUR_TEST_DEVICE_SERIAL install -r app-debug.apk
 
 An upgrade requires the same application ID and signing certificate. Debug certificates can differ between build machines. If Android reports a signature mismatch, do not uninstall an existing copy containing data you need: export that data first. Import/restore is not implemented, so an export is a readable record rather than an automated migration. The automated emulator test helper clears test data and refuses physical devices; it is not an installer for a personal phone.
 
-Open Wingman, enter your companion's name and communication style, optionally add permanent instructions, then choose **Create my companion**. The page scrolls on smaller screens. No Wingman account is required. Identity, manually saved memories and local reminders work without an AI connection.
+Open Wingman, enter your companion’s name, choose how it should talk with you (or describe it in your own words), optionally add standing instructions, then choose **Create my companion**. The page scrolls on smaller screens. No Wingman account is required. Identity, manually saved memories and local reminders work without an AI connection.
 
 ## Connect an AI provider
 
-Open **Settings → AI connection**. The currently enabled generation route is OpenRouter, restricted to models whose live catalog lists zero prices. A free model is not guaranteed to be available or have remaining quota. Other provider support remains subject to the [gateway policy](API_PROVIDERS.md).
+Open **Settings** (the sliders glyph at the top of any tab) and go to **AI provider**, or choose **Connect a provider** on the Companion tab. The currently enabled generation route is OpenRouter, restricted to models whose live catalog lists zero prices. A free model is not guaranteed to be available or have remaining quota. Other provider support remains subject to the [gateway policy](API_PROVIDERS.md).
 
 1. Enter your own OpenRouter API key in the app. Do not put the key in a GitHub issue, source file, screenshot or chat transcript.
 2. Read the sharing explanation and enable **I understand what is shared**. Discovery sends the credential to the selected endpoint. Conversation additionally sends the selected conversation context and allowed memories to the router and model provider.
@@ -40,7 +40,7 @@ Deleting a memory removes its local searchable record. It cannot erase an export
 
 ## Schedule reminders
 
-Open **Tasks** and enter a supported request, for example:
+Open **Reminders** and enter a supported request, for example:
 
 - `Remind me in 10 minutes to stretch`
 - `Remind me in 2 hours to review the proposal`
@@ -48,7 +48,7 @@ Open **Tasks** and enter a supported request, for example:
 
 Choose **Review reminder**, inspect the interpreted text, next occurrence and time zone, then choose **Save reminder**. The current grammar supports one-time relative and daily reminders. It does not perform research, monitor websites, send messages or create weekly/conditional workflows. Unsupported requests return an error instead of an invented schedule.
 
-Use **Pause**, **Resume** or **Cancel reminder** on an existing task. **Check due** asks the local engine to process currently due reminders. Activity records completed outcomes. Cancellation stops future occurrences and preserves past activity.
+Use **Pause**, **Resume** or **Cancel reminder** on an existing reminder. **Check now** asks the local engine to process currently due reminders. Activity records completed outcomes. Cancellation stops future occurrences and preserves past activity.
 
 Enable **Settings → Reminder notifications** and allow Android notifications when prompted. Notification preferences control quiet hours, daily limit and IANA time zone; `Asia/Kolkata` is one valid example. Equal quiet-hour endpoints turn quiet hours off. Existing schedules retain the time zone used when they were created. A daily limit of zero prevents alerts.
 

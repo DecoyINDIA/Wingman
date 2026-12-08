@@ -20,19 +20,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     env:
+      # Override the repo-root rust-toolchain.toml pin (1.100.1 + Android targets).
+      RUSTUP_TOOLCHAIN: nightly
       SECONDS_PER_TARGET: ${{ github.event.inputs.seconds_per_target || '300' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable source, toolchain pinned below
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # nightly is required by cargo-fuzz (sanitizers)
         with:
           toolchain: nightly
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: fuzz
       - name: Install cargo-fuzz
-        run: cargo install cargo-fuzz --version 0.13.1 --locked
+        run: cargo +nightly install cargo-fuzz --version 0.13.1 --locked
+      # No fuzz/Cargo.lock is committed: dependency resolution floats on purpose
+      # for the soak, so a failure can come from dependency drift.
       - name: Run bounded fuzz soak
         working-directory: fuzz
         run: |

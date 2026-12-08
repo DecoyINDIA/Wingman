@@ -133,7 +133,7 @@ def source_path_check(path: Path, recipe: dict) -> None:
         # '/' is not a distinguishable source prefix (standalone SDK/NDK installs
         # must never turn this guard into a scan for every slash in a library).
         stripped = root.rstrip("/\\")
-        if not stripped:
+        if not stripped or (len(stripped) == 2 and stripped[0].isalpha() and stripped[1] == ":"):  # bare / or drive root
             continue
         # Match native (e.g. Windows backslash) and POSIX spellings of the root.
         spellings = {stripped, stripped.replace("\\", "/")}

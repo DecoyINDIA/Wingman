@@ -56,6 +56,18 @@ class NativeRecipeContracts(unittest.TestCase):
         with self.assertRaises(SystemExit):
             native.source_path_check(binary, recipe)
 
+    def test_backslash_and_drive_roots_are_detected_or_skipped(self):
+        recipe = self.recipe()
+        recipe["roots"]["cargo"] = "C:\\ws\\cargo"
+        binary = self.root / "win.so"
+        for payload in (b"C:\\ws\\cargo\\registry", b"C:/ws/cargo/registry"):
+            binary.write_bytes(payload)
+            with self.assertRaises(SystemExit):
+                native.source_path_check(binary, recipe)
+        recipe["roots"]["cargo"] = "C:\\"
+        binary.write_bytes(b"C:/anything C:\\anything")
+        native.source_path_check(binary, recipe)
+
     def test_recipe_tampering_and_missing_required_flags_fail(self):
         recipe = self.recipe()
         changed = copy.deepcopy(recipe)

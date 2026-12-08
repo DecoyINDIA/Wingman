@@ -1,0 +1,279 @@
+use serde_json::Value;
+use wingman_core::schedule::{
+    Trigger, day_key, local_day_bounds, propose, propose_daily_brief, propose_with_clarification,
+};
+use wingman_core::sensitive::{detect, luhn_valid, redact, redact_with_language, verhoeff_valid};
+use wingman_core::{CompanionInput, Engine, MemoryInput, Settings};
+
+struct SplitMix64(u64);
+
+impl SplitMix64 {
+    fn next_u64(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let mut z = self.0;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn next_bytes(&mut self, max_len: usize) -> Vec<u8> {
+        let len = (self.next_u64() as usize) % (max_len + 1);
+        let mut out = Vec::with_capacity(len);
+        while out.len() < len {
+            out.extend_from_slice(&self.next_u64().to_le_bytes());
+        }
+        out.truncate(len);
+        out
+    }
+
+    fn next_adversarial_text(&mut self, max_len: usize) -> String {
+        const ALPHABET: &[&str] = &[
+            "a",
+            "0",
+            "9",
+            " ",
+            "\n",
+            "\r",
+            "\t",
+            "\0",
+            "ः",
+            "१",
+            "५",
+            "०",
+            "कल",
+            "परसों",
+            "सुबह",
+            "बजे",
+            "साढ़े",
+            "पौने",
+            "सवा",
+            "हर",
+            "रोज़",
+            "kal",
+            "baje",
+            "OTP",
+            "UPI",
+            "PIN",
+            "IFSC",
+            "SBIN0001234",
+            "ABCDE1234F",
+            "🪽",
+            "\u{200d}",
+            "{",
+            "}",
+            "\"",
+            "\\",
+            "-",
+            ":",
+        ];
+        let count = (self.next_u64() as usize) % (max_len + 1);
+        let mut s = String::new();
+        for _ in 0..count {
+            let idx = (self.next_u64() as usize) % ALPHABET.len();
+            s.push_str(ALPHABET[idx]);
+        }
+        s
+    }
+}
+
+#[test]
+fn fuzz_smoke_schedule_grammar_survives_adversarial_and_seeded_corpus() {
+    let curated = [
+        "",
+        "   ",
+        "\0\0\0",
+        "kal",
+        "parso shaam",
+        "saade 13 baje",
+        "paune 0 baje",
+        "sava 25 baje",
+        "har mahine 99 tarikh ko",
+        "har 0 din mein",
+        "har 99999999999999999999 din mein",
+        "every 0 days at 99:99",
+        "every month on day 31 at 23:59",
+        "कल सुबह ९९ बजे याद दिलाना",
+        "हर सोमवार रात १२:३० बजे",
+        &"kal subah 8 baje ".repeat(200),
+    ];
+
+    let timezones = [
+        "Asia/Kolkata",
+        "UTC",
+        "Invalid/Zone",
+        "",
+        "\0",
+        "Mars/Phobos",
+    ];
+    let timestamps = [
+        0_i64,
+        1_730_000_000,
+        -1_730_000_000,
+        i64::MIN / 2,
+        i64::MAX / 2,
+    ];
+
+    for text in curated {
+        for tz in timezones {
+            for &ts in &timestamps {
+                let _ = propose(text, tz, ts);
+                let _ = propose_with_clarification(text, tz, ts);
+                let _ = day_key(ts, tz);
+                let _ = local_day_bounds(ts, tz);
+            }
+        }
+    }
+
+    let mut rng = SplitMix64(0x51a7_2026_u64);
+    for _ in 0..500 {
+        let text = rng.next_adversarial_text(24);
+        let tz = timezones[(rng.next_u64() as usize) % timezones.len()];
+        let ts = timestamps[(rng.next_u64() as usize) % timestamps.len()];
+        let _ = propose(&text, tz, ts);
+        let _ = propose_with_clarification(&text, tz, ts);
+        let _ = propose_daily_brief(tz, (rng.next_u64() % 2000) as u16, ts);
+
+        let raw = rng.next_bytes(128);
+        let lossy = String::from_utf8_lossy(&raw);
+        let _ = propose(&lossy, "Asia/Kolkata", 1_730_000_000);
+        if let Ok(trigger) = serde_json::from_slice::<Trigger>(&raw) {
+            let _ = trigger.next_after(ts, tz);
+        }
+    }
+
+    // Invalid trigger bounds must return Err rather than panicking.
+    let bad_triggers = [
+        Trigger::Weekly {
+            weekday: 0,
+            hour: 8,
+            minute: 0,
+            end_at: None,
+            remaining_runs: None,
+        },
+        Trigger::MonthlyOnDay {
+            day: 32,
+            hour: 8,
+            minute: 0,
+            end_at: None,
+            remaining_runs: None,
+        },
+        Trigger::EveryNDays {
+            interval_days: 0,
+            anchor_at: 1_730_000_000,
+            hour: 8,
+            minute: 0,
+            end_at: None,
+            remaining_runs: None,
+        },
+        Trigger::Daily {
+            hour: 25,
+            minute: 99,
+        },
+    ];
+    for t in bad_triggers {
+        assert!(t.next_after(1_730_000_000, "Asia/Kolkata").is_err());
+    }
+}
+
+#[test]
+fn fuzz_smoke_sensitive_detector_enforces_bounds_and_redaction_invariants() {
+    let curated = [
+        "",
+        "\0",
+        "मेरा आधार 9999 9999 9999 और ओटीपी 123456 है",
+        "PAN ABCDE1234F card 4111-1111-1111-1111 IFSC SBIN0001234 a/c 123456789012",
+        "UPI PIN 4321 मत बताना OTP 987654",
+        "Devanagari digits १२३४५६७८९०१२",
+        "Wings 🪽 emoji boundary 4111111111111111 🪽",
+        &"0".repeat(2048),
+    ];
+
+    let mut rng = SplitMix64(0x9e37_f00d_u64);
+    let mut inputs: Vec<String> = curated.iter().map(|s| (*s).to_string()).collect();
+    for _ in 0..500 {
+        inputs.push(rng.next_adversarial_text(32));
+        let raw = rng.next_bytes(160);
+        inputs.push(String::from_utf8_lossy(&raw).into_owned());
+    }
+
+    for text in &inputs {
+        let matches = detect(text);
+        let mut prev_end = 0usize;
+        for m in &matches {
+            assert!(m.start < m.end);
+            assert!(m.end <= text.len());
+            assert!(m.start >= prev_end);
+            assert!(text.is_char_boundary(m.start));
+            assert!(text.is_char_boundary(m.end));
+            prev_end = m.end;
+        }
+
+        let res_default = redact(text);
+        assert_eq!(res_default.matches, matches);
+
+        for lang in ["en", "hi", "hinglish", "other"] {
+            let res = redact_with_language(text, lang);
+            let dbg = format!("{res:?}");
+            for m in &res.matches {
+                let raw = &text[m.start..m.end];
+                if raw.len() >= 4 {
+                    assert!(
+                        !dbg.contains(raw),
+                        "Debug output must never retain raw sensitive span"
+                    );
+                    if let Some(notice) = &res.notice {
+                        assert!(
+                            !notice.contains(raw),
+                            "Notice must never retain raw sensitive span"
+                        );
+                    }
+                }
+            }
+        }
+
+        let _ = verhoeff_valid(text);
+        let _ = luhn_valid(text);
+    }
+}
+
+#[test]
+fn fuzz_smoke_ffi_json_models_and_engine_validation() {
+    let mut engine = Engine::open(":memory:").unwrap();
+    let mut rng = SplitMix64(0xdead_beef_1234_u64);
+
+    let malformed_json_cases: &[&[u8]] = &[
+        b"",
+        b"{",
+        b"null",
+        b"[]",
+        b"{\"name\":\"\\u0000\"}",
+        b"{\"brief_time_minutes\":99999}",
+        b"{\"kind\":\"daily\",\"hour\":255,\"minute\":255}",
+        b"{\"timezone\":\"Invalid/Zone\",\"brief_enabled\":true}",
+        &[0xff, 0xfe, 0xfd, 0x00, b'{'],
+    ];
+
+    for &raw in malformed_json_cases {
+        let _ = serde_json::from_slice::<Value>(raw);
+        let _ = serde_json::from_slice::<CompanionInput>(raw);
+        let _ = serde_json::from_slice::<MemoryInput>(raw);
+        if let Ok(settings) = serde_json::from_slice::<Settings>(raw) {
+            let _ = engine.save_settings(settings);
+        }
+        if let Ok(comp) = serde_json::from_slice::<CompanionInput>(raw) {
+            let _ = engine.save_companion(comp);
+        }
+        if let Ok(mem) = serde_json::from_slice::<MemoryInput>(raw) {
+            let _ = engine.save_memory(mem);
+        }
+    }
+
+    for _ in 0..400 {
+        let raw = rng.next_bytes(256);
+        let _ = serde_json::from_slice::<Value>(&raw);
+        let _ = serde_json::from_slice::<CompanionInput>(&raw);
+        let _ = serde_json::from_slice::<MemoryInput>(&raw);
+        let _ = serde_json::from_slice::<Settings>(&raw);
+        let _ = serde_json::from_slice::<wingman_core::schedule::TaskProposal>(&raw);
+    }
+}

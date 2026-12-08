@@ -35,4 +35,9 @@ object NativeCore {
     @JvmStatic external fun nativeSend(path: String, configJson: String, conversationId: String, prompt: String): String
     @JvmStatic external fun nativePoll(handle: String): String
     @JvmStatic external fun nativeCancel(handle: String): String
+    @JvmStatic external fun nativeScamCheck(text: String, language: String): String
+    @JvmStatic external fun nativeNeedsYouQueue(path: String): String
+    @JvmStatic external fun nativeAcceptTask(path: String, id: String): String
+    @JvmStatic external fun nativeReopenTask(path: String, id: String, note: String): String
+    @JvmStatic external fun nativeCheckActionPolicy(requestJson: String): String
 }

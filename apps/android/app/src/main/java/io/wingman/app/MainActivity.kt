@@ -1,5 +1,6 @@
 package io.wingman.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -51,14 +52,48 @@ private val destinations: List<NavDestination> = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+    private var incomingSharedText by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        incomingSharedText = extractSharedText(intent)
         enableEdgeToEdge()
-        setContent { WingmanTheme { WingmanRoot(intent.getStringExtra("open_screen")) } }
+        setContent {
+            WingmanTheme {
+                WingmanRoot(
+                    initialScreen = intent.getStringExtra("open_screen"),
+                    incomingSharedText = incomingSharedText,
+                    onConsumeSharedText = { incomingSharedText = null }
+                )
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        extractSharedText(intent)?.let { incomingSharedText = it }
+    }
+
+    private fun extractSharedText(intent: Intent?): String? {
+        if (intent?.action != Intent.ACTION_SEND) return null
+        val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
+        val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)?.trim().orEmpty()
+        return when {
+            text.isNotEmpty() && subject.isNotEmpty() && !text.contains(subject) -> "$subject\n$text"
+            text.isNotEmpty() -> text
+            subject.isNotEmpty() -> subject
+            else -> null
+        }
     }
 }
 
-@Composable private fun WingmanRoot(initialScreen: String?, vm: WingmanViewModel = viewModel()) {
+@Composable private fun WingmanRoot(
+    initialScreen: String?,
+    incomingSharedText: String? = null,
+    onConsumeSharedText: () -> Unit = {},
+    vm: WingmanViewModel = viewModel()
+) {
     val state by vm.ui.collectAsStateWithLifecycle()
     ProvideWingmanLanguage(state.uiLanguage) {
         val palette = Wingman.palette
@@ -81,6 +116,12 @@ class MainActivity : ComponentActivity() {
         var snackbarHeightPx by remember { mutableIntStateOf(0) }
         val snackbarClearance = with(LocalDensity.current) { snackbarHeightPx.toDp() }
         LaunchedEffect(state.notice) { state.notice?.let { snackbar.showSnackbar(it); vm.clearNotice() } }
+        LaunchedEffect(incomingSharedText) {
+            incomingSharedText?.let {
+                vm.receiveSharedText(it)
+                onConsumeSharedText()
+            }
+        }
         LaunchedEffect(state.openSettingsAfterCreate) {
             if (state.openSettingsAfterCreate) {
                 returnFromSettings = "Companion"
@@ -142,7 +183,8 @@ class MainActivity : ComponentActivity() {
                                 }
                                 "Welcome" -> WelcomeScreen(state, vm)
                                 "Companion" -> CompanionScreen(state, vm, onSettings = openSettings,
-                                    onReminders = { select("Reminders") }, onMemory = { select("Memory") })
+                                    onReminders = { select("Reminders") }, onMemory = { select("Memory") },
+                                    onReminderHealth = openReminderHealth)
                                 "Memory" -> MemoryScreen(state, vm, snackbarClearance, onSettings = openSettings)
                                 "Reminders" -> RemindersScreen(state, vm, onSettings = openSettings, onReminderHealth = openReminderHealth)
                                 "Activity" -> ActivityScreen(state, onSettings = openSettings)
@@ -153,6 +195,23 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+        }
+        state.sharedText?.let { shared ->
+            ShareTargetSheet(
+                sharedText = shared,
+                companionCreated = created,
+                busy = state.busy,
+                scamChecking = state.scamChecking,
+                scamResult = state.scamCheckResult,
+                reminderProposal = state.shareReminderProposal,
+                error = state.shareError,
+                onDismiss = vm::dismissShareTarget,
+                onSaveAsMemory = vm::saveSharedAsMemory,
+                onProposeReminder = vm::proposeSharedReminder,
+                onConfirmReminder = vm::confirmSharedReminder,
+                onClearReminderProposal = vm::clearShareReminderProposal,
+                onScamCheck = vm::runScamCheck
+            )
         }
     }
 }

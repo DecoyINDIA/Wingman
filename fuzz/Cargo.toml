@@ -1,0 +1,45 @@
+[package]
+name = "wingman-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+serde_json = "1.0.145"
+wingman-core = { path = "../crates/wingman-core" }
+wingman-ffi = { path = "../crates/wingman-ffi" }
+wingman-providers = { path = "../crates/wingman-providers" }
+
+[[bin]]
+name = "fuzz_ffi_json"
+path = "fuzz_targets/fuzz_ffi_json.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_sse"
+path = "fuzz_targets/fuzz_sse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_schedule"
+path = "fuzz_targets/fuzz_schedule.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "fuzz_sensitive"
+path = "fuzz_targets/fuzz_sensitive.rs"
+test = false
+doc = false
+bench = false

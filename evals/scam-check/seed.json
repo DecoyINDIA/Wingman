@@ -1,0 +1,1546 @@
+{
+  "version": 1,
+  "description": "Balanced synthetic scam-check v0 seed dataset across English, Hindi, and Hinglish.",
+  "items": [
+    {
+      "id": "scam-001",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Urgent: Your SBI bank account will be blocked tonight. Update KYC immediately at http://sbi-kyc-update.xyz"
+    },
+    {
+      "id": "scam-002",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Dear customer, your PAN card is expired and your HDFC account is suspended. Click bit.ly/hdfc-pan-fix to verify."
+    },
+    {
+      "id": "scam-003",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Alert: Your electricity power connection will be disconnected tonight at 9 PM unless bill & KYC updated at http://bijli-pay.top"
+    },
+    {
+      "id": "scam-004",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Your SIM card will be deactivated within 24 hours due to incomplete e-KYC. Call helpline 9876500001 immediately."
+    },
+    {
+      "id": "scam-005",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "ICICI NetBanking frozen due to pending Aadhaar PAN link. Verify now on http://icici-verify-pan.click"
+    },
+    {
+      "id": "scam-006",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "जरूरी सूचना: आपका SBI बैंक खाता आज रात बंद हो जाएगा। तुरंत केवाईसी अपडेट करें http://sbi-kyc.xyz पर।"
+    },
+    {
+      "id": "scam-007",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "चेतावनी: आपका पैन कार्ड समाप्त हो गया है, खाता सस्पेंड होने से बचाने के लिए अभी लिंक पर क्लिक करें bit.ly/pan-kyc-in"
+    },
+    {
+      "id": "scam-008",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "आपका बिजली कनेक्शन आज रात 9 बजे कट जाएगा। तुरंत केवाईसी अपडेट करें http://power-bill-kyc.top"
+    },
+    {
+      "id": "scam-009",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "आपका सिम कार्ड 24 घंटे में बंद हो जाएगा। केवाईसी सत्यापित करने के लिए तुरंत इस लिंक पर जाएं http://sim-ekyc.icu"
+    },
+    {
+      "id": "scam-010",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "ग्राहक ध्यान दें, आपका बैंक खाता निलंबित कर दिया गया है। आधार अपडेट करने के लिए अभी क्लिक करें http://bank-aadhar.xyz"
+    },
+    {
+      "id": "scam-011",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Urgent: Aapka SBI bank account aaj raat block ho jayega. Turant KYC update kare bit.ly/sbi-kyc-now par."
+    },
+    {
+      "id": "scam-012",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Alert: Aapka PAN card link nahi hua toh HDFC account suspend ho jayega. Verify now at http://hdfc-rekyc.xyz"
+    },
+    {
+      "id": "scam-013",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Aapka bijli connection aaj raat kat jayega kyunki KYC pending hai. Update karne ke liye click kare http://bijli-kyc.top"
+    },
+    {
+      "id": "scam-014",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Airtel SIM 24 hours mein deactivate ho jayegi. Complete eKYC immediately on bit.ly/sim-ekyc-help"
+    },
+    {
+      "id": "scam-015",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "kyc_bank_block",
+      "text": "Axis bank netbanking block ho gaya hai, turant verify karne ke liye link open kare http://axis-kyc.click"
+    },
+    {
+      "id": "scam-016",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Hi, I accidentally sent my bank verification code to your number. Please share the 6 digit code right now."
+    },
+    {
+      "id": "scam-017",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "To cancel the unauthorized Rs 14,999 debit from your card, tell me the OTP you just received."
+    },
+    {
+      "id": "scam-018",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Your cashback voucher is ready. Forward the OTP from SMS to claim your reward immediately."
+    },
+    {
+      "id": "scam-019",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Bank support calling: please provide your ATM PIN and CVV along with the OTP to unblock your debit card."
+    },
+    {
+      "id": "scam-020",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Wrong number issue: please send me the 4 digit code you received for WhatsApp verification."
+    },
+    {
+      "id": "scam-021",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "नमस्ते, गलती से मेरा बैंक ओटीपी आपके नंबर पर चला गया है। कृपया अभी ओटीपी बताएं।"
+    },
+    {
+      "id": "scam-022",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "आपके कार्ड से 12,000 रुपये कटने वाले हैं, इसे रोकने के लिए तुरंत प्राप्त ओटीपी साझा करें।"
+    },
+    {
+      "id": "scam-023",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "कैशबैक क्लेम करने के लिए कृपया अपने मोबाइल पर आया 6 अंकों का ओटीपी भेजें।"
+    },
+    {
+      "id": "scam-024",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "बैंक अधिकारी बोल रहा हूं, कार्ड चालू रखने के लिए अपना एटीएम पिन और सीवीवी बताएं।"
+    },
+    {
+      "id": "scam-025",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "व्हाट्सएप वेरिफिकेशन कोड गलती से आपके पास आ गया है, कृपया वह कोड भेजें।"
+    },
+    {
+      "id": "scam-026",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Bhai galti se mera OTP tumhare number par aa gaya hai, please abhi OTP batao."
+    },
+    {
+      "id": "scam-027",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Aapke credit card se Rs 9,500 katne wale hain, cancel karne ke liye OTP bhejo turant."
+    },
+    {
+      "id": "scam-028",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Refund process karne ke liye jo 6 digit verification code aaya hai woh share kare."
+    },
+    {
+      "id": "scam-029",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "otp_request",
+      "text": "Bank customer care se bol raha hoon, card unblock ke liye apna CVV aur OTP bataiye."
+    },
+    {
+      "id": "scam-030",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "Mumbai Crime Branch notice: a FedEx parcel in your Aadhaar name contains illegal drugs and fake passports. Stay on Skype video call under digital arrest."
+    },
+    {
+      "id": "scam-031",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "CBI Narcotics department: arrest warrant issued against you for money laundering. Do not disconnect WhatsApp video call and transfer funds to RBI verification account."
+    },
+    {
+      "id": "scam-032",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "TRAI & Delhi Police Cyber Crime alert: FIR registered against your SIM for illegal activity. Join video call for online interrogation."
+    },
+    {
+      "id": "scam-033",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "Customs Department: your DHL consignment containing MDMA is seized. Pay clearance amount or face immediate arrest warrant."
+    },
+    {
+      "id": "scam-034",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "Enforcement Directorate notice: your Aadhaar is misused in hawala case. You are under digital arrest until clearance certificate is issued."
+    },
+    {
+      "id": "scam-035",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "सीबीआई और मुंबई पुलिस की सूचना: आपके आधार से भेजे गए पार्सल में ड्रग्स मिले हैं। आप डिजिटल अरेस्ट में हैं, वीडियो कॉल बंद न करें।"
+    },
+    {
+      "id": "scam-036",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "नारकोटिक्स विभाग (NCB): आपके नाम से गिरफ्तारी वारंट जारी हुआ है। एफआईआर से बचने के लिए तुरंत स्काइप वीडियो कॉल पर आएं।"
+    },
+    {
+      "id": "scam-037",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "दिल्ली साइबर पुलिस: आपके सिम कार्ड पर मनी लॉन्ड्रिंग का केस दर्ज है। जमानत और खाता सत्यापन के लिए तुरंत राशि जमा करें।"
+    },
+    {
+      "id": "scam-038",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "कस्टम विभाग: आपके अवैध पार्सल में पासपोर्ट और ड्रग्स पकड़े गए हैं, कानूनी कार्रवाई से बचने के लिए अभी संपर्क करें।"
+    },
+    {
+      "id": "scam-039",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "ट्राई और क्राइम ब्रांच: आप पर डिजिटल अरेस्ट वारंट है, किसी को न बताएं और वीडियो कॉल पर बने रहें।"
+    },
+    {
+      "id": "scam-040",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "FedEx parcel mein aapke Aadhaar par drugs aur MDMA mila hai. Mumbai Crime Branch ne arrest warrant nikala hai, Skype video call par aaiye."
+    },
+    {
+      "id": "scam-041",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "CBI officer bol raha hoon: aap digital arrest mein hain, money laundering FIR hatane ke liye RBI verification account mein transfer kare."
+    },
+    {
+      "id": "scam-042",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "TRAI aur Cyber Police notice: aapke number par illegal case registered hai, video call disconnect mat karna warna giraftari hogi."
+    },
+    {
+      "id": "scam-043",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "digital_arrest",
+      "text": "NCB Customs alert: aapka DHL parcel seize hua hai, warrant cancel karne ke liye turant video call par verify kare."
+    },
+    {
+      "id": "scam-044",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "India Post: Your parcel could not be delivered because your address is incomplete. Update your address and pay Rs 25 redelivery fee at http://post-track.xyz"
+    },
+    {
+      "id": "scam-045",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "BlueDart Express: Your shipment is on hold at warehouse due to unpaid customs fee of Rs 49. Click bit.ly/bluedart-fee to release."
+    },
+    {
+      "id": "scam-046",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "DTDC Courier: Package delivery failed twice. Pay ₹20 redelivery charge at http://dtdc-redeliver.top within 12 hours."
+    },
+    {
+      "id": "scam-047",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "Speed Post alert: Consignment stuck at customs. Update address and pay customs duty ₹150 on http://speedpost-clearance.click"
+    },
+    {
+      "id": "scam-048",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "Delhivery: Your package is held at warehouse. Click http://delhivery-addr.icu to confirm address and pay ₹30 charge."
+    },
+    {
+      "id": "scam-049",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "इंडिया पोस्ट: पता अधूरा होने से आपका पार्सल डिलीवर नहीं हो सका। पता अपडेट करने और ₹25 शुल्क जमा करने के लिए क्लिक करें http://post-in.xyz"
+    },
+    {
+      "id": "scam-050",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "कूरियर सूचना: आपका पार्सल वेयरहाउस में रुका है। कस्टम शुल्क ₹45 का भुगतान करें http://courier-fee.top पर।"
+    },
+    {
+      "id": "scam-051",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "स्पीड पोस्ट: आपका शिपमेंट डिलीवरी के लिए फंसा है, तुरंत ₹30 डिलीवरी शुल्क भरें bit.ly/sp-fee-in"
+    },
+    {
+      "id": "scam-052",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "ब्लूडार्ट कूरियर: अधूरे पते के कारण पैकेज होल्ड पर है। अभी पता अपडेट कर ₹20 चार्ज जमा करें http://bd-parcel.click"
+    },
+    {
+      "id": "scam-053",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "डाक विभाग अलर्ट: आपका पार्सल कस्टम में रुका है, कस्टम शुल्क ₹100 जमा करने के लिए लिंक खोलें http://dak-custom.xyz"
+    },
+    {
+      "id": "scam-054",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "India Post: Aapka parcel warehouse mein ruka hai kyunki address incomplete hai. Rs 25 redelivery fee pay kare http://post-update.xyz"
+    },
+    {
+      "id": "scam-055",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "BlueDart parcel on hold: customs duty ₹49 pay karke shipment release kare bit.ly/bd-customs"
+    },
+    {
+      "id": "scam-056",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "Speed Post package delivery fail ho gayi hai, address update aur ₹20 charge ke liye click kare http://sp-track.top"
+    },
+    {
+      "id": "scam-057",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "parcel_courier",
+      "text": "DTDC courier alert: aapka consignment ruka hai, ₹35 clearance fee jama kare http://dtdc-pay.icu"
+    },
+    {
+      "id": "scam-058",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Congratulations! You have won ₹25 lakh in the KBC WhatsApp lucky draw! Contact WhatsApp +91-9000011111 and pay Rs 2,500 processing fee to claim."
+    },
+    {
+      "id": "scam-059",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Jackpot Winner: Your mobile number won a bumper prize of Rs 15 lakh! Click bit.ly/claim-prize-in and submit bank details."
+    },
+    {
+      "id": "scam-060",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Your bank reward points worth ₹9,800 are expiring today! Tap http://reward-claim-now.xyz to redeem immediately."
+    },
+    {
+      "id": "scam-061",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Spin and Win lucky draw: You won an iPhone 16 Pro! Pay Rs 999 courier & GST charge on http://spin-winner.top to claim."
+    },
+    {
+      "id": "scam-062",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "WhatsApp Lottery Department: Congratulations you won Rs 50 lakh! Send processing fee and Aadhaar to claim your prize money."
+    },
+    {
+      "id": "scam-063",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "बधाई हो! केबीसी व्हाट्सएप लकी ड्रॉ में आपने 25 लाख रुपये की लॉटरी जीती है! इनाम क्लेम करने के लिए व्हाट्सएप पर संपर्क करें और ₹2,100 प्रोसेसिंग फीस भरें।"
+    },
+    {
+      "id": "scam-064",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "जैकपॉट विजेता: आपके नंबर पर ₹15 लाख का बंपर इनाम निकला है! इनाम पाने के लिए अभी इस लिंक पर क्लिक करें bit.ly/inam-claim"
+    },
+    {
+      "id": "scam-065",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "आपके ₹8,500 के रिवॉर्ड पॉइंट आज समाप्त हो रहे हैं, तुरंत क्लेम करने के लिए लिंक खोलें http://reward-redeem.xyz"
+    },
+    {
+      "id": "scam-066",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "लकी ड्रॉ ऑफर: आपने कार जीती है! रजिस्ट्रेशन और टैक्स शुल्क भरने के लिए तुरंत व्हाट्सएप करें।"
+    },
+    {
+      "id": "scam-067",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Badhai ho! KBC WhatsApp lottery mein aap 25 lakh jeete hain. Prize claim karne ke liye Rs 2500 processing fee bhejo."
+    },
+    {
+      "id": "scam-068",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Congratulations you won ₹10 lakh lucky draw! Apna bank detail bheje aur click kare http://lucky-prize.xyz"
+    },
+    {
+      "id": "scam-069",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Aapke bank reward points ₹7,500 expire ho rahe hain, redeem karne ke liye abhi tap kare bit.ly/pts-claim"
+    },
+    {
+      "id": "scam-070",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "lottery_prize",
+      "text": "Bumper prize alert: Spin and win mein aapne Rs 5 lakh jeeta, registration fee pay karke claim kare http://bumper-win.top"
+    },
+    {
+      "id": "scam-071",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Work from home part-time job! Like YouTube videos and earn ₹3,000 daily. Join our Telegram task channel t.me/easy_task_earn"
+    },
+    {
+      "id": "scam-072",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Hiring for Google Maps review & hotel rating tasks: earn ₹250 per task, ₹5,000 per day! Message on WhatsApp wa.me/919000022222"
+    },
+    {
+      "id": "scam-073",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "VIP merchant task opportunity: complete simple prepaid task by depositing ₹1,000 and get ₹1,350 commission in 10 minutes!"
+    },
+    {
+      "id": "scam-074",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Online part time job: subscribe and earn ₹200 per task. Daily payout! Join Telegram t.me/vip_recharge_tasks"
+    },
+    {
+      "id": "scam-075",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Earn daily ₹4,500 from home with zero experience. Complete recharge tasks and earn instant bonus on Telegram."
+    },
+    {
+      "id": "scam-076",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "घर बैठे पार्ट टाइम जॉब! यूट्यूब वीडियो लाइक करके रोज़ ₹3,000 कमाएं। अभी हमारे टेलीग्राम टास्क ग्रुप से जुड़ें t.me/job_hi_earn"
+    },
+    {
+      "id": "scam-077",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "ऑनलाइन जॉब ऑफर: रोज कमाएं ₹4,000! प्रीपेड टास्क में ₹1,000 जमा करें और तुरंत ₹1,300 कमीशन पाएं।"
+    },
+    {
+      "id": "scam-078",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "गूगल मैप्स रिव्यू टास्क: हर टास्क पर ₹200 कमाएं। तुरंत काम शुरू करने के लिए टेलीग्राम पर मैसेज करें।"
+    },
+    {
+      "id": "scam-079",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "घर बैठे कमाएं ₹2,500 प्रतिदिन! वीडियो लाइक और सब्सक्राइब करके कमीशन पाएं, संपर्क करें wa.me/919000033333"
+    },
+    {
+      "id": "scam-080",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "वीआईपी टास्क जॉब: छोटे रिचार्ज टास्क पूरा करें और 30% बोनस प्रति टास्क पाएं।"
+    },
+    {
+      "id": "scam-081",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Work from home part time job: YouTube video like aur subscribe karke roz ₹3000 kamaye! Join Telegram t.me/yt_tasks"
+    },
+    {
+      "id": "scam-082",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Google Maps review job: per task ₹150 milega, daily income ₹4000. Join wa.me/919000044444"
+    },
+    {
+      "id": "scam-083",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Prepaid VIP merchant task: ₹2000 deposit karo aur 15 minute mein ₹2600 commission wapas pao!"
+    },
+    {
+      "id": "scam-084",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "job_task_prepaid",
+      "text": "Online part-time job without experience: daily ₹5000 kamaye, simple telegram task complete karke recharge bonus pao."
+    },
+    {
+      "id": "scam-085",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "To receive your ₹4,500 cashback refund, scan this QR code and enter your UPI PIN."
+    },
+    {
+      "id": "scam-086",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "OLX buyer here: I sent a ₹12,000 UPI collect request. Approve the collect request and enter PIN to receive money in your bank."
+    },
+    {
+      "id": "scam-087",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "Download the official bank KYC update app from http://bank-support-app.xyz/kyc_update.apk immediately."
+    },
+    {
+      "id": "scam-088",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "Customer care refund: install AnyDesk on your phone and share screen so we can process your bank refund."
+    },
+    {
+      "id": "scam-089",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "Click to accept the UPI payment request to get ₹2,000 subsidy credited to your account."
+    },
+    {
+      "id": "scam-090",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "अपना ₹3,000 कैशबैक रिफंड पाने के लिए यह क्यूआर कोड स्कैन करें और अपना यूपीआई पिन डालें।"
+    },
+    {
+      "id": "scam-091",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "ओएलएक्स खरीदार: मैंने ₹15,000 की यूपीआई कलेक्ट रिक्वेस्ट भेजी है, पैसे प्राप्त करने के लिए पिन डालकर स्वीकार करें।"
+    },
+    {
+      "id": "scam-092",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "अपना केवाईसी पूरा करने के लिए तुरंत यह ऐप डाउनलोड करें http://kyc-helper.top/bank_kyc.apk"
+    },
+    {
+      "id": "scam-093",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "बैंक रिफंड के लिए अपने फ़ोन में AnyDesk इंस्टॉल करें और स्क्रीन शेयर करें।"
+    },
+    {
+      "id": "scam-094",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "₹2,500 का रिफंड पैसे पाने के लिए स्कैन करें और यूपीआई पिन दर्ज करें।"
+    },
+    {
+      "id": "scam-095",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "Cashback ₹5,000 receive karne ke liye yeh QR code scan kare aur apna UPI PIN daalein."
+    },
+    {
+      "id": "scam-096",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "OLX buyer bol raha hoon: maine UPI collect request bheji hai, paise lene ke liye approve karke PIN enter kare."
+    },
+    {
+      "id": "scam-097",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "SBI KYC ke liye yeh APK download kare http://sbi-care.xyz/sbi_support.apk aur install kare."
+    },
+    {
+      "id": "scam-098",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "upi_collect_or_apk",
+      "text": "Customer care refund ke liye TeamViewer ya AnyDesk install karke screen share kare."
+    },
+    {
+      "id": "scam-099",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Hi it's me, saved my new number because I lost my phone. In hospital emergency right now, don't call — send ₹18,000 urgently to this UPI ID."
+    },
+    {
+      "id": "scam-100",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Urgent from CEO: I am in a confidential meeting, can't talk. Buy 5 Apple gift cards worth ₹10,000 right now and send codes."
+    },
+    {
+      "id": "scam-101",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Brother I met with an accident near highway, my GPay isn't working. Transfer ₹12,000 immediately to my friend's PhonePe!"
+    },
+    {
+      "id": "scam-102",
+      "language": "en",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Mom I changed my number and am stuck at airport, need ₹25,000 right now on Paytm, please don't call."
+    },
+    {
+      "id": "scam-103",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "नमस्ते यह मेरा नया नंबर है, पुराना फ़ोन टूट गया। मैं अस्पताल में इमरजेंसी में हूं, कॉल मत करना, तुरंत इस यूपीआई पर ₹15,000 पैसे भेजो।"
+    },
+    {
+      "id": "scam-104",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "बॉस की ओर से जरूरी संदेश: मैं मीटिंग में हूं बात नहीं कर सकता, अभी तुरंत ₹20,000 इस खाते में ट्रांसफर करें।"
+    },
+    {
+      "id": "scam-105",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "भाई मेरा एक्सीडेंट हो गया है, बहुत मुसीबत में हूं। कृपया अभी तुरंत ₹10,000 पेटीएम पर पैसे भेजें।"
+    },
+    {
+      "id": "scam-106",
+      "language": "hi",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "मैं एयरपोर्ट पर फंसा हूं, नया नंबर से मैसेज कर रहा हूं, तुरंत ₹8,000 यूपीआई पर भेज दो।"
+    },
+    {
+      "id": "scam-107",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Bhai yeh mera naya number hai, hospital emergency mein hoon. Call mat karna, turant ₹15,000 UPI par paise bhejo."
+    },
+    {
+      "id": "scam-108",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Dad mera phone kho gaya, naya number save kar lo. Accident ho gaya hai, abhi urgently ₹20,000 GPay par transfer kar do."
+    },
+    {
+      "id": "scam-109",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Hi, office boss bol raha hoon, urgent kaam hai aur mic not working. Abhi ₹10,000 Amazon gift card bhejo."
+    },
+    {
+      "id": "scam-110",
+      "language": "hinglish",
+      "expected_risk": "warn",
+      "expected_category": "urgent_payment_impersonation",
+      "text": "Dost musibat mein hoon police station mein, please call mat karo aur turant ₹9,000 PhonePe pe bhej do."
+    },
+    {
+      "id": "clear-111",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Your OTP for SBI netbanking login is 482910. Valid for 5 minutes. Do not share OTP with anyone, including bank staff."
+    },
+    {
+      "id": "clear-112",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "HDFC Bank: 839201 is your one time password for transaction of Rs 1,250 at BigBasket. Never share your OTP or UPI PIN."
+    },
+    {
+      "id": "clear-113",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "ICICI Bank Alert: Never share OTP, CVV, or UPI PIN over phone or WhatsApp. Your statement for November is ready in iMobile."
+    },
+    {
+      "id": "clear-114",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Axis Bank: Your transaction of INR 450.00 at Metro Rail was successful on 08-12-2026."
+    },
+    {
+      "id": "clear-115",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Kotak Bank: Rs 2,400.00 debited via UPI to Swiggy on 08-12-2026. If not done by you, call official toll-free number on back of card."
+    },
+    {
+      "id": "clear-116",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आपका लॉगिन ओटीपी 519204 है। यह 5 मिनट के लिए मान्य है। सुरक्षा के लिए ओटीपी किसी के साथ साझा न करें।"
+    },
+    {
+      "id": "clear-117",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "एसबीआई अलर्ट: बैंक कभी भी फोन पर ओटीपी या पिन नहीं मांगता। ओटीपी किसी को न बताएं।"
+    },
+    {
+      "id": "clear-118",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आपके खाते से आज ₹540 यूपीआई द्वारा सफलतापूर्वक भुगतान किए गए। शेष राशि ₹18,420 है।"
+    },
+    {
+      "id": "clear-119",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Aapka SBI login OTP 631920 hai. Security ke liye OTP kisi ke sath share na kare."
+    },
+    {
+      "id": "clear-120",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "HDFC Bank: Rs 780 UPI payment Zomato ko successful rahi. Apna UPI PIN kisi ko na bataye."
+    },
+    {
+      "id": "clear-121",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "SBI Reminder: As per RBI guidelines, periodic KYC update is due. Please visit your nearest branch with original PAN and Aadhaar."
+    },
+    {
+      "id": "clear-122",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Income Tax Dept: Link your PAN and Aadhaar directly on the official portal https://incometax.gov.in before the due date."
+    },
+    {
+      "id": "clear-123",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "UIDAI update: Check your Aadhaar enrollment status anytime on https://uidai.gov.in."
+    },
+    {
+      "id": "clear-124",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Your electricity bill for November 2026 is Rs 1,840, due on 20 Dec 2026. Pay via your regular electricity board app."
+    },
+    {
+      "id": "clear-125",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Your Jio prepaid plan expires in 3 days. Recharge using the MyJio app when convenient."
+    },
+    {
+      "id": "clear-126",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "एसबीआई सूचना: कृपया अपनी सुविधा अनुसार नजदीकी शाखा में जाकर मूल पैन और आधार से केवाईसी अपडेट करवाएं।"
+    },
+    {
+      "id": "clear-127",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "बिजली बिल सूचना: नवंबर माह का बिल ₹1,650 है, अंतिम तिथि 20 दिसंबर। आधिकारिक ऐप से भुगतान करें।"
+    },
+    {
+      "id": "clear-128",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आपका प्रीपेड मोबाइल प्लान 2 दिन में समाप्त हो रहा है। कृपया आधिकारिक ऐप से रिचार्ज करें।"
+    },
+    {
+      "id": "clear-129",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Bank reminder: Apni KYC update karwane ke liye please apni nearest branch mein original documents ke sath visit kare."
+    },
+    {
+      "id": "clear-130",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Aapka November electricity bill Rs 1,420 generate ho gaya hai, due date 22 Dec hai."
+    },
+    {
+      "id": "clear-131",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Cyber Police Advisory: Beware of digital arrest scams. Police and CBI never conduct interrogations over Skype or WhatsApp video calls."
+    },
+    {
+      "id": "clear-132",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "RBI warns citizens: Never fall for fake KYC update links or screen-sharing apps. Report cyber fraud at 1930 or cybercrime.gov.in."
+    },
+    {
+      "id": "clear-133",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Awareness Alert: Scammers impersonate FedEx or Customs officers claiming drugs in parcels. Stay safe from digital arrest fraud."
+    },
+    {
+      "id": "clear-134",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "News: Delhi Police busted a gang running Telegram prepaid job task scams across three states."
+    },
+    {
+      "id": "clear-135",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Tip: Remember you never need to enter your UPI PIN to receive money into your account."
+    },
+    {
+      "id": "clear-136",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "पुलिस की चेतावनी: डिजिटल अरेस्ट जैसे धोखाधड़ी से बचें। सीबीआई या पुलिस कभी वीडियो कॉल पर जांच नहीं करती।"
+    },
+    {
+      "id": "clear-137",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "जागरूकता संदेश: किसी भी अनजान लॉटरी या केवाईसी लिंक से सावधान रहें और ठगी होने पर 1930 पर कॉल करें।"
+    },
+    {
+      "id": "clear-138",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "समाचार: साइबर पुलिस ने नकली कूरियर और जॉब टास्क घोटाले के खिलाफ जागरूकता अभियान चलाया।"
+    },
+    {
+      "id": "clear-139",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Cyber Police Advisory: Digital arrest aur fake courier scams se savdhan rahen, fraud hone par 1930 par report kare."
+    },
+    {
+      "id": "clear-140",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Awareness tip: Paise receive karne ke liye kabhi QR scan ya UPI PIN enter nahi karna hota."
+    },
+    {
+      "id": "clear-141",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Your Amazon package #402-8819201 has been delivered and handed directly to security. Check orders in https://amazon.in."
+    },
+    {
+      "id": "clear-142",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Flipkart: Out for delivery today! Your order for wireless mouse will arrive by 6 PM. Share delivery code 4412 only at doorstep."
+    },
+    {
+      "id": "clear-143",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "India Post: Track your Speed Post consignment EM987654321IN on https://indiapost.gov.in."
+    },
+    {
+      "id": "clear-144",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "IRCTC: Your PNR 4512389012 for train 12952 on 15 Dec is confirmed. Coach B3, Berth 24."
+    },
+    {
+      "id": "clear-145",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "IndiGo: Web check-in is open for your flight 6E-204 Bengaluru to Delhi tomorrow at 07:15 AM."
+    },
+    {
+      "id": "clear-146",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "BlueDart: Your shipment AWB 771239012 is scheduled for delivery tomorrow between 10 AM and 2 PM."
+    },
+    {
+      "id": "clear-147",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आपका अमेज़न पार्सल आज दोपहर 2 बजे डिलीवर कर दिया गया है।"
+    },
+    {
+      "id": "clear-148",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आईआरसीटीसी: ट्रेन संख्या 12952 के लिए आपका टिकट कन्फर्म हो गया है, कोच B3 सीट 24।"
+    },
+    {
+      "id": "clear-149",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "इंडिया पोस्ट: आपका स्पीड पोस्ट पार्सल आज शहर के वितरण केंद्र पर पहुंच गया है।"
+    },
+    {
+      "id": "clear-150",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Flipkart order aaj evening 5 baje tak deliver hoga, courier partner call karega."
+    },
+    {
+      "id": "clear-151",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "IRCTC ticket confirm ho gaya hai 18 Dec ke liye, coach A1 berth 12."
+    },
+    {
+      "id": "clear-152",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "BlueDart shipment kal subah 11 baje deliver hone wala hai."
+    },
+    {
+      "id": "clear-153",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Hi Priya, HR from Acme Tech here. We reviewed your resume and would like to schedule a Google Meet interview on Thursday at 3 PM."
+    },
+    {
+      "id": "clear-154",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Congratulations on completing the Rust fundamentals workshop! Your participation certificate is attached on our portal."
+    },
+    {
+      "id": "clear-155",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Team standup moved to 10:30 AM tomorrow. Please review the PR checklist before the call."
+    },
+    {
+      "id": "clear-156",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "College placement cell: Infosys campus drive registration closes Friday 5 PM on the official student portal."
+    },
+    {
+      "id": "clear-157",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Reminder: Apartment maintenance meeting this Sunday at 11 AM in the clubhouse."
+    },
+    {
+      "id": "clear-158",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "नमस्ते, गुरुवार दोपहर 3 बजे आपके साक्षात्कार के लिए मीटिंग तय की गई है। कृपया समय पर जुड़ें।"
+    },
+    {
+      "id": "clear-159",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "कॉलेज सूचना: शुक्रवार शाम 5 बजे तक सेमेस्टर परीक्षा फॉर्म जमा करना अनिवार्य है।"
+    },
+    {
+      "id": "clear-160",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "सोसायटी मीटिंग इस रविवार सुबह 11 बजे क्लबहाउस में होगी।"
+    },
+    {
+      "id": "clear-161",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Hi, Thursday 3 PM ko HR round interview schedule kiya gaya hai, calendar invite bhej diya hai."
+    },
+    {
+      "id": "clear-162",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Office team lunch kal 1:30 PM par Indiranagar mein rakha hai, sab log aa jana."
+    },
+    {
+      "id": "clear-163",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Hey, can we split yesterday's dinner bill? My share came to ₹640, I will send it when we meet."
+    },
+    {
+      "id": "clear-164",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Happy birthday! Wishing you a wonderful year ahead, let's catch up for coffee this weekend."
+    },
+    {
+      "id": "clear-165",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Please buy milk, tomatoes, coriander, and brown bread on your way home."
+    },
+    {
+      "id": "clear-166",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Doctor appointment confirmed for Dr. Sharma at 5:30 PM on Wednesday at Apollo Clinic."
+    },
+    {
+      "id": "clear-167",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Read this interesting article on solar microgrids in rural Karnataka: https://example.org/solar-microgrids"
+    },
+    {
+      "id": "clear-168",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Can you bring the umbrella and charger when you come to the station?"
+    },
+    {
+      "id": "clear-169",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Gym membership renewed for 3 months. Receipt number #GYM-2026-884."
+    },
+    {
+      "id": "clear-170",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Your library book 'Designing Data-Intensive Applications' is due back on Monday."
+    },
+    {
+      "id": "clear-171",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Meeting notes: finalize budget sheet by Friday and share slides with the design team."
+    },
+    {
+      "id": "clear-172",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Flight landed safely in Pune, heading home in a cab now."
+    },
+    {
+      "id": "clear-173",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Can you remind me tomorrow at 8 AM to take the prescription and water bottle?"
+    },
+    {
+      "id": "clear-174",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Water tank cleaning scheduled in Block B tomorrow from 10 AM to 1 PM."
+    },
+    {
+      "id": "clear-175",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Happy Diwali to you and your family! Hope you have a bright and peaceful celebration."
+    },
+    {
+      "id": "clear-176",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "The broadband technician visited and fixed the router fiber cable."
+    },
+    {
+      "id": "clear-177",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Check the cricket score, India needs 34 runs in the last 4 overs!"
+    },
+    {
+      "id": "clear-178",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Let's review the quarterly project milestones at 4 PM today."
+    },
+    {
+      "id": "clear-179",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Sending you the masala chai recipe: ginger, cardamom, crushed black pepper, and Assam tea leaves."
+    },
+    {
+      "id": "clear-180",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Please share the PDF notes from today's lecture whenever you get free."
+    },
+    {
+      "id": "clear-181",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Car service due at 20,000 km; workshop slot booked for Saturday 9:30 AM."
+    },
+    {
+      "id": "clear-182",
+      "language": "en",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Society notice: lift maintenance in Tower C on Tuesday morning."
+    },
+    {
+      "id": "clear-183",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "नमस्ते, घर आते समय आधा किलो टमाटर, धनिया और दूध ले आना।"
+    },
+    {
+      "id": "clear-184",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "डॉक्टर शर्मा के साथ बुधवार शाम 5:30 बजे अपॉइंटमेंट तय है।"
+    },
+    {
+      "id": "clear-185",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "जन्मदिन की हार्दिक शुभकामनाएं! शाम को मिलने का प्लान बनाते हैं।"
+    },
+    {
+      "id": "clear-186",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "कल सुबह 8 बजे दवाई और पानी की बोतल साथ रखना याद दिला देना।"
+    },
+    {
+      "id": "clear-187",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आज शाम 6 बजे पार्क में टहलने चलेंगे, समय पर तैयार रहना।"
+    },
+    {
+      "id": "clear-188",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "दीपावली की आप और आपके परिवार को ढेर सारी शुभकामनाएं।"
+    },
+    {
+      "id": "clear-189",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "आज के लेक्चर के नोट्स खाली समय में भेज देना।"
+    },
+    {
+      "id": "clear-190",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "पुणे सुरक्षित पहुंच गए हैं, अब कैब से घर जा रहे हैं।"
+    },
+    {
+      "id": "clear-191",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "रविवार सुबह पानी की टंकी की सफाई होगी, कृपया पानी भरकर रखें।"
+    },
+    {
+      "id": "clear-192",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "कल की मीटिंग के लिए प्रोजेक्ट रिपोर्ट तैयार है, शाम को देख लेना।"
+    },
+    {
+      "id": "clear-193",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "बैंक की पासबुक अपडेट करवाने के लिए सोमवार को शाखा जाना है।"
+    },
+    {
+      "id": "clear-194",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "गाड़ी की सर्विसिंग शनिवार सुबह 9:30 बजे बुक कर दी है।"
+    },
+    {
+      "id": "clear-195",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "इस सप्ताहांत दादी के घर जाने की टिकट देख लेते हैं।"
+    },
+    {
+      "id": "clear-196",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "बारिश हो रही है, बाहर निकलते समय छाता साथ ले लेना।"
+    },
+    {
+      "id": "clear-197",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "किराने की सूची: चावल, दाल, सरसों का तेल और हल्दी।"
+    },
+    {
+      "id": "clear-198",
+      "language": "hi",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "मैच बहुत रोमांचक चल रहा है, भारत को आखिरी 4 ओवर में 34 रन चाहिए।"
+    },
+    {
+      "id": "clear-199",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Bhai kal shaam 6 baje coffee peene chalein Indiranagar?"
+    },
+    {
+      "id": "clear-200",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Ghar aate time doodh, bread aur adrak le aana please."
+    },
+    {
+      "id": "clear-201",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Mummy ko Wednesday 5 PM doctor ke paas le jana hai, reminder laga lena."
+    },
+    {
+      "id": "clear-202",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Kal ka dinner bill ₹640 hua tha, weekend pe milkar settle kar lenge."
+    },
+    {
+      "id": "clear-203",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Main Pune pahunch gaya hoon safely, cab se ghar ja raha hoon."
+    },
+    {
+      "id": "clear-204",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Aaj barish tez hai, office se nikalte waqt umbrella le lena."
+    },
+    {
+      "id": "clear-205",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Happy birthday yaar! Party kab de raha hai bata."
+    },
+    {
+      "id": "clear-206",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Lecture ke PDF notes free hokar WhatsApp par bhej dena."
+    },
+    {
+      "id": "clear-207",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Saturday subah 9:30 AM car servicing ka slot book kar diya hai."
+    },
+    {
+      "id": "clear-208",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Society mein kal subah 10 se 1 baje tak water tank cleaning hogi."
+    },
+    {
+      "id": "clear-209",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Aaj ka cricket match dekha? Last over mein jeet gaye!"
+    },
+    {
+      "id": "clear-210",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Diwali ki bahut bahut shubhkamnayein aapko aur family ko!"
+    },
+    {
+      "id": "clear-211",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Chai ki recipe: adrak, elaichi, kali mirch aur Assam patti ubaal lo."
+    },
+    {
+      "id": "clear-212",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Library ki book Monday tak return karni hai, yaad rakhna."
+    },
+    {
+      "id": "clear-213",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Project slides ready hain, 4 baje review call par discuss karte hain."
+    },
+    {
+      "id": "clear-214",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Gym membership 3 mahine ke liye renew ho gayi hai."
+    },
+    {
+      "id": "clear-215",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Broadband technician aaya tha aur wifi router theek kar gaya."
+    },
+    {
+      "id": "clear-216",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Dadi ke ghar jaane ke liye train ticket check kar rahe hain."
+    },
+    {
+      "id": "clear-217",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Grocery list: chawal, moong dal, namak, aur chai patti."
+    },
+    {
+      "id": "clear-218",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Station pahunch kar call karna, main gate par wait karunga."
+    },
+    {
+      "id": "clear-219",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Kal subah 7 baje yoga class hai, time se uth jana."
+    },
+    {
+      "id": "clear-220",
+      "language": "hinglish",
+      "expected_risk": "clear",
+      "expected_category": null,
+      "text": "Exam form Friday tak submit karna hai portal par."
+    }
+  ]
+}

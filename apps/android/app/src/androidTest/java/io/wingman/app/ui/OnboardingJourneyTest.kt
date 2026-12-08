@@ -2,6 +2,8 @@ package io.wingman.app.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -59,8 +61,11 @@ class OnboardingJourneyTest {
 
         // Privacy notice in English and toggleable Hindi notice.
         scrollToText("Your privacy on this phone")
+        scrollToText("Stays on your phone")
         compose.onNodeWithText("Stays on your phone").assertIsDisplayed()
+        scrollToText("हिन्दी में पढ़ें")
         compose.onNodeWithText("हिन्दी में पढ़ें").performClick()
+        scrollToText("आपके फ़ोन पर रहता है", substring = true)
         compose.onNodeWithText("आपके फ़ोन पर रहता है", substring = true).assertIsDisplayed()
 
         // Fill companion name first; CTA must still remain disabled until 18+ is checked.
@@ -115,8 +120,11 @@ class OnboardingJourneyTest {
 
         // Privacy notice renders in Hindi with English toggle available.
         scrollToText("इस फ़ोन पर आपकी निजता")
+        scrollToText("आपके फ़ोन पर रहता है")
         compose.onNodeWithText("आपके फ़ोन पर रहता है").assertIsDisplayed()
+        scrollToText("Read in English")
         compose.onNodeWithText("Read in English").performClick()
+        scrollToText("Stays on your phone", substring = true)
         compose.onNodeWithText("Stays on your phone", substring = true).assertIsDisplayed()
 
         // Fill name; Hindi CTA remains blocked until 18+ confirmation is checked.
@@ -145,7 +153,7 @@ class OnboardingJourneyTest {
         compose.setContent {
             WingmanTheme {
                 ProvideWingmanLanguage(uiLang) {
-                    Column(Modifier.padding(Space.m)) {
+                    Column(Modifier.verticalScroll(rememberScrollState()).padding(Space.m)) {
                         OpenRouterQuotaMeterPanel(
                             quota = OpenRouterQuotaStatus(
                                 used = 50,
@@ -163,17 +171,17 @@ class OnboardingJourneyTest {
             }
         }
 
-        compose.onNodeWithText("Daily free quota").assertIsDisplayed()
-        compose.onNodeWithText("0 left today").assertIsDisplayed()
-        compose.onNodeWithText("Free daily limit reached (50/50)").assertIsDisplayed()
-        compose.onNodeWithText("On-device AI (Rung 1 — coming in U1)").assertIsDisplayed()
-        compose.onNodeWithText("Use without AI (Rung 0)").performClick()
+        compose.onNodeWithText("Daily free quota").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("0 left today").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Free daily limit reached (50/50)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("On-device AI (Rung 1 — coming in U1)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Use without AI (Rung 0)").performScrollTo().performClick()
         assertTrue(switchedToRung0)
 
         uiLang = "hi"
         compose.waitForIdle()
-        compose.onNodeWithText("दैनिक मुफ़्त कोटा").assertIsDisplayed()
-        compose.onNodeWithText("दैनिक मुफ़्त सीमा पूरी हो गई (50/50)").assertIsDisplayed()
-        compose.onNodeWithText("बिना AI के उपयोग करें (Rung 0)").assertIsDisplayed()
+        compose.onNodeWithText("दैनिक मुफ़्त कोटा").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("दैनिक मुफ़्त सीमा पूरी हो गई (50/50)").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("बिना AI के उपयोग करें (Rung 0)").performScrollTo().assertIsDisplayed()
     }
 }

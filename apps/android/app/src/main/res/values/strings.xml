@@ -276,4 +276,48 @@
     <string name="error_phone_not_eligible">This phone does not meet the memory requirement for the on-device model. Reminders, memory, and daily brief still work offline, or you can add a free OpenRouter key.</string>
     <string name="error_exact_alarms_denied">Exact alarm permission is off. Android may deliver reminders late while idle; nothing runs while the phone is off.</string>
     <string name="error_battery_restriction_detected">Battery optimization is restricting Wingman. Your phone vendor may delay or stop background reminders.</string>
+
+    <!-- Share target & scam check v0 -->
+    <string name="share_sheet_title">Shared with Wingman</string>
+    <string name="share_sheet_subtitle">Check this text or link locally, save it as a memory, or turn it into a reminder.</string>
+    <string name="share_text_label">Shared text or link</string>
+    <string name="share_action_save_memory">Save as memory</string>
+    <string name="share_action_make_reminder">Make a reminder</string>
+    <string name="share_action_scam_check">Scam check</string>
+    <string name="share_scam_checking">Checking on this phone…</string>
+    <string name="share_onboarding_required_note">Scam check works right away. Finish creating your companion to save memories or reminders.</string>
+    <string name="share_scam_risk_warn">High risk · Likely scam</string>
+    <string name="share_scam_risk_caution">Caution · Suspicious signs</string>
+    <string name="share_scam_risk_clear">Clear · No scam pattern matched</string>
+    <string name="share_scam_safety_advice">Never share OTP or UPI PIN</string>
+    <string name="share_scam_helpline">Report cyber fraud: 1930 / cybercrime.gov.in</string>
+    <string name="share_scam_cat_kyc_bank_block">KYC / bank-block urgency</string>
+    <string name="share_scam_cat_otp_request">OTP / PIN request</string>
+    <string name="share_scam_cat_digital_arrest">Digital arrest threat</string>
+    <string name="share_scam_cat_parcel_courier">Parcel / courier fee</string>
+    <string name="share_scam_cat_lottery_prize">Lottery / prize claim</string>
+    <string name="share_scam_cat_job_task_prepaid">Job-task / prepaid deposit</string>
+    <string name="share_scam_cat_upi_collect_or_apk">UPI collect / QR / fake APK</string>
+    <string name="share_scam_cat_urgent_payment_impersonation">Urgent payment impersonation</string>
+    <string name="share_reminder_confirm_title">Confirm reminder</string>
+    <string name="share_reminder_save">Save reminder</string>
+    <string name="share_reminder_edit">Edit text</string>
+    <string name="share_saved_memory_notice">Saved shared text as memory.</string>
+    <string name="share_saved_reminder_notice">Reminder saved from shared text.</string>
+    <string name="share_close">Close</string>
+
+    <!-- Needs-you queue & task acceptance -->
+    <string name="needs_you_title">Needs you · %1$d</string>
+    <string name="needs_you_awaiting_acceptance">Needs your confirmation</string>
+    <string name="needs_you_blocked_reminder">Alert blocked by device settings</string>
+    <string name="needs_you_accept">Accept</string>
+    <string name="needs_you_reopen">Reopen</string>
+    <string name="needs_you_reminder_health">Reminder health</string>
+    <string name="needs_you_reopen_title">Reopen this task?</string>
+    <string name="needs_you_reopen_hint">Add a note explaining what still needs to be done.</string>
+    <string name="needs_you_reopen_note_label">Reopen note</string>
+    <string name="needs_you_reopen_confirm">Reopen task</string>
+    <string name="needs_you_accepted_notice">Task marked complete.</string>
+    <string name="needs_you_reopened_notice">Task reopened.</string>
+    <string name="task_state_awaiting_acceptance">Needs your confirmation</string>
 </resources>

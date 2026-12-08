@@ -42,6 +42,18 @@ android {
         versionCode = releaseVersionCode
         versionName = releaseVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        providers.gradleProperty("wingman.testLocale").orNull?.let {
+            testInstrumentationRunnerArguments["wingmanLocale"] = it
+        }
+        providers.gradleProperty("wingman.testFontScale").orNull?.let {
+            testInstrumentationRunnerArguments["wingmanFontScale"] = it
+        }
+        providers.gradleProperty("wingman.testLowRamMb").orNull?.let {
+            testInstrumentationRunnerArguments["wingmanLowRamMb"] = it
+        }
+        providers.gradleProperty("wingman.testSmallestWidthDp").orNull?.let {
+            testInstrumentationRunnerArguments["wingmanSmallestWidthDp"] = it
+        }
         ndk { abiFilters += setOf("arm64-v8a", "x86_64") }
     }
     signingConfigs {
@@ -81,7 +93,49 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
     lint { abortOnError = true; checkReleaseBuilds = true }
-    testOptions { animationsDisabled = true }
+    testOptions {
+        animationsDisabled = true
+        managedDevices {
+            localDevices {
+                create("api26") {
+                    device = "Pixel 2"
+                    apiLevel = 26
+                    systemImageSource = "google"
+                }
+                create("api30") {
+                    device = "Pixel 2"
+                    apiLevel = 30
+                    systemImageSource = "google"
+                }
+                create("api34") {
+                    device = "Pixel 6"
+                    apiLevel = 34
+                    systemImageSource = "google"
+                }
+                create("api36") {
+                    device = "Pixel 6"
+                    apiLevel = 36
+                    systemImageSource = "google"
+                }
+                create("lowRam320dpHiApi30") {
+                    // 2 GB low-RAM / 320 dp / Hindi locale (hi-IN) / 200% font scale profile (D28, M13).
+                    // CI pairs this 320 dp hardware class with -memory 2048, wm size/density, hi-IN, and 2.0 font_scale.
+                    device = "Small Phone"
+                    apiLevel = 30
+                    systemImageSource = "google"
+                }
+            }
+            groups {
+                create("ciMatrix") {
+                    targetDevices.add(localDevices.getByName("api26"))
+                    targetDevices.add(localDevices.getByName("api30"))
+                    targetDevices.add(localDevices.getByName("api34"))
+                    targetDevices.add(localDevices.getByName("api36"))
+                    targetDevices.add(localDevices.getByName("lowRam320dpHiApi30"))
+                }
+            }
+        }
+    }
 }
 kotlin { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }
 

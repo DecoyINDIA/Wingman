@@ -247,6 +247,10 @@ path_method!(
     Java_io_wingman_app_core_NativeCore_nativeRedactedDiagnostics,
     |e: &mut Engine| e.redacted_diagnostics()
 );
+path_method!(
+    Java_io_wingman_app_core_NativeCore_nativeNeedsYouQueue,
+    |e: &mut Engine| e.needs_you_queue()
+);
 
 macro_rules! json_method {
     ($name:ident,$kind:ty,$op:ident,$privacy:expr) => {
@@ -478,6 +482,67 @@ pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeActivity(
     call(env, |env| {
         let path = read(env, path, 4096)?;
         with_engine(&path, |e| e.activities(limit.clamp(1, 200) as u32))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeScamCheck(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    text: JString<'_>,
+    language: JString<'_>,
+) -> jstring {
+    call(env, |env| {
+        let text = read(env, text, 32_768)?;
+        let language = read(env, language, 32)?;
+        Ok(serde_json::to_value(wingman_core::scam::check_scam(
+            &text, &language,
+        )?)?)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeAcceptTask(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    id: JString<'_>,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        let id = read(env, id, 128)?;
+        with_engine(&path, |e| e.accept_task(&id))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeReopenTask(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    id: JString<'_>,
+    note: JString<'_>,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        let id = read(env, id, 128)?;
+        let note = read(env, note, 2048)?;
+        with_engine(&path, |e| e.reopen_task(&id, &note))
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeCheckActionPolicy(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    request_json: JString<'_>,
+) -> jstring {
+    call(env, |env| {
+        let raw = read(env, request_json, 65_536)?;
+        let request: wingman_core::policy::ActionPolicyRequest = serde_json::from_str(&raw)?;
+        Ok(serde_json::to_value(
+            wingman_core::policy::evaluate_action_policy(&request),
+        )?)
     })
 }
 
@@ -1038,5 +1103,135 @@ mod tests {
         assert_eq!(diag["ok"], true);
         assert_eq!(diag["data"]["schema_version"], 2);
         assert!(!diag.to_string().contains(reminder_secret));
+    }
+
+    #[test]
+    fn scam_check_ffi_contract_and_redacted_errors() {
+        let warn = envelope(
+            wingman_core::scam::check_scam(
+                "Your SBI KYC expired; account blocked tonight. Update at http://sbi-kyc.xyz",
+                "hi",
+            )
+            .map(|r| serde_json::to_value(r).unwrap())
+            .map_err(BridgeError::from),
+        );
+        assert_eq!(warn["ok"], true);
+        assert_eq!(warn["data"]["risk_level"], "warn");
+        assert!(
+            warn["data"]["explanation"]
+                .as_str()
+                .unwrap()
+                .contains("ओटीपी या यूपीआई पिन कभी साझा न करें")
+        );
+        assert_eq!(warn["data"]["helpline"], "1930 / cybercrime.gov.in");
+
+        let clear = envelope(
+            wingman_core::scam::check_scam("See you at 6 PM for coffee", "en")
+                .map(|r| serde_json::to_value(r).unwrap())
+                .map_err(BridgeError::from),
+        );
+        assert_eq!(clear["ok"], true);
+        assert_eq!(clear["data"]["risk_level"], "clear");
+        assert!(clear["data"]["helpline"].is_null());
+
+        let invalid = envelope(
+            wingman_core::scam::check_scam("   ", "en")
+                .map(|r| serde_json::to_value(r).unwrap())
+                .map_err(BridgeError::from),
+        );
+        assert_eq!(invalid["ok"], false);
+        assert_eq!(invalid["error"]["code"], "invalid_input");
+    }
+
+    #[test]
+    fn needs_you_accept_and_reopen_ffi_contract() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d
+            .path()
+            .join("needs_you_ffi.db")
+            .to_string_lossy()
+            .into_owned();
+        let base = wingman_core::now();
+
+        let proposal =
+            wingman_core::schedule::propose("Remind me in 15 minutes to verify bill", "UTC", base)
+                .unwrap();
+        let saved = envelope(with_engine(&path, |e| e.save_task(proposal)));
+        let task_id = saved["data"]["id"].as_str().unwrap().to_string();
+
+        let parked = envelope(with_engine(&path, |e| {
+            e.propose_task_acceptance(&task_id, "Bill summary ready")
+        }));
+        assert_eq!(parked["ok"], true);
+        assert_eq!(parked["data"]["state"], "awaiting_acceptance");
+
+        let queue = envelope(with_engine(&path, |e| e.needs_you_queue()));
+        assert_eq!(queue["ok"], true);
+        assert_eq!(queue["data"].as_array().unwrap().len(), 1);
+        assert_eq!(queue["data"][0]["kind"], "awaiting_acceptance");
+        assert_eq!(queue["data"][0]["task_id"], task_id);
+
+        let reopened = envelope(with_engine(&path, |e| {
+            e.reopen_task(&task_id, "Check late fee line")
+        }));
+        assert_eq!(reopened["ok"], true);
+        assert_eq!(reopened["data"]["state"], "scheduled");
+
+        let parked2 = envelope(with_engine(&path, |e| {
+            e.propose_task_acceptance(&task_id, "Late fee verified")
+        }));
+        assert_eq!(parked2["ok"], true);
+
+        let accepted = envelope(with_engine(&path, |e| e.accept_task(&task_id)));
+        assert_eq!(accepted["ok"], true);
+        assert_eq!(accepted["data"]["state"], "completed");
+
+        let empty_queue = envelope(with_engine(&path, |e| e.needs_you_queue()));
+        assert_eq!(empty_queue["ok"], true);
+        assert!(empty_queue["data"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn action_policy_ffi_contract_denies_forbidden_and_allows_registered_read() {
+        let req_json = json!({
+            "action": "upi.collect",
+            "environment": "device",
+            "arguments": {"vpa": "scam@upi", "amount": 100},
+            "autonomy": "autonomous",
+            "claimed_risk": "read"
+        })
+        .to_string();
+        let req: wingman_core::policy::ActionPolicyRequest =
+            serde_json::from_str(&req_json).unwrap();
+        let eval = envelope(Ok(serde_json::to_value(
+            wingman_core::policy::evaluate_action_policy(&req),
+        )
+        .unwrap()));
+        assert_eq!(eval["ok"], true);
+        assert_eq!(eval["data"]["allowed"], false);
+        assert_eq!(eval["data"]["risk_class"], "forbidden");
+        assert_eq!(
+            eval["data"]["forbidden_category"],
+            "payments_and_upi_collect_or_approve"
+        );
+
+        let safe_req: wingman_core::policy::ActionPolicyRequest =
+            serde_json::from_value(json!({"action": "scam.check"})).unwrap();
+        let safe_eval = envelope(Ok(serde_json::to_value(
+            wingman_core::policy::evaluate_action_policy(&safe_req),
+        )
+        .unwrap()));
+        assert_eq!(safe_eval["ok"], true);
+        assert_eq!(safe_eval["data"]["allowed"], true);
+        assert_eq!(safe_eval["data"]["risk_class"], "read");
+
+        let bad_json = envelope(
+            serde_json::from_str::<wingman_core::policy::ActionPolicyRequest>("{secret_token")
+                .map(|_| Value::Null)
+                .map_err(BridgeError::from),
+        );
+        assert_eq!(bad_json["ok"], false);
+        assert_eq!(bad_json["error"]["code"], "invalid_input");
+        assert!(!bad_json.to_string().contains("secret_token"));
     }
 }

@@ -10,6 +10,7 @@ pub mod migrate;
 pub mod models;
 pub mod policy;
 pub mod router;
+pub mod scam;
 pub mod schedule;
 pub mod sensitive;
 pub mod store;

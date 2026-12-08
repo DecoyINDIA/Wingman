@@ -35,6 +35,15 @@ interface CompanionGateway {
     suspend fun send(config: String, conversationId: String, prompt: String): String
     suspend fun poll(handle: String): StreamBatch
     suspend fun cancel(handle: String)
+    suspend fun scamCheck(text: String, language: String): ScamCheckResult =
+        throw UnsupportedOperationException("scamCheck not implemented")
+    suspend fun needsYouQueue(): List<NeedsYouItem> = emptyList()
+    suspend fun acceptTask(id: String): CompanionTask =
+        throw UnsupportedOperationException("acceptTask not implemented")
+    suspend fun reopenTask(id: String, note: String): CompanionTask =
+        throw UnsupportedOperationException("reopenTask not implemented")
+    suspend fun checkActionPolicy(requestJson: JSONObject): ActionPolicyEvaluation =
+        throw UnsupportedOperationException("checkActionPolicy not implemented")
 }
 
 interface BriefDismissalStore {
@@ -154,4 +163,19 @@ class CompanionRepository(context: Context) : CompanionGateway {
         StreamBatch(j.getJSONArray("events").records { it }, j.getBoolean("done"))
     }
     override suspend fun cancel(handle: String) = call { Envelope.value(NativeCore.nativeCancel(handle)); Unit }
+    override suspend fun scamCheck(text: String, language: String) = call {
+        ScamCheckResult.from(Envelope.obj(NativeCore.nativeScamCheck(text, language)))
+    }
+    override suspend fun needsYouQueue() = call {
+        Envelope.array(NativeCore.nativeNeedsYouQueue(databasePath)).records(NeedsYouItem::from)
+    }
+    override suspend fun acceptTask(id: String) = call {
+        CompanionTask.from(Envelope.obj(NativeCore.nativeAcceptTask(databasePath, id)))
+    }
+    override suspend fun reopenTask(id: String, note: String) = call {
+        CompanionTask.from(Envelope.obj(NativeCore.nativeReopenTask(databasePath, id, note)))
+    }
+    override suspend fun checkActionPolicy(requestJson: JSONObject) = call {
+        ActionPolicyEvaluation.from(Envelope.obj(NativeCore.nativeCheckActionPolicy(requestJson.toString())))
+    }
 }

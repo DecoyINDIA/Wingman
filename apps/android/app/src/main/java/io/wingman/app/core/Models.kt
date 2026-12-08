@@ -273,6 +273,83 @@ data class RedactedDiagnosticsSummary(
 }
 data class StreamBatch(val events: List<JSONObject>, val done: Boolean)
 
+data class ScamCheckResult(
+    val riskLevel: String,
+    val categories: List<String>,
+    val explanation: String,
+    val safetyNotice: String?,
+    val helpline: String?,
+    val signals: List<String> = emptyList()
+) {
+    val isFlagged: Boolean get() = riskLevel == "warn" || riskLevel == "caution"
+
+    companion object {
+        fun from(j: JSONObject): ScamCheckResult {
+            val cats = j.optJSONArray("categories")?.let { arr ->
+                (0 until arr.length()).map { arr.getString(it) }
+            }.orEmpty()
+            val sigs = j.optJSONArray("signals")?.let { arr ->
+                (0 until arr.length()).map { arr.getString(it) }
+            }.orEmpty()
+            return ScamCheckResult(
+                riskLevel = j.getString("risk_level"),
+                categories = cats,
+                explanation = j.getString("explanation"),
+                safetyNotice = j.optStringOrNull("safety_notice"),
+                helpline = j.optStringOrNull("helpline"),
+                signals = sigs
+            )
+        }
+    }
+}
+
+data class NeedsYouItem(
+    val id: String,
+    val kind: String,
+    val sourceTable: String,
+    val sourceId: String,
+    val taskId: String,
+    val title: String,
+    val detail: String,
+    val reasonCode: String?,
+    val createdAt: Long
+) {
+    val isAwaitingAcceptance: Boolean get() = kind == "awaiting_acceptance"
+    val isBlockedReminder: Boolean get() = kind == "blocked_reminder"
+
+    companion object {
+        fun from(j: JSONObject) = NeedsYouItem(
+            id = j.getString("id"),
+            kind = j.getString("kind"),
+            sourceTable = j.getString("source_table"),
+            sourceId = j.getString("source_id"),
+            taskId = j.getString("task_id"),
+            title = j.getString("title"),
+            detail = j.getString("detail"),
+            reasonCode = j.optStringOrNull("reason_code"),
+            createdAt = j.getLong("created_at")
+        )
+    }
+}
+
+data class ActionPolicyEvaluation(
+    val allowed: Boolean,
+    val riskClass: String,
+    val forbiddenCategory: String?,
+    val registered: Boolean,
+    val reason: String
+) {
+    companion object {
+        fun from(j: JSONObject) = ActionPolicyEvaluation(
+            allowed = j.getBoolean("allowed"),
+            riskClass = j.getString("risk_class"),
+            forbiddenCategory = j.optStringOrNull("forbidden_category"),
+            registered = j.getBoolean("registered"),
+            reason = j.getString("reason")
+        )
+    }
+}
+
 internal fun JSONObject.optLongOrNull(key: String): Long? =
     if (!has(key) || isNull(key)) null else getLong(key)
 

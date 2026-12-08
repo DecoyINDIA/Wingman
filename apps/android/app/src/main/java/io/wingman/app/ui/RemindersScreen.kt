@@ -32,7 +32,8 @@ private val Live = listOf("scheduled", "pending", "retrying", "running", "paused
 
 internal fun stateLabel(state: String) = when (state) {
     "scheduled" -> "Scheduled"; "pending" -> "Due"; "retrying" -> "Trying again"; "running" -> "Running now"
-    "paused" -> "Paused"; "completed" -> "Done"; "cancelled" -> "Cancelled"; "failed" -> "Didn’t run"
+    "paused" -> "Paused"; "awaiting_acceptance" -> "Needs your confirmation"
+    "completed" -> "Done"; "cancelled" -> "Cancelled"; "failed" -> "Didn’t run"
     else -> state.replace('_', ' ').replaceFirstChar { it.uppercase() }
 }
 
@@ -81,7 +82,8 @@ internal fun stateLabel(state: String) = when (state) {
 
     val reminderTasks = state.tasks.filter { it.action != "brief" }
     val live = reminderTasks.filter { it.state in Live }.sortedBy { it.nextRunAt ?: Long.MAX_VALUE }
-    val past = reminderTasks.filter { it.state !in Live }.sortedByDescending { it.nextRunAt ?: 0L }.take(20)
+    val past = reminderTasks.filter { it.state !in Live && it.state != "awaiting_acceptance" }
+        .sortedByDescending { it.nextRunAt ?: 0L }.take(20)
     Column(Modifier.fillMaxSize().imePadding()) {
         TabHeader("Reminders", onSettings)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.xs, bottom = Space.xl),
@@ -157,6 +159,16 @@ internal fun stateLabel(state: String) = when (state) {
                     }
                     QuietAction("Inspect", openHealth, color = p.sageInk)
                 }
+            }
+            if (state.needsYou.isNotEmpty()) item {
+                NeedsYouPanel(
+                    items = state.needsYou,
+                    busy = state.busy,
+                    onAccept = vm::acceptTask,
+                    onReopen = vm::reopenTask,
+                    onOpenReminderHealth = openHealth,
+                    modifier = Modifier.padding(top = Space.s)
+                )
             }
             item { SectionLabel("Upcoming", Modifier.padding(top = Space.l)) }
             if (live.isEmpty()) item {

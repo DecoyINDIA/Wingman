@@ -32,6 +32,11 @@ Implementation contract for the first verified native increment, not a completio
 | nativeSend | path,configJson,conversationId,prompt | `{handle:String,user_message_id:String}` after durable user-message write; starts bounded stream |
 | nativePoll | handle:String | `{events:[StreamEvent],done:boolean}`; bounded batches, final assistant persistence precedes done |
 | nativeCancel | handle:String | null; aborts HTTP/stream, records interrupted response status |
+| nativeScamCheck | text:String,language:String | `ScamCheckResult` (deterministic EN/HI/Hinglish scam check with `"Never share OTP or UPI PIN"` / `"ओटीपी या यूपीआई पिन कभी साझा न करें"` and `1930 / cybercrime.gov.in` when flagged) |
+| nativeNeedsYouQueue | path:String | `[NeedsYouItem]` (`awaiting_acceptance` tasks and blocked reminder notifications linked to source records) |
+| nativeAcceptTask | path:String,id:String | `Task` (`awaiting_acceptance` -> `completed`) |
+| nativeReopenTask | path:String,id:String,note:String | `Task` (`awaiting_acceptance` -> `scheduled`/`paused` with reopen note) |
+| nativeCheckActionPolicy | requestJson:String | `ActionPolicyEvaluation` (trusted registry check; unconditionally denies `forbidden` actions) |
 
 ## Domain records
 
@@ -43,7 +48,13 @@ Implementation contract for the first verified native increment, not a completio
 
 `Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual",brief_enabled:false,brief_time_minutes:480,language:"en"`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values (`brief_time_minutes` must be `0..1439`).
 
-`TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder" | "brief"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
+`TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder" | "brief"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result` where `state` includes `awaiting_acceptance`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
+
+`ScamCheckResult`: `risk_level` (`"clear" | "caution" | "warn"`), `categories`, `explanation` (EN or HI), `safety_notice`, `helpline` (`"1930 / cybercrime.gov.in"` when flagged), `signals`.
+
+`NeedsYouItem`: `id,kind` (`"awaiting_acceptance" | "blocked_reminder"`), `source_table,source_id,task_id,title,detail,reason_code,created_at`.
+
+`ActionPolicyEvaluation`: `allowed,risk_class` (`"read" | "write" | "sensitive" | "forbidden"`), `forbidden_category`, `registered,reason`.
 
 `DailyBriefRecord`: `run_id,task_id,completed_at,title,body`. Composed deterministically on-device with no network or model calls.
 

@@ -2,7 +2,7 @@ use crate::{
     CoreError, Engine, Result, Settings,
     schedule::{TaskProposal, Trigger, day_key, local_day_bounds, propose_daily_brief},
     store::decode,
-    tasks::{NotificationCandidate, Task},
+    tasks::{NeedsYouKind, NotificationCandidate, Task, needs_you_queue_conn},
 };
 use jiff::{Timestamp, tz::TimeZone};
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
@@ -57,6 +57,10 @@ pub struct DailyBrief {
     pub notifications: Vec<BriefSectionItem>,
     pub paused_and_failed: Vec<BriefSectionItem>,
     pub completed_work: Vec<BriefSectionItem>,
+    #[serde(default)]
+    pub needs_you_count: usize,
+    #[serde(default)]
+    pub needs_you: Vec<BriefSectionItem>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -294,11 +298,13 @@ pub(crate) fn compose_from_conn(
     let notifications = collect_notifications(conn, last_brief_at, exclude_run_id, lang)?;
     let paused_and_failed = collect_paused_and_failed(conn, last_brief_at, lang)?;
     let completed_work = collect_completed_work(conn, at, last_brief_at, &zone, lang)?;
+    let needs_you = collect_needs_you(conn, lang)?;
 
     if due_reminders.is_empty()
         && notifications.is_empty()
         && paused_and_failed.is_empty()
         && completed_work.is_empty()
+        && needs_you.is_empty()
     {
         return Ok(None);
     }
@@ -306,11 +312,13 @@ pub(crate) fn compose_from_conn(
     let title = brief_title(lang).to_string();
     let body = render_brief_text(
         lang,
+        &needs_you,
         &due_reminders,
         &notifications,
         &paused_and_failed,
         &completed_work,
     );
+    let needs_you_count = needs_you.len();
 
     Ok(Some(DailyBrief {
         day_key: day,
@@ -322,6 +330,8 @@ pub(crate) fn compose_from_conn(
         notifications,
         paused_and_failed,
         completed_work,
+        needs_you_count,
+        needs_you,
     }))
 }
 
@@ -519,6 +529,7 @@ fn collect_completed_work(
          FROM task_runs r
          JOIN tasks t ON t.id = r.task_id
          WHERE r.state = 'completed'
+           AND t.state NOT IN ('awaiting_acceptance', 'cancelled', 'failed')
            AND json_extract(t.body, '$.action') != 'brief'
            AND r.completed_at IS NOT NULL
            AND r.completed_at <= ?1
@@ -621,8 +632,45 @@ fn failed_label(lang: BriefLanguage) -> &'static str {
     }
 }
 
+fn collect_needs_you(conn: &Connection, lang: BriefLanguage) -> Result<Vec<BriefSectionItem>> {
+    let queue = needs_you_queue_conn(conn)?;
+    Ok(queue
+        .into_iter()
+        .take(25)
+        .map(|item| {
+            let detail = match (item.kind, lang) {
+                (NeedsYouKind::AwaitingAcceptance, BriefLanguage::English) => {
+                    "awaiting your acceptance".to_string()
+                }
+                (NeedsYouKind::AwaitingAcceptance, BriefLanguage::Hindi) => {
+                    "आपकी पुष्टि आवश्यक है".to_string()
+                }
+                (NeedsYouKind::AwaitingAcceptance, BriefLanguage::Hinglish) => {
+                    "aapki acceptance baaki hai".to_string()
+                }
+                (NeedsYouKind::BlockedReminder, BriefLanguage::English) => {
+                    "blocked reminder — open Reminder health".to_string()
+                }
+                (NeedsYouKind::BlockedReminder, BriefLanguage::Hindi) => {
+                    "रिमाइंडर अलर्ट रुका है — रिमाइंडर स्वास्थ्य देखें".to_string()
+                }
+                (NeedsYouKind::BlockedReminder, BriefLanguage::Hinglish) => {
+                    "reminder alert blocked — Reminder health dekhein".to_string()
+                }
+            };
+            BriefSectionItem {
+                category: "needs_you".into(),
+                source_id: item.source_id,
+                title: item.title,
+                detail,
+            }
+        })
+        .collect())
+}
+
 fn render_brief_text(
     lang: BriefLanguage,
+    needs_you: &[BriefSectionItem],
     due_reminders: &[BriefSectionItem],
     notifications: &[BriefSectionItem],
     paused_and_failed: &[BriefSectionItem],
@@ -630,18 +678,21 @@ fn render_brief_text(
 ) -> String {
     let headers = match lang {
         BriefLanguage::English => (
+            "Needs you:",
             "Today's reminders:",
             "Notifications needing attention:",
             "Paused or failed tasks:",
             "Completed since last brief:",
         ),
         BriefLanguage::Hindi => (
+            "आपके ध्यान की आवश्यकता:",
             "आज के रिमाइंडर:",
             "ध्यान देने योग्य नोटिफिकेशन:",
             "रुके या असफल कार्य:",
             "पिछले ब्रीफ के बाद पूरा हुआ काम:",
         ),
         BriefLanguage::Hinglish => (
+            "Aapke dhyan ke liye:",
             "Aaj ke reminders:",
             "Notifications jinhe dekhna hai:",
             "Paused ya failed tasks:",
@@ -650,10 +701,11 @@ fn render_brief_text(
     };
     let mut sections = Vec::new();
     for (header, items) in [
-        (headers.0, due_reminders),
-        (headers.1, notifications),
-        (headers.2, paused_and_failed),
-        (headers.3, completed_work),
+        (headers.0, needs_you),
+        (headers.1, due_reminders),
+        (headers.2, notifications),
+        (headers.3, paused_and_failed),
+        (headers.4, completed_work),
     ] {
         if items.is_empty() {
             continue;

@@ -52,7 +52,12 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun CompanionScreen(
-    state: WingmanState, vm: WingmanViewModel, onSettings: () -> Unit, onReminders: () -> Unit, onMemory: () -> Unit
+    state: WingmanState,
+    vm: WingmanViewModel,
+    onSettings: () -> Unit,
+    onReminders: () -> Unit,
+    onMemory: () -> Unit,
+    onReminderHealth: () -> Unit = {}
 ) {
     val p = Wingman.palette
     val companion = state.snapshot?.companion ?: return
@@ -98,7 +103,19 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
             )
         }
         if (inConversation) Transcript(state, vm, companion.name, Modifier.weight(1f))
-        else Today(state, ready, onSettings, onReminders, onMemory, { vm.openConversation(it) }, vm::acknowledgeBrief, Modifier.weight(1f))
+        else Today(
+            state = state,
+            ready = ready,
+            onSettings = onSettings,
+            onReminders = onReminders,
+            onMemory = onMemory,
+            onReminderHealth = onReminderHealth,
+            onConversation = { vm.openConversation(it) },
+            onAcknowledgeBrief = vm::acknowledgeBrief,
+            onAcceptTask = vm::acceptTask,
+            onReopenTask = vm::reopenTask,
+            modifier = Modifier.weight(1f)
+        )
         Composer(draft, vm::draft, companion.name, ready, state.connected, state.sending, canSend,
             send = vm::send, stop = vm::cancelSend)
     }
@@ -129,8 +146,17 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
 
 /** The quiet room before a conversation: greeting, what needs you, and what is coming. */
 @Composable private fun Today(
-    state: WingmanState, ready: Boolean, onSettings: () -> Unit, onReminders: () -> Unit, onMemory: () -> Unit,
-    onConversation: (String) -> Unit, onAcknowledgeBrief: (String) -> Unit, modifier: Modifier
+    state: WingmanState,
+    ready: Boolean,
+    onSettings: () -> Unit,
+    onReminders: () -> Unit,
+    onMemory: () -> Unit,
+    onReminderHealth: () -> Unit,
+    onConversation: (String) -> Unit,
+    onAcknowledgeBrief: (String) -> Unit,
+    onAcceptTask: (String) -> Unit,
+    onReopenTask: (String, String) -> Unit,
+    modifier: Modifier
 ) {
     val p = Wingman.palette
     val snapshot = state.snapshot ?: return
@@ -206,6 +232,16 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                     timezone = snapshot.settings.timezone,
                     busy = state.busy,
                     onAcknowledge = onAcknowledgeBrief,
+                    modifier = Modifier.padding(top = Space.m)
+                )
+            }
+            if (state.needsYou.isNotEmpty()) {
+                NeedsYouPanel(
+                    items = state.needsYou,
+                    busy = state.busy,
+                    onAccept = onAcceptTask,
+                    onReopen = onReopenTask,
+                    onOpenReminderHealth = onReminderHealth,
                     modifier = Modifier.padding(top = Space.m)
                 )
             }

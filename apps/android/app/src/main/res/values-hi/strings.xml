@@ -276,4 +276,48 @@
     <string name="error_phone_not_eligible">यह फ़ोन ऑन-डिवाइस मॉडल की मेमोरी आवश्यकता को पूरा नहीं करता। रिमाइंडर, यादें और दैनिक ब्रीफ़ ऑफ़लाइन काम करते रहेंगे, या आप मुफ़्त OpenRouter कुंजी जोड़ सकते हैं।</string>
     <string name="error_exact_alarms_denied">सटीक अलार्म अनुमति बंद है। फ़ोन निष्क्रिय रहने पर Android रिमाइंडर देर से दिखा सकता है; फ़ोन बंद होने पर कुछ नहीं चलता।</string>
     <string name="error_battery_restriction_detected">बैटरी अनुकूलन Wingman को सीमित कर रहा है। आपका फ़ोन निर्माता बैकग्राउंड रिमाइंडर में देरी कर सकता है या उन्हें रोक सकता है।</string>
+
+    <!-- Share target & scam check v0 -->
+    <string name="share_sheet_title">Wingman के साथ साझा किया गया</string>
+    <string name="share_sheet_subtitle">इस पाठ या लिंक को इसी फ़ोन पर जाँचें, याद के रूप में सहेजें, या रिमाइंडर बनाएँ।</string>
+    <string name="share_text_label">साझा किया गया पाठ या लिंक</string>
+    <string name="share_action_save_memory">याद के रूप में सहेजें</string>
+    <string name="share_action_make_reminder">रिमाइंडर बनाएँ</string>
+    <string name="share_action_scam_check">घोटाला जाँच</string>
+    <string name="share_scam_checking">इस फ़ोन पर जाँच हो रही है…</string>
+    <string name="share_onboarding_required_note">घोटाला जाँच अभी काम करती है। यादें या रिमाइंडर सहेजने के लिए पहले अपना साथी बनाएँ।</string>
+    <string name="share_scam_risk_warn">उच्च जोखिम · संभावित घोटाला</string>
+    <string name="share_scam_risk_caution">सावधानी · संदिग्ध संकेत</string>
+    <string name="share_scam_risk_clear">सुरक्षित · कोई घोटाला पैटर्न नहीं मिला</string>
+    <string name="share_scam_safety_advice">ओटीपी या यूपीआई पिन कभी साझा न करें</string>
+    <string name="share_scam_helpline">साइबर धोखाधड़ी की रिपोर्ट करें: 1930 / cybercrime.gov.in</string>
+    <string name="share_scam_cat_kyc_bank_block">केवाईसी / खाता बंद धमकी</string>
+    <string name="share_scam_cat_otp_request">ओटीपी / पिन मांग</string>
+    <string name="share_scam_cat_digital_arrest">डिजिटल अरेस्ट धमकी</string>
+    <string name="share_scam_cat_parcel_courier">पार्सल / कूरियर शुल्क</string>
+    <string name="share_scam_cat_lottery_prize">लॉटरी / इनाम दावा</string>
+    <string name="share_scam_cat_job_task_prepaid">जॉब टास्क / प्रीपेड जमा</string>
+    <string name="share_scam_cat_upi_collect_or_apk">यूपीआई कलेक्ट / क्यूआर / नकली एपीके</string>
+    <string name="share_scam_cat_urgent_payment_impersonation">तुरंत भुगतान का नकली अनुरोध</string>
+    <string name="share_reminder_confirm_title">रिमाइंडर की पुष्टि करें</string>
+    <string name="share_reminder_save">रिमाइंडर सहेजें</string>
+    <string name="share_reminder_edit">पाठ बदलें</string>
+    <string name="share_saved_memory_notice">साझा किया गया पाठ याद के रूप में सहेजा गया।</string>
+    <string name="share_saved_reminder_notice">साझा पाठ से रिमाइंडर सहेजा गया।</string>
+    <string name="share_close">बंद करें</string>
+
+    <!-- Needs-you queue & task acceptance -->
+    <string name="needs_you_title">आपके ध्यान की आवश्यकता · %1$d</string>
+    <string name="needs_you_awaiting_acceptance">आपकी पुष्टि आवश्यक है</string>
+    <string name="needs_you_blocked_reminder">डिवाइस सेटिंग्स द्वारा अलर्ट रोका गया</string>
+    <string name="needs_you_accept">स्वीकार करें</string>
+    <string name="needs_you_reopen">फिर से खोलें</string>
+    <string name="needs_you_reminder_health">रिमाइंडर स्वास्थ्य</string>
+    <string name="needs_you_reopen_title">क्या यह कार्य फिर से खोलें?</string>
+    <string name="needs_you_reopen_hint">यह बताने के लिए एक नोट जोड़ें कि अभी क्या करना बाकी है।</string>
+    <string name="needs_you_reopen_note_label">पुनः खोलने का नोट</string>
+    <string name="needs_you_reopen_confirm">कार्य फिर से खोलें</string>
+    <string name="needs_you_accepted_notice">कार्य पूर्ण के रूप में स्वीकृत हुआ।</string>
+    <string name="needs_you_reopened_notice">कार्य फिर से खोला गया।</string>
+    <string name="task_state_awaiting_acceptance">आपकी पुष्टि आवश्यक है</string>
 </resources>

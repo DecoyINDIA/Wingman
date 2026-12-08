@@ -2,12 +2,15 @@ package io.wingman.app.core
 
 import android.app.AlarmManager
 import android.content.Intent
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -213,11 +216,19 @@ class ReminderDeliverySuiteTest {
             }
         }
 
+        val scrollTo: (SemanticsMatcher) -> Unit = { matcher ->
+            compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
+        }
         compose.onNodeWithText("Reminder health").assertIsDisplayed()
+        scrollTo(hasText("Blocked"))
         compose.onNodeWithText("Blocked").assertIsDisplayed()
+        scrollTo(hasText("May be late"))
         compose.onNodeWithText("May be late").assertIsDisplayed()
+        scrollTo(hasText("Restricted"))
         compose.onNodeWithText("Restricted").assertIsDisplayed()
-        compose.onNode(hasText("Report a problem") and hasClickAction()).performClick()
+        val reportButton = hasText("Report a problem") and hasClickAction()
+        scrollTo(reportButton)
+        compose.onNode(reportButton).performClick()
         assertEquals(1, reportTapped)
 
         // Verify OemGuidance.launchFirstResolvable safely skips unresolvable or throwing intents and falls back.

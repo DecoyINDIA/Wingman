@@ -44,7 +44,13 @@ data class WingmanState(
     val freeLimitReached: Boolean = false,
     val chatError: NormalizedChatError? = null,
     val onboardingLanguage: String = "en",
-    val openSettingsAfterCreate: Boolean = false
+    val openSettingsAfterCreate: Boolean = false,
+    val needsYou: List<NeedsYouItem> = emptyList(),
+    val sharedText: String? = null,
+    val scamCheckResult: ScamCheckResult? = null,
+    val scamChecking: Boolean = false,
+    val shareReminderProposal: TaskProposal? = null,
+    val shareError: String? = null
 ) {
     val activeBrief: DailyBrief?
         get() = latestBrief?.takeIf { it.runId !in acknowledgedBriefIds }
@@ -183,12 +189,13 @@ class WingmanController(
         val tasks = gateway.tasks()
         val activity = gateway.activity()
         val latestBrief = gateway.latestBrief()
+        val needsYou = gateway.needsYouQueue()
         val acknowledged = briefStore.acknowledgedIds()
         val quota = openRouterQuota.status(now)
         state.update {
             it.copy(
                 snapshot = snapshot, tasks = tasks, activity = activity,
-                latestBrief = latestBrief, acknowledgedBriefIds = acknowledged,
+                latestBrief = latestBrief, needsYou = needsYou, acknowledgedBriefIds = acknowledged,
                 loading = false, connectionLocked = false,
                 quotaStatus = quota
             )
@@ -227,11 +234,13 @@ class WingmanController(
         val tasks = gateway.tasks()
         val activity = gateway.activity()
         val latestBrief = gateway.latestBrief()
+        val needsYou = gateway.needsYouQueue()
         val quota = openRouterQuota.status(clock())
         state.update {
             it.copy(
                 snapshot = snapshot, tasks = tasks, activity = activity,
-                latestBrief = latestBrief, acknowledgedBriefIds = briefStore.acknowledgedIds(),
+                latestBrief = latestBrief, needsYou = needsYou,
+                acknowledgedBriefIds = briefStore.acknowledgedIds(),
                 quotaStatus = quota,
                 freeLimitReached = it.connectionProtocol == "open_router" && quota.isLimitReached
             )
@@ -588,6 +597,160 @@ class WingmanController(
 
     fun taskState(id: String, target: String) = action { gateway.setTaskState(id, target); reload() }
 
+    fun receiveSharedText(text: String) {
+        val trimmed = text.trim().take(32_000)
+        if (trimmed.isEmpty()) return
+        state.update {
+            it.copy(
+                sharedText = trimmed,
+                scamCheckResult = null,
+                scamChecking = false,
+                shareReminderProposal = null,
+                shareError = null
+            )
+        }
+    }
+
+    fun dismissShareTarget() {
+        state.update {
+            it.copy(
+                sharedText = null,
+                scamCheckResult = null,
+                scamChecking = false,
+                shareReminderProposal = null,
+                shareError = null
+            )
+        }
+    }
+
+    fun clearShareReminderProposal() {
+        state.update { it.copy(shareReminderProposal = null, shareError = null) }
+    }
+
+    fun runScamCheck(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty() || state.value.scamChecking) return
+        scope.launch {
+            state.update { it.copy(scamChecking = true, shareError = null) }
+            try {
+                val result = gateway.scamCheck(trimmed, state.value.selectedLanguage)
+                state.update { it.copy(scamCheckResult = result) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                state.update { it.copy(shareError = safeError(e)) }
+            } finally {
+                state.update { it.copy(scamChecking = false) }
+            }
+        }
+    }
+
+    private fun shareAction(block: suspend () -> Unit): Job? {
+        if (state.value.busy) return null
+        return scope.launch {
+            state.update { it.copy(busy = true, shareError = null) }
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                state.update { it.copy(shareError = safeError(e)) }
+            } finally {
+                state.update { it.copy(busy = false) }
+            }
+        }
+    }
+
+    fun saveSharedAsMemory(text: String) = shareAction {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@shareAction
+        searchJob?.cancel()
+        val json = JSONObject()
+            .put("source", "share")
+            .put("confidence", 1.0)
+            .put("confirmed", true)
+            .put("archived", false)
+            .put("content", trimmed.take(4096))
+            .put("kind", "semantic")
+            .put("sensitive", false)
+            .put("pinned", false)
+            .put("expires_at", JSONObject.NULL)
+        gateway.saveMemory(json)
+        val memories = gateway.memories(state.value.memoryQuery)
+        val savedNotice = if (isHindiUi()) {
+            "साझा किया गया पाठ याद के रूप में सहेजा गया।"
+        } else {
+            "Saved shared text as memory."
+        }
+        state.update {
+            it.copy(
+                memories = memories,
+                moreMemories = memories.size == 50,
+                memorySaveReceipt = it.memorySaveReceipt + 1,
+                sharedText = null,
+                scamCheckResult = null,
+                scamChecking = false,
+                shareReminderProposal = null,
+                shareError = null,
+                notice = savedNotice
+            )
+        }
+        reload()
+    }
+
+    fun proposeSharedReminder(text: String) = shareAction {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return@shareAction
+        val zone = state.value.snapshot?.settings?.timezone ?: defaultZoneId()
+        val proposal = gateway.proposeTask(trimmed, zone)
+        state.update { it.copy(shareReminderProposal = proposal) }
+    }
+
+    fun confirmSharedReminder() = shareAction {
+        val proposal = state.value.shareReminderProposal ?: return@shareAction
+        gateway.confirmTask(proposal)
+        val savedNotice = if (isHindiUi()) {
+            "साझा पाठ से रिमाइंडर सहेजा गया।"
+        } else {
+            "Reminder saved from shared text."
+        }
+        state.update {
+            it.copy(
+                sharedText = null,
+                scamCheckResult = null,
+                scamChecking = false,
+                shareReminderProposal = null,
+                shareError = null,
+                notice = savedNotice
+            )
+        }
+        reload()
+    }
+
+    fun acceptTask(id: String) = action {
+        gateway.acceptTask(id)
+        val acceptedNotice = if (isHindiUi()) {
+            "कार्य पूर्ण के रूप में स्वीकृत हुआ।"
+        } else {
+            "Task marked complete."
+        }
+        state.update { it.copy(notice = acceptedNotice) }
+        reload()
+    }
+
+    fun reopenTask(id: String, note: String) = action {
+        val trimmed = note.trim()
+        if (trimmed.isEmpty()) return@action
+        gateway.reopenTask(id, trimmed)
+        val reopenedNotice = if (isHindiUi()) {
+            "कार्य फिर से खोला गया।"
+        } else {
+            "Task reopened."
+        }
+        state.update { it.copy(notice = reopenedNotice) }
+        reload()
+    }
+
     fun checkDue() = action { checkDueNow() }
 
     suspend fun checkDueNow() {
@@ -836,6 +999,15 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
     fun proposeTask(text: String) = controller.proposeTask(text)
     fun confirmTask() = controller.confirmTask()
     fun taskState(id: String, target: String) = controller.taskState(id, target)
+    fun receiveSharedText(text: String) = controller.receiveSharedText(text)
+    fun dismissShareTarget() = controller.dismissShareTarget()
+    fun clearShareReminderProposal() = controller.clearShareReminderProposal()
+    fun runScamCheck(text: String) = controller.runScamCheck(text)
+    fun saveSharedAsMemory(text: String) = controller.saveSharedAsMemory(text)
+    fun proposeSharedReminder(text: String) = controller.proposeSharedReminder(text)
+    fun confirmSharedReminder() = controller.confirmSharedReminder()
+    fun acceptTask(id: String) = controller.acceptTask(id)
+    fun reopenTask(id: String, note: String) = controller.reopenTask(id, note)
     fun checkDue() = controller.checkDue()
     fun discover(protocol: String, endpoint: String, key: String, consent: Boolean) =
         controller.discover(protocol, endpoint, key, consent)

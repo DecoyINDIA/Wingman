@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1–4 (I2, E1 core, I3, E1 FFI, I7, I4, I8 migration 002/health FFI, I6 OpenRouter free setup) implemented and locally tested on Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1–5 (incl. I11 v2 upgrade matrix & fuzz smoke, I10 scam check v0, needs-you queue, forbidden registry & FFI) implemented and locally tested on Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,17 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "4a592e0e99f4b9918336c2e48367e56de81bb3d8a1fb196042b72af326bb01ac"
+      "covered_digest": "bf9c96c4c59724f678619e36a507e10369c8df3316cbddc0847b2e662f06cabd"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Step 2 (E1 brief v0) and Step 4 (I8 exact-alarm/OEM/ReminderHealth/Report-a-problem, I6 India onboarding/OpenRouter/EN-HI strings) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/36 emulator CI.",
+      "claim": "Android app sources hold Steps 2, 4, and 5 (incl. I11 Gradle Managed Devices matrix, I10 ACTION_SEND share target, Scam check sheet, Needs-you UI & EN/HI strings) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "7bb8130edfaa3820f460904f484ddfa7ccf4b4e280b9a1144820b05edd2110ff"
+      "covered_digest": "d55e6b05cbc2f83c4ae7aa194e9f39a288f93f6fb353472a6964af0a2a6d7a7c"
     },
     {
       "id": "g1-foundation",

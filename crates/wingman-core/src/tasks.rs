@@ -4,7 +4,7 @@ use crate::{
     store::decode,
     text_valid,
 };
-use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -76,6 +76,26 @@ pub struct RedactedDiagnosticsSummary {
     pub remote_ai_enabled: bool,
     pub free_only: bool,
     pub reminder_health: ReminderHealthSummary,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum NeedsYouKind {
+    AwaitingAcceptance,
+    BlockedReminder,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct NeedsYouItem {
+    pub id: String,
+    pub kind: NeedsYouKind,
+    pub source_table: String,
+    pub source_id: String,
+    pub task_id: String,
+    pub title: String,
+    pub detail: String,
+    pub reason_code: Option<String>,
+    pub created_at: i64,
 }
 
 pub fn normalize_blocked_reason(reason: Option<&str>) -> Option<&'static str> {
@@ -171,7 +191,11 @@ impl Engine {
             .query_row("SELECT body FROM tasks WHERE id=?1", [id], |r| r.get(0))
             .optional()?;
         let mut task: Task = decode(body.ok_or(CoreError::NotFound)?)?;
-        if matches!(task.state.as_str(), "completed" | "cancelled" | "failed") {
+        if matches!(
+            task.state.as_str(),
+            "completed" | "cancelled" | "failed" | "awaiting_acceptance"
+        ) && !(task.state == "awaiting_acceptance" && target == "cancelled")
+        {
             return Err(CoreError::Conflict);
         }
         if target == "scheduled" {
@@ -202,6 +226,10 @@ impl Engine {
                 id
             ],
         )?;
+        tx.execute(
+            "UPDATE task_runs SET state='reopened',completed_at=NULL,lease_token=?1 WHERE task_id=?2 AND state='awaiting_acceptance'",
+            params![Uuid::new_v4().to_string(), id],
+        )?;
         // A pause/cancel fences any worker that still holds an old token.
         tx.execute("UPDATE task_runs SET state='cancelled',lease_token=?1 WHERE task_id=?2 AND state='running'",params![Uuid::new_v4().to_string(),id])?;
         tx.commit()?;
@@ -211,6 +239,203 @@ impl Engine {
             Some(id),
         )?;
         Ok(task)
+    }
+
+    /// Park a task in `awaiting_acceptance` with companion completion evidence.
+    /// Non-deterministic tasks must land here instead of silently marking `completed`.
+    pub fn propose_task_acceptance(&mut self, id: &str, evidence: &str) -> Result<Task> {
+        text_valid(id, 128, "Task ID")?;
+        text_valid(evidence, 2048, "Acceptance evidence")?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let body: Option<String> = tx
+            .query_row("SELECT body FROM tasks WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        let mut task: Task = decode(body.ok_or(CoreError::NotFound)?)?;
+        if matches!(
+            task.state.as_str(),
+            "completed" | "cancelled" | "failed" | "awaiting_acceptance"
+        ) {
+            return Err(CoreError::Conflict);
+        }
+        let at = now();
+        let trimmed = evidence.trim().to_string();
+        task.state = "awaiting_acceptance".into();
+        task.next_run_at = None;
+        task.last_result = Some(trimmed.clone());
+        task.version += 1;
+        task.updated_at = at;
+        tx.execute(
+            "UPDATE tasks SET state=?1,next_run_at=NULL,version=?2,body=?3 WHERE id=?4",
+            params![task.state, task.version, serde_json::to_string(&task)?, id],
+        )?;
+        let updated_runs = tx.execute(
+            "UPDATE task_runs SET state='awaiting_acceptance',result=?1,completed_at=NULL,lease_token=?2 WHERE task_id=?3 AND state='running'",
+            params![trimmed, Uuid::new_v4().to_string(), id],
+        )?;
+        if updated_runs == 0 {
+            tx.execute(
+                "INSERT INTO task_runs(id,task_id,occurrence_at,state,lease_token,lease_expires_at,attempts,result,completed_at)
+                 VALUES(?1,?2,?3,'awaiting_acceptance',?4,?5,1,?6,NULL)
+                 ON CONFLICT(task_id,occurrence_at) DO UPDATE SET state='awaiting_acceptance',result=excluded.result,completed_at=NULL,lease_token=excluded.lease_token",
+                params![
+                    Uuid::new_v4().to_string(),
+                    id,
+                    at,
+                    Uuid::new_v4().to_string(),
+                    at,
+                    trimmed
+                ],
+            )?;
+        }
+        tx.commit()?;
+        self.activity(
+            "task_awaiting_acceptance",
+            "Task finished work and awaits user acceptance",
+            Some(id),
+        )?;
+        Ok(task)
+    }
+
+    /// Complete a task only when a deterministic receipt is present for a deterministic action;
+    /// otherwise park it in `awaiting_acceptance`.
+    pub fn complete_task_with_receipt(
+        &mut self,
+        lease: &Lease,
+        deterministic_receipt: Option<&str>,
+        summary: &str,
+        at: i64,
+    ) -> Result<Task> {
+        text_valid(summary, 2048, "Task summary")?;
+        let has_deterministic_receipt = deterministic_receipt.is_some_and(|r| !r.trim().is_empty())
+            && matches!(lease.task.action.as_str(), "reminder" | "brief");
+        if !has_deterministic_receipt {
+            let active: bool = self.conn.query_row(
+                "SELECT EXISTS(SELECT 1 FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE r.id=?1 AND r.lease_token=?2 AND r.state='running' AND r.lease_expires_at>?3 AND t.state='running' AND t.authority='device')",
+                params![lease.run_id, lease.token, at],
+                |r| r.get(0),
+            )?;
+            if !active {
+                return Err(CoreError::Conflict);
+            }
+            return self.propose_task_acceptance(&lease.task.id, summary);
+        }
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut task = load_active_lease_task(&tx, lease, at, &lease.task.action)?;
+        task.last_result = Some(summary.trim().to_string());
+        advance_and_persist_task(&tx, &mut task, at, at.max(lease.occurrence_at))?;
+        tx.execute(
+            "UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",
+            params![
+                deterministic_receipt.unwrap().trim(),
+                at,
+                lease.run_id,
+                lease.token
+            ],
+        )?;
+        tx.commit()?;
+        self.activity(
+            "task_completed_with_receipt",
+            "Task completed with deterministic receipt",
+            Some(&task.id),
+        )?;
+        Ok(task)
+    }
+
+    /// Accept a task that is currently `awaiting_acceptance`, transitioning it to `completed`.
+    pub fn accept_task(&mut self, id: &str) -> Result<Task> {
+        text_valid(id, 128, "Task ID")?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let body: Option<String> = tx
+            .query_row("SELECT body FROM tasks WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        let mut task: Task = decode(body.ok_or(CoreError::NotFound)?)?;
+        if task.state != "awaiting_acceptance" {
+            return Err(CoreError::Conflict);
+        }
+        let at = now();
+        task.state = "completed".into();
+        task.next_run_at = None;
+        task.version += 1;
+        task.updated_at = at;
+        tx.execute(
+            "UPDATE tasks SET state='completed',next_run_at=NULL,version=?1,body=?2 WHERE id=?3",
+            params![task.version, serde_json::to_string(&task)?, id],
+        )?;
+        tx.execute(
+            "UPDATE task_runs SET state='completed',completed_at=?1 WHERE task_id=?2 AND state='awaiting_acceptance'",
+            params![at, id],
+        )?;
+        tx.commit()?;
+        self.activity(
+            "task_accepted",
+            "Task completion accepted by user",
+            Some(id),
+        )?;
+        Ok(task)
+    }
+
+    /// Reopen an `awaiting_acceptance` task with an explicit user note.
+    pub fn reopen_task(&mut self, id: &str, note: &str) -> Result<Task> {
+        text_valid(id, 128, "Task ID")?;
+        text_valid(note, 2048, "Reopen note")?;
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let body: Option<String> = tx
+            .query_row("SELECT body FROM tasks WHERE id=?1", [id], |r| r.get(0))
+            .optional()?;
+        let mut task: Task = decode(body.ok_or(CoreError::NotFound)?)?;
+        if task.state != "awaiting_acceptance" {
+            return Err(CoreError::Conflict);
+        }
+        let at = now();
+        let next = match task.trigger {
+            Trigger::Once { at: orig } => Some(orig.max(at + 1)),
+            _ => task.trigger.next_after(at, &task.timezone)?,
+        };
+        task.next_run_at = next;
+        task.state = if next.is_some() {
+            "scheduled"
+        } else {
+            "paused"
+        }
+        .into();
+        let trimmed_note = note.trim();
+        task.last_result = Some(format!("Reopened: {trimmed_note}"));
+        task.version += 1;
+        task.updated_at = at;
+        tx.execute(
+            "UPDATE tasks SET state=?1,next_run_at=?2,version=?3,body=?4 WHERE id=?5",
+            params![
+                task.state,
+                task.next_run_at,
+                task.version,
+                serde_json::to_string(&task)?,
+                id
+            ],
+        )?;
+        tx.execute(
+            "UPDATE task_runs SET state='reopened',completed_at=NULL,lease_token=?1 WHERE task_id=?2 AND state='awaiting_acceptance'",
+            params![Uuid::new_v4().to_string(), id],
+        )?;
+        tx.commit()?;
+        self.activity(
+            "task_reopened",
+            &truncate_utf8(&format!("Task reopened: {trimmed_note}"), 512),
+            Some(id),
+        )?;
+        Ok(task)
+    }
+
+    /// Return linked items requiring user attention (`awaiting_acceptance` tasks and blocked reminders).
+    pub fn needs_you_queue(&self) -> Result<Vec<NeedsYouItem>> {
+        needs_you_queue_conn(&self.conn)
     }
 
     pub fn claim_due(&mut self, at: i64) -> Result<Option<Lease>> {
@@ -958,4 +1183,111 @@ fn record_brief_skip_tx(
         params![Uuid::new_v4().to_string(), summary, at, task_id],
     )?;
     Ok(())
+}
+
+pub(crate) fn needs_you_queue_conn(conn: &Connection) -> Result<Vec<NeedsYouItem>> {
+    let mut items = Vec::new();
+    {
+        let mut stmt = conn.prepare(
+            "SELECT body FROM tasks
+             WHERE state = 'awaiting_acceptance'
+             ORDER BY CAST(json_extract(body, '$.updated_at') AS INTEGER) DESC, id ASC
+             LIMIT 50",
+        )?;
+        let rows = stmt
+            .query_map([], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for raw in rows {
+            let task: Task = decode(raw)?;
+            let detail = task
+                .last_result
+                .clone()
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or_else(|| "Finished work awaiting your acceptance".into());
+            items.push(NeedsYouItem {
+                id: format!("task:{}", task.id),
+                kind: NeedsYouKind::AwaitingAcceptance,
+                source_table: "tasks".into(),
+                source_id: task.id.clone(),
+                task_id: task.id,
+                title: task.title,
+                detail,
+                reason_code: None,
+                created_at: task.updated_at,
+            });
+        }
+    }
+
+    {
+        let mut stmt = conn.prepare(
+            "SELECT n.id, n.task_id, t.body, n.delivery_outcome, n.blocked_reason, COALESCE(n.acknowledged_at, n.created_at)
+             FROM notifications n
+             JOIN tasks t ON t.id = n.task_id
+             WHERE json_extract(t.body, '$.action') = 'reminder'
+               AND n.delivery_outcome IN ('blocked', 'permission_denied')
+               AND t.state != 'cancelled'
+             ORDER BY COALESCE(n.acknowledged_at, n.created_at) DESC, n.rowid DESC
+             LIMIT 50",
+        )?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                    r.get::<_, String>(3)?,
+                    r.get::<_, Option<String>>(4)?,
+                    r.get::<_, i64>(5)?,
+                ))
+            })?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for (notif_id, task_id, body, outcome, blocked_reason, created_at) in rows {
+            let task: Task = decode(body)?;
+            let reason_code = normalize_blocked_reason(blocked_reason.as_deref())
+                .unwrap_or(if outcome == "permission_denied" {
+                    "permission_denied"
+                } else {
+                    "notifications_blocked"
+                })
+                .to_string();
+            let detail = match reason_code.as_str() {
+                "post_notifications_denied" | "permission_denied" => {
+                    "Notification permission denied; open Reminder health to fix".into()
+                }
+                "channel_blocked" => {
+                    "Reminder channel blocked in Android settings; open Reminder health".into()
+                }
+                _ => "Reminder alert blocked by device settings; open Reminder health".into(),
+            };
+            items.push(NeedsYouItem {
+                id: format!("notification:{notif_id}"),
+                kind: NeedsYouKind::BlockedReminder,
+                source_table: "notifications".into(),
+                source_id: notif_id,
+                task_id,
+                title: task.title,
+                detail,
+                reason_code: Some(reason_code),
+                created_at,
+            });
+        }
+    }
+
+    items.sort_by(|a, b| {
+        b.created_at
+            .cmp(&a.created_at)
+            .then_with(|| a.id.cmp(&b.id))
+    });
+    Ok(items)
+}
+
+fn truncate_utf8(input: &str, max_bytes: usize) -> String {
+    if input.len() <= max_bytes {
+        return input.to_string();
+    }
+    let mut end = max_bytes.saturating_sub(3);
+    while end > 0 && !input.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}...", &input[..end])
 }

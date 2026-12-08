@@ -40,6 +40,13 @@ data class OpenRouterQuotaStatus(
 
     val isLimitReached: Boolean
         get() = providerLimitHit || (limit > 0 && used >= limit)
+
+    /** Route state for the native router, which enforces the daily limit. */
+    fun routeStateJson(): String =
+        org.json.JSONObject()
+            .put("daily_requests_used", used.coerceAtLeast(0))
+            .put("limit_reached_from_provider", providerLimitHit)
+            .toString()
 }
 
 interface OpenRouterQuotaStore {

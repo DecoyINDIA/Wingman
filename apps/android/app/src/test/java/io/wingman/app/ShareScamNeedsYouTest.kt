@@ -122,7 +122,7 @@ class ShareScamNeedsYouTest {
             return settings
         }
         override suspend fun discover(config: String): List<ModelChoice> = emptyList()
-        override suspend fun send(config: String, conversationId: String, prompt: String): String = ""
+        override suspend fun send(config: String, conversationId: String, prompt: String, routeState: String) = SendStart("", "rung0")
         override suspend fun poll(handle: String): StreamBatch = StreamBatch(emptyList(), true)
         override suspend fun cancel(handle: String) = Unit
 

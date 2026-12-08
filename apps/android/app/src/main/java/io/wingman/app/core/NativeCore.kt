@@ -32,7 +32,7 @@ object NativeCore {
     @JvmStatic external fun nativeActivity(path: String, limit: Int): String
     @JvmStatic external fun nativeSaveSettings(path: String, json: String): String
     @JvmStatic external fun nativeDiscover(configJson: String): String
-    @JvmStatic external fun nativeSend(path: String, configJson: String, conversationId: String, prompt: String): String
+    @JvmStatic external fun nativeSend(path: String, configJson: String, conversationId: String, prompt: String, routeStateJson: String): String
     @JvmStatic external fun nativePoll(handle: String): String
     @JvmStatic external fun nativeCancel(handle: String): String
     @JvmStatic external fun nativeScamCheck(text: String, language: String): String

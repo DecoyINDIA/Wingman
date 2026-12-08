@@ -451,26 +451,14 @@ fn check_free_space(
 pub fn default_free_space_bytes(dir: &Path) -> Result<Option<u64>> {
     #[cfg(unix)]
     {
+        // Ask the kernel directly (statvfs) instead of spawning `df`: an app
+        // process may be unable to exec `df`, and its output format differs
+        // between GNU coreutils, BSD and Android toybox.
         let target = std::fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-        let output = match std::process::Command::new("df")
-            .arg("-k")
-            .arg(&target)
-            .output()
-        {
-            Ok(out) if out.status.success() => out,
-            _ => return Ok(None),
-        };
-        let text = String::from_utf8_lossy(&output.stdout);
-        for line in text.lines().skip(1).rev() {
-            let cols: Vec<&str> = line.split_whitespace().collect();
-            if let Some(pct_idx) = cols.iter().position(|c| c.ends_with('%'))
-                && pct_idx >= 1
-                && let Ok(kib) = cols[pct_idx - 1].parse::<u64>()
-            {
-                return Ok(Some(kib.saturating_mul(1024)));
-            }
+        match rustix::fs::statvfs(&target) {
+            Ok(stat) => Ok(Some(stat.f_bavail.saturating_mul(stat.f_frsize))),
+            Err(_) => Ok(None),
         }
-        Ok(None)
     }
     #[cfg(windows)]
     {

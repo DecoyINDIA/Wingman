@@ -209,6 +209,19 @@ impl Engine {
         )?)
     }
 
+    /// True when a live sensitive memory matches `query`, i.e. it would have been retrieved
+    /// as context for this request had it not been marked sensitive. Unlike
+    /// [`Engine::has_sensitive_memories`], unrelated sensitive memories do not count.
+    pub fn has_sensitive_memories_matching(&self, query: &str, at: i64) -> Result<bool> {
+        if !self.settings()?.memory_enabled || fts_query(query).is_empty() {
+            return Ok(false);
+        }
+        Ok(self
+            .search_memories(query, 10, 0, true, at)?
+            .iter()
+            .any(|m| m.sensitive))
+    }
+
     pub fn has_sensitive_memories(&self, at: i64) -> Result<bool> {
         Ok(self.conn.query_row(
             "SELECT EXISTS(SELECT 1 FROM memories WHERE sensitive=1 AND archived=0 AND (expires_at IS NULL OR expires_at>?1))",

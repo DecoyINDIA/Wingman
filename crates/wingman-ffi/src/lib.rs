@@ -739,23 +739,60 @@ fn compose_fast_path_reply(
     }
 }
 
-fn remote_status_from_config(config: &GatewayConfig) -> RemoteRouteStatus {
+/// Daily OpenRouter free-quota state persisted by the Android app and passed in on every send,
+/// so the Rust router (not the UI) enforces the daily limit.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RouteQuotaState {
+    #[serde(default)]
+    daily_requests_used: u32,
+    #[serde(default)]
+    limit_reached_from_provider: bool,
+}
+
+/// Only an OpenRouter model can have its price checked against the live catalog.
+fn pricing_checkable(config: &GatewayConfig) -> bool {
+    config.free_only && config.protocol == Protocol::OpenRouter
+}
+
+/// Builds the router's view of the remote route. `pricing` must come from the provider
+/// catalog (`catalog_pricing`), never from the model's name.
+fn remote_status(
+    config: &GatewayConfig,
+    pricing: RoutePricing,
+    quota: RouteQuotaState,
+) -> RemoteRouteStatus {
     let configured = !config.endpoint.trim().is_empty() && !config.model.trim().is_empty();
-    let pricing = if !config.free_only {
-        RoutePricing::NonZero
-    } else if config.protocol == Protocol::OpenRouter && config.model.ends_with(":free") {
-        RoutePricing::VerifiedZero
+    let pricing = if config.free_only {
+        pricing
     } else {
-        RoutePricing::Unknown
+        RoutePricing::NonZero
+    };
+    let quota = if config.protocol == Protocol::OpenRouter {
+        quota
+    } else {
+        RouteQuotaState::default()
     };
     RemoteRouteStatus {
         configured,
         allow_personal_data: config.allow_personal_data,
         pricing,
         data_collection_denied: true,
-        daily_requests_used: 0,
+        daily_requests_used: quota.daily_requests_used,
         daily_request_limit: wingman_core::router::DEFAULT_OPENROUTER_DAILY_LIMIT,
-        limit_reached_from_provider: false,
+        limit_reached_from_provider: quota.limit_reached_from_provider,
+    }
+}
+
+/// Maps the provider-reported catalog entry for `model` to router pricing. A model that is
+/// missing from the catalog, or lacks verified-zero pricing, text or streaming, is not free.
+fn catalog_pricing(models: &[wingman_providers::ModelInfo], model: &str) -> RoutePricing {
+    match models.iter().find(|m| m.id == model) {
+        Some(m) if wingman_providers::is_eligible_openrouter_free_model(m) => {
+            RoutePricing::VerifiedZero
+        }
+        Some(m) if m.pricing == wingman_providers::PricingStatus::NonZero => RoutePricing::NonZero,
+        _ => RoutePricing::Unknown,
     }
 }
 
@@ -798,12 +835,14 @@ fn build_remote_messages(payload: &RedactedRemotePayload) -> Vec<ProviderMessage
     messages
 }
 
-fn prepare_chat_send(
+/// Routes `prompt` without side effects. Returns the outcome and the context it was built from.
+fn plan_route(
     db: &mut Engine,
     config: &GatewayConfig,
     conversation: &str,
     prompt: &str,
-) -> BridgeResult<PreparedSend> {
+    remote: &RemoteRouteStatus,
+) -> BridgeResult<(wingman_core::Settings, wingman_core::Context, RouteOutcome)> {
     let settings = db.settings()?;
     if !settings.free_only || !config.free_only {
         return Err(error(
@@ -813,7 +852,8 @@ fn prepare_chat_send(
     }
     // Assemble history context before appending the new user turn so `user_message` is not duplicated.
     let context = db.assemble_context(conversation, prompt, 64 * 1024)?;
-    let has_sensitive_memories = db.has_sensitive_memories(wingman_core::now())?;
+    // Only sensitive memories relevant to this request matter, not every memory on the phone.
+    let has_sensitive_memories = db.has_sensitive_memories_matching(prompt, wingman_core::now())?;
     let route_input = RouteInput {
         user_message: prompt.to_owned(),
         system_prompt: Some(context.system.clone()),
@@ -825,8 +865,32 @@ fn prepare_chat_send(
         background_quota_remaining: None,
     };
     let on_device = OnDeviceStatus::default();
-    let remote = remote_status_from_config(config);
-    let outcome = route(&settings, &route_input, &on_device, &remote).map_err(route_error)?;
+    let outcome = route(&settings, &route_input, &on_device, remote).map_err(route_error)?;
+    Ok((settings, context, outcome))
+}
+
+fn is_remote_dispatch(outcome: &RouteOutcome) -> bool {
+    matches!(outcome, RouteOutcome::Selected(selected) if selected.rung == Rung::Rung2)
+}
+
+/// `pricing_verified` is true only when `remote.pricing` came from the provider catalog.
+fn prepare_chat_send(
+    db: &mut Engine,
+    config: &GatewayConfig,
+    conversation: &str,
+    prompt: &str,
+    remote: &RemoteRouteStatus,
+    pricing_verified: bool,
+) -> BridgeResult<PreparedSend> {
+    let (settings, context, outcome) = plan_route(db, config, conversation, prompt, remote)?;
+    if is_remote_dispatch(&outcome) && !pricing_verified {
+        // Settings or context changed between the pricing check and this route; never dispatch
+        // on unverified pricing.
+        return Err(error(
+            "route_changed",
+            "Your settings changed while sending. Send again.",
+        ));
+    }
     match outcome {
         RouteOutcome::Selected(selected) => match selected.rung {
             Rung::Rung0 => {
@@ -894,11 +958,57 @@ fn send_chat_impl(
     config: GatewayConfig,
     conversation: &str,
     prompt: &str,
+    quota: RouteQuotaState,
+) -> BridgeResult<Value> {
+    send_chat_with_catalog(path, config, conversation, prompt, quota, |gateway| {
+        runtime()?
+            .block_on(gateway.discover_models(&Cancellation::default()))
+            .map_err(provider_error)
+    })
+}
+
+fn send_chat_with_catalog(
+    path: &str,
+    config: GatewayConfig,
+    conversation: &str,
+    prompt: &str,
+    quota: RouteQuotaState,
+    fetch_catalog: impl FnOnce(&Gateway) -> BridgeResult<Vec<wingman_providers::ModelInfo>>,
 ) -> BridgeResult<Value> {
     if prompt.trim().is_empty() {
         return Err(error("invalid_input", "Write a message first."));
     }
     let shared = engine(path)?;
+    let prevalidated_gateway = if wingman_core::router::classify_local_fast_path(prompt).is_none() {
+        Some(Gateway::new(config.clone()).map_err(provider_error)?)
+    } else {
+        None
+    };
+    // Decide whether this prompt would be sent to the remote model, assuming its price checks
+    // out. Only then look the price up in the provider catalog, outside every lock. A
+    // provisional status never dispatches: `prepare_chat_send` refuses Rung 2 unless verified.
+    let provisional = remote_status(&config, RoutePricing::VerifiedZero, quota);
+    let (remote, pricing_verified) = match &prevalidated_gateway {
+        Some(gateway) if pricing_checkable(&config) => {
+            let remote_bound = {
+                let mut db = shared
+                    .lock()
+                    .map_err(|_| error("storage_error", "Storage lock is unavailable."))?;
+                matches!(
+                    plan_route(&mut db, &config, conversation, prompt, &provisional),
+                    Ok((_, _, outcome)) if is_remote_dispatch(&outcome)
+                )
+            };
+            if remote_bound {
+                let models = fetch_catalog(gateway)?;
+                let pricing = catalog_pricing(&models, &config.model);
+                (remote_status(&config, pricing, quota), true)
+            } else {
+                (provisional, false)
+            }
+        }
+        _ => (remote_status(&config, RoutePricing::Unknown, quota), false),
+    };
     let mut streams = STREAMS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
@@ -919,16 +1029,18 @@ fn send_chat_impl(
     {
         return Err(error("busy", "Wait for or cancel the current response."));
     }
-    let prevalidated_gateway = if wingman_core::router::classify_local_fast_path(prompt).is_none() {
-        Some(Gateway::new(config.clone()).map_err(provider_error)?)
-    } else {
-        None
-    };
     let prepared = {
         let mut db = shared
             .lock()
             .map_err(|_| error("storage_error", "Storage lock is unavailable."))?;
-        prepare_chat_send(&mut db, &config, conversation, prompt)?
+        prepare_chat_send(
+            &mut db,
+            &config,
+            conversation,
+            prompt,
+            &remote,
+            pricing_verified,
+        )?
     };
     match prepared {
         PreparedSend::FastPath {
@@ -1016,13 +1128,15 @@ pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeSend(
     config: JString<'_>,
     conversation: JString<'_>,
     prompt: JString<'_>,
+    route_state: JString<'_>,
 ) -> jstring {
     call(env, |env| {
         let path = read(env, path, 4096)?;
         let conversation = read(env, conversation, 128)?;
         let prompt = read(env, prompt, 32768)?;
         let config: GatewayConfig = serde_json::from_str(&read(env, config, 32768)?)?;
-        send_chat_impl(&path, config, &conversation, &prompt)
+        let quota: RouteQuotaState = serde_json::from_str(&read(env, route_state, 256)?)?;
+        send_chat_impl(&path, config, &conversation, &prompt, quota)
     })
 }
 
@@ -1590,6 +1704,208 @@ mod tests {
         assert!(!bad_json.to_string().contains("secret_token"));
     }
 
+    /// Sends without network access: `catalog` stands in for the provider catalog, and the test
+    /// fails if a catalog lookup happens when `catalog` is `None`.
+    fn send_offline(
+        path: &str,
+        config: GatewayConfig,
+        conversation: &str,
+        prompt: &str,
+        quota: RouteQuotaState,
+        catalog: Option<Vec<wingman_providers::ModelInfo>>,
+    ) -> BridgeResult<Value> {
+        send_chat_with_catalog(path, config, conversation, prompt, quota, |_| {
+            Ok(catalog.expect("no catalog lookup expected for this request"))
+        })
+    }
+
+    fn catalog_model(
+        id: &str,
+        pricing: wingman_providers::PricingStatus,
+    ) -> wingman_providers::ModelInfo {
+        wingman_providers::ModelInfo {
+            id: id.into(),
+            name: id.into(),
+            context_window: Some(32_768),
+            capabilities: wingman_providers::Capabilities {
+                text: true,
+                streaming: true,
+                tools: false,
+                vision: false,
+                structured_output: false,
+                embeddings: false,
+            },
+            pricing,
+        }
+    }
+
+    /// A store with a companion, remote AI on and one empty conversation.
+    fn remote_ready_store(name: &str) -> (tempfile::TempDir, String, String) {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join(name).to_string_lossy().into_owned();
+        let shared = engine(&path).unwrap();
+        let mut db = shared.lock().unwrap();
+        db.save_companion(wingman_core::CompanionInput {
+            name: "Finch".into(),
+            personality: "Calm".into(),
+            instructions: String::new(),
+            expected_version: None,
+        })
+        .unwrap();
+        db.save_settings(wingman_core::Settings {
+            remote_ai_enabled: true,
+            keep_sensitive_local: false,
+            prefer_on_device: false,
+            language: "en".into(),
+            ..wingman_core::Settings::default()
+        })
+        .unwrap();
+        let conv = db.create_conversation("Routing").unwrap().id;
+        drop(db);
+        (d, path, conv)
+    }
+
+    #[test]
+    fn free_pricing_comes_from_the_catalog_not_the_model_name() {
+        use wingman_providers::PricingStatus;
+        let model = "meta-llama/llama-3.2-3b-instruct:free";
+        assert_eq!(
+            catalog_pricing(&[catalog_model(model, PricingStatus::VerifiedZero)], model),
+            RoutePricing::VerifiedZero
+        );
+        // A `:free` name with a non-zero catalog price is priced.
+        assert_eq!(
+            catalog_pricing(&[catalog_model(model, PricingStatus::NonZero)], model),
+            RoutePricing::NonZero
+        );
+        assert_eq!(
+            catalog_pricing(&[catalog_model(model, PricingStatus::Unknown)], model),
+            RoutePricing::Unknown
+        );
+        // Missing from the catalog: unknown, never assumed free.
+        assert_eq!(catalog_pricing(&[], model), RoutePricing::Unknown);
+        // Zero-priced but not an OpenRouter `:free` model: not eligible.
+        assert_eq!(
+            catalog_pricing(
+                &[catalog_model("vendor/zero", PricingStatus::VerifiedZero)],
+                "vendor/zero"
+            ),
+            RoutePricing::Unknown
+        );
+        // The model name alone no longer yields a price.
+        let config = openrouter_test_config(true);
+        let status = remote_status(&config, RoutePricing::Unknown, RouteQuotaState::default());
+        assert_eq!(status.pricing, RoutePricing::Unknown);
+    }
+
+    #[test]
+    fn native_send_blocks_free_named_model_whose_catalog_price_is_nonzero() {
+        let (_d, path, conv) = remote_ready_store("priced_free_name.db");
+        let config = openrouter_test_config(true);
+        let model = config.model.clone();
+        let res = envelope(send_offline(
+            &path,
+            config,
+            &conv,
+            "Tell me a short story",
+            RouteQuotaState::default(),
+            Some(vec![catalog_model(
+                &model,
+                wingman_providers::PricingStatus::NonZero,
+            )]),
+        ));
+        assert_eq!(res["ok"], false);
+        assert_eq!(res["error"]["code"], "free_only");
+        let msgs = envelope(with_engine(&path, |e| e.messages(&conv, 0, 20)));
+        assert!(msgs["data"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn prepare_refuses_remote_dispatch_on_unverified_pricing() {
+        let (_d, path, conv) = remote_ready_store("unverified.db");
+        let config = openrouter_test_config(true);
+        let shared = engine(&path).unwrap();
+        let mut db = shared.lock().unwrap();
+        let provisional = remote_status(
+            &config,
+            RoutePricing::VerifiedZero,
+            RouteQuotaState::default(),
+        );
+        let refused = prepare_chat_send(
+            &mut db,
+            &config,
+            &conv,
+            "Tell me a short story",
+            &provisional,
+            false,
+        );
+        assert_eq!(refused.err().unwrap().code, "route_changed");
+        assert!(db.messages(&conv, 0, 20).unwrap().is_empty());
+    }
+
+    #[test]
+    fn native_send_enforces_persisted_daily_quota_in_the_router() {
+        let (_d, path, conv) = remote_ready_store("quota.db");
+        let at_limit = RouteQuotaState {
+            daily_requests_used: wingman_core::router::DEFAULT_OPENROUTER_DAILY_LIMIT,
+            limit_reached_from_provider: false,
+        };
+        // Remote-bound prompt at the limit: refused by the router, no catalog lookup, no messages.
+        let limited = envelope(send_offline(
+            &path,
+            openrouter_test_config(true),
+            &conv,
+            "Tell me a short story",
+            at_limit,
+            None,
+        ));
+        assert_eq!(limited["ok"], false);
+        assert_eq!(limited["error"]["code"], "free_limit_reached");
+        let msgs = envelope(with_engine(&path, |e| e.messages(&conv, 0, 20)));
+        assert!(msgs["data"].as_array().unwrap().is_empty());
+
+        // The provider's own limit signal blocks too.
+        let provider_hit = envelope(send_offline(
+            &path,
+            openrouter_test_config(true),
+            &conv,
+            "Tell me a short story",
+            RouteQuotaState {
+                daily_requests_used: 0,
+                limit_reached_from_provider: true,
+            },
+            None,
+        ));
+        assert_eq!(provider_hit["error"]["code"], "free_limit_reached");
+
+        // Local fast paths (Rung 0) keep working at the limit.
+        let local = envelope(send_offline(
+            &path,
+            openrouter_test_config(true),
+            &conv,
+            "What do you remember about tea?",
+            at_limit,
+            None,
+        ));
+        assert_eq!(local["ok"], true);
+        assert_eq!(local["data"]["rung"], "rung0");
+    }
+
+    #[test]
+    fn route_state_json_is_strict() {
+        let parsed: RouteQuotaState =
+            serde_json::from_str(r#"{"daily_requests_used":7,"limit_reached_from_provider":true}"#)
+                .unwrap();
+        assert_eq!(parsed.daily_requests_used, 7);
+        assert!(parsed.limit_reached_from_provider);
+        assert_eq!(
+            serde_json::from_str::<RouteQuotaState>("{}").unwrap(),
+            RouteQuotaState::default()
+        );
+        assert!(serde_json::from_str::<RouteQuotaState>(r#"{"used":1}"#).is_err());
+        assert!(serde_json::from_str::<RouteQuotaState>(r#"{"daily_requests_used":-1}"#).is_err());
+    }
+
     fn openrouter_test_config(allow_personal_data: bool) -> GatewayConfig {
         serde_json::from_value(json!({
             "protocol": "open_router",
@@ -1654,11 +1970,13 @@ mod tests {
             db.create_conversation("Fast path").unwrap().id
         };
 
-        let res = envelope(send_chat_impl(
+        let res = envelope(send_offline(
             &path,
             openrouter_test_config(false),
             &conv_id,
             "What do you remember about tea?",
+            RouteQuotaState::default(),
+            None,
         ));
         assert_eq!(res["ok"], true);
         assert_eq!(res["data"]["rung"], "rung0");
@@ -1703,11 +2021,13 @@ mod tests {
             db.create_conversation("Sensitive").unwrap().id
         };
 
-        let prompt_refusal = envelope(send_chat_impl(
+        let prompt_refusal = envelope(send_offline(
             &path,
             openrouter_test_config(true),
             &conv_id,
             "My PAN is ABCDE1234F, please store it",
+            RouteQuotaState::default(),
+            None,
         ));
         assert_eq!(prompt_refusal["ok"], false);
         assert_eq!(prompt_refusal["error"]["code"], "keep_local_unavailable");
@@ -1717,7 +2037,7 @@ mod tests {
         let msgs = envelope(with_engine(&path, |e| e.messages(&conv_id, 0, 20)));
         assert!(msgs["data"].as_array().unwrap().is_empty());
 
-        // Also refuse when a sensitive-marked memory exists in the store even for an innocent prompt.
+        // Also refuse when a sensitive-marked memory matches the request.
         {
             let shared = engine(&path).unwrap();
             let mut db = shared.lock().unwrap();
@@ -1736,14 +2056,29 @@ mod tests {
             })
             .unwrap();
         }
-        let mem_refusal = envelope(send_chat_impl(
+        let mem_refusal = envelope(send_offline(
             &path,
             openrouter_test_config(true),
             &conv_id,
-            "Tell me a short story",
+            "Where is my bank vault note?",
+            RouteQuotaState::default(),
+            None,
         ));
         assert_eq!(mem_refusal["ok"], false);
         assert_eq!(mem_refusal["error"]["code"], "keep_local_unavailable");
+
+        // An unrelated sensitive memory must not block an innocent chat: it would never be sent.
+        let config = openrouter_test_config(true);
+        let remote = remote_status(
+            &config,
+            RoutePricing::VerifiedZero,
+            RouteQuotaState::default(),
+        );
+        let shared = engine(&path).unwrap();
+        let mut db = shared.lock().unwrap();
+        let (_, _, outcome) =
+            plan_route(&mut db, &config, &conv_id, "Tell me a short story", &remote).unwrap();
+        assert!(is_remote_dispatch(&outcome));
     }
 
     #[test]
@@ -1826,11 +2161,18 @@ mod tests {
 
         let shared = engine(&path).unwrap();
         let mut db = shared.lock().unwrap();
+        let config = openrouter_test_config(true);
         let prepared = prepare_chat_send(
             &mut db,
-            &openrouter_test_config(true),
+            &config,
             &conv_id,
             &format!("Check bank note with Aadhaar {valid_aadhaar} and UPI PIN {secret_pin}"),
+            &remote_status(
+                &config,
+                RoutePricing::VerifiedZero,
+                RouteQuotaState::default(),
+            ),
+            true,
         )
         .unwrap();
         let PreparedSend::Remote {

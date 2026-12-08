@@ -32,7 +32,8 @@ interface CompanionGateway {
     suspend fun activity(): List<ActivityEvent>
     suspend fun saveSettings(settings: Settings): Settings
     suspend fun discover(config: String): List<ModelChoice>
-    suspend fun send(config: String, conversationId: String, prompt: String): String
+    /** [routeState] is the persisted OpenRouter quota (see [OpenRouterQuotaStatus.routeStateJson]). */
+    suspend fun send(config: String, conversationId: String, prompt: String, routeState: String = "{}"): SendStart
     suspend fun poll(handle: String): StreamBatch
     suspend fun cancel(handle: String)
     suspend fun scamCheck(text: String, language: String): ScamCheckResult =
@@ -155,8 +156,9 @@ class CompanionRepository(context: Context) : CompanionGateway {
     override suspend fun discover(config: String) = call {
         Envelope.array(NativeCore.nativeDiscover(config)).records(ModelChoice::from)
     }
-    override suspend fun send(config: String, conversationId: String, prompt: String) = call {
-        Envelope.obj(NativeCore.nativeSend(databasePath, config, conversationId, prompt)).getString("handle")
+    override suspend fun send(config: String, conversationId: String, prompt: String, routeState: String) = call {
+        val j = Envelope.obj(NativeCore.nativeSend(databasePath, config, conversationId, prompt, routeState))
+        SendStart(j.getString("handle"), j.getString("rung"))
     }
     override suspend fun poll(handle: String) = call {
         val j = Envelope.obj(NativeCore.nativePoll(handle))

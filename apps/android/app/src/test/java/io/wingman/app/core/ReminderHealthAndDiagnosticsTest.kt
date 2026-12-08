@@ -191,7 +191,7 @@ class ReminderHealthAndDiagnosticsTest {
             override suspend fun activity() = emptyList<ActivityEvent>()
             override suspend fun saveSettings(settings: Settings) = settings
             override suspend fun discover(config: String) = emptyList<ModelChoice>()
-            override suspend fun send(config: String, conversationId: String, prompt: String) = ""
+            override suspend fun send(config: String, conversationId: String, prompt: String, routeState: String) = SendStart("", "rung0")
             override suspend fun poll(handle: String) = StreamBatch(emptyList(), true)
             override suspend fun cancel(handle: String) = Unit
         }

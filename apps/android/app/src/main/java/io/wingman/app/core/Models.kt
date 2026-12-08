@@ -273,6 +273,11 @@ data class RedactedDiagnosticsSummary(
 }
 data class StreamBatch(val events: List<JSONObject>, val done: Boolean)
 
+/** A started send. Only `rung2` reached the remote provider and counts against the daily quota. */
+data class SendStart(val handle: String, val rung: String) {
+    val usedRemoteQuota: Boolean get() = rung == "rung2"
+}
+
 data class ScamCheckResult(
     val riskLevel: String,
     val categories: List<String>,

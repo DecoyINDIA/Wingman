@@ -227,12 +227,25 @@ pub(crate) fn error_from_status(status: u16) -> ProviderError {
 
 pub(crate) fn error_from_json(value: &Value) -> ProviderError {
     let error = value.get("error").unwrap_or(value);
+    let is_daily_free_limit = error
+        .get("message")
+        .and_then(Value::as_str)
+        .is_some_and(|msg| {
+            let lower = msg.to_ascii_lowercase();
+            lower.contains("free-models-per-day") || lower.contains("daily limit")
+        });
     if let Some(code) = error
         .get("code")
         .and_then(Value::as_u64)
         .and_then(|n| u16::try_from(n).ok())
     {
+        if code == 429 && is_daily_free_limit {
+            return ProviderError::new(ErrorCode::FreeLimitReached);
+        }
         return error_from_status(code);
+    }
+    if is_daily_free_limit {
+        return ProviderError::new(ErrorCode::FreeLimitReached);
     }
     ProviderError::new(match error.get("status").and_then(Value::as_str) {
         Some("RESOURCE_EXHAUSTED") => ErrorCode::RateLimited,

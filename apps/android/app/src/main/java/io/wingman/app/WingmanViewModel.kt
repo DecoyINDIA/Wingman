@@ -23,6 +23,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
+import java.util.Arrays
+import java.util.Locale
 
 data class WingmanState(
     val loading: Boolean = true, val busy: Boolean = false, val error: String? = null,
@@ -34,13 +36,24 @@ data class WingmanState(
     val tasks: List<CompanionTask> = emptyList(), val proposal: TaskProposal? = null,
     val latestBrief: DailyBrief? = null, val acknowledgedBriefIds: Set<String> = emptySet(),
     val activity: List<ActivityEvent> = emptyList(),
-    val connected: Boolean = false, val connectionLocked: Boolean = false, val connectionModel: String = "", val connectionProtocol: String = "",
-    val models: List<ModelChoice> = emptyList(), val discovering: Boolean = false
+    val connected: Boolean = false, val connectionLocked: Boolean = false,
+    val connectionModel: String = "", val connectionProtocol: String = "",
+    val models: List<ModelChoice> = emptyList(), val recommendedModel: ModelChoice? = null,
+    val discovering: Boolean = false,
+    val quotaStatus: OpenRouterQuotaStatus? = null,
+    val freeLimitReached: Boolean = false,
+    val chatError: NormalizedChatError? = null,
+    val onboardingLanguage: String = "en",
+    val openSettingsAfterCreate: Boolean = false
 ) {
     val activeBrief: DailyBrief?
         get() = latestBrief?.takeIf { it.runId !in acknowledgedBriefIds }
     val activeReminderCount: Int
         get() = tasks.count { it.action != "brief" && it.state !in setOf("completed", "failed", "cancelled") }
+    val selectedLanguage: String
+        get() = normalizeBriefLanguage(snapshot?.settings?.language ?: onboardingLanguage)
+    val uiLanguage: String
+        get() = normalizeUiLanguage(selectedLanguage)
 }
 
 interface CredentialGateway {
@@ -62,13 +75,20 @@ class WingmanController(
     private val credentials: CredentialGateway,
     private val savedState: SavedStateGateway,
     private val scope: CoroutineScope,
+    private val openRouterQuota: OpenRouterQuotaStore = InMemoryOpenRouterQuotaStore(),
     private val reconcileReminders: suspend () -> Unit = {},
     private val showNotification: (Notice, String) -> String = { _, _ -> "permission_denied" },
     private val defaultZoneId: () -> String = { ZoneId.systemDefault().id },
     private val clock: () -> Long = { Instant.now().epochSecond },
+    initialLanguage: String = "en",
     autoRefresh: Boolean = true
 ) {
-    private val state = MutableStateFlow(WingmanState(acknowledgedBriefIds = briefStore.acknowledgedIds()))
+    private val state = MutableStateFlow(
+        WingmanState(
+            acknowledgedBriefIds = briefStore.acknowledgedIds(),
+            onboardingLanguage = normalizeBriefLanguage(initialLanguage)
+        )
+    )
     val ui: StateFlow<WingmanState> = state.asStateFlow()
     private var searchJob: Job? = null
     private var sendJob: Job? = null
@@ -81,13 +101,25 @@ class WingmanController(
     }
 
     fun draft(text: String) { savedState.setComposer(text) }
-    fun clearError() { state.update { it.copy(error = null) } }
+    fun clearError() { state.update { it.copy(error = null, chatError = null) } }
     fun clearNotice() { state.update { it.copy(notice = null) } }
     fun clearProposal() { state.update { it.copy(proposal = null) } }
+    fun consumeOpenSettingsAfterCreate() { state.update { it.copy(openSettingsAfterCreate = false) } }
+
+    fun setOnboardingLanguage(language: String) {
+        val normalized = normalizeBriefLanguage(language)
+        state.update { it.copy(onboardingLanguage = normalized) }
+    }
+
     fun resetProviderSetup() {
         discoveryJob?.cancel()
+        clearPendingConnection()
+        state.update { it.copy(models = emptyList(), recommendedModel = null, discovering = false) }
+    }
+
+    private fun clearPendingConnection() {
+        pendingConnection?.clear()
         pendingConnection = null
-        state.update { it.copy(models = emptyList(), discovering = false) }
     }
 
     fun acknowledgeBrief(runId: String) {
@@ -95,11 +127,40 @@ class WingmanController(
         state.update { it.copy(acknowledgedBriefIds = it.acknowledgedBriefIds + runId) }
     }
 
+    private fun isHindiUi(): Boolean = state.value.uiLanguage == "hi"
+
+    private fun safeKeystoreError(): String = if (isHindiUi()) {
+        "एन्क्रिप्टेड कनेक्शन अनलॉक नहीं हो सका। आपका साथी और यादें सुरक्षित हैं। सेटिंग्स में कनेक्शन रीसेट करके कुंजी दोबारा जोड़ें।"
+    } else {
+        "The encrypted connection could not be unlocked. Your companion and memories are unaffected. Reset it in Settings, then reconnect your provider."
+    }
+
     private fun safeError(error: Throwable): String = when (error) {
-        is WingmanException -> (error.message ?: "The action could not be completed.") +
-            (error.retryAfterSeconds?.takeIf { it > 0 }?.let { " Try again in " + it + " seconds." } ?: "")
-        is LinkageError -> "The native engine could not load. Reinstall a verified Wingman build."
-        else -> "Wingman couldn’t confirm the result. Refresh before trying again."
+        is WingmanException -> when (error.code) {
+            "rate_limited", "rate_limit", "free_limit_reached", "consent_required", "consent_needed",
+            "connection_required", "cancelled", "consumer_closed", "unauthorized", "permission_denied",
+            "policy_hold", "paid_usage_disabled", "unverified_pricing", "model_unavailable",
+            "unsupported_capability", "provider_unavailable", "network", "timeout",
+            "response_too_large", "malformed_response", "truncated_stream", "redirect_blocked",
+            "endpoint_blocked", "content_blocked" -> {
+                val normalized = ChatErrorTaxonomy.classify(error.code, error.retryAfterSeconds)
+                ChatErrorTaxonomy.formatMessage(state.value.uiLanguage, normalized)
+            }
+            else -> (error.message ?: if (isHindiUi()) "यह कार्य पूरा नहीं हो सका।" else "The action could not be completed.") +
+                (error.retryAfterSeconds?.takeIf { it > 0 }?.let {
+                    if (isHindiUi()) " $it सेकंड में फिर कोशिश करें।" else " Try again in $it seconds."
+                } ?: "")
+        }
+        is LinkageError -> if (isHindiUi()) {
+            "नेटिव इंजन लोड नहीं हो सका। सत्यापित Wingman बिल्ड दोबारा इंस्टॉल करें।"
+        } else {
+            "The native engine could not load. Reinstall a verified Wingman build."
+        }
+        else -> if (isHindiUi()) {
+            "Wingman परिणाम की पुष्टि नहीं कर सका। दोबारा कोशिश करने से पहले रिफ्रेश करें।"
+        } else {
+            "Wingman couldn’t confirm the result. Refresh before trying again."
+        }
     }
 
     internal fun action(block: suspend () -> Unit): Job? {
@@ -116,26 +177,43 @@ class WingmanController(
     fun refresh() = action { refreshNow() }
 
     suspend fun refreshNow() {
-        gateway.syncBriefTask(clock())
+        val now = clock()
+        gateway.syncBriefTask(now)
         val snapshot = gateway.snapshot()
         val tasks = gateway.tasks()
         val activity = gateway.activity()
         val latestBrief = gateway.latestBrief()
         val acknowledged = briefStore.acknowledgedIds()
+        val quota = openRouterQuota.status(now)
         state.update {
             it.copy(
                 snapshot = snapshot, tasks = tasks, activity = activity,
                 latestBrief = latestBrief, acknowledgedBriefIds = acknowledged,
-                loading = false, connectionLocked = false
+                loading = false, connectionLocked = false,
+                quotaStatus = quota
             )
         }
-        val connection = try { credentials.load() }
-        catch (_: Exception) {
-            state.update { it.copy(connectionLocked = true, error = "The encrypted connection could not be unlocked. Reset it in Settings, then reconnect your provider.") }
+        val connection = try {
+            credentials.load()
+        } catch (_: Exception) {
+            state.update { it.copy(connectionLocked = true, error = safeKeystoreError()) }
             null
         }
-        state.update { it.copy(connected = connection != null, connectionModel = connection?.model.orEmpty(),
-            connectionProtocol = connection?.protocol.orEmpty()) }
+        try {
+            val protocol = connection?.protocol.orEmpty()
+            val model = connection?.model.orEmpty()
+            val limitHit = protocol == "open_router" && quota.isLimitReached
+            state.update {
+                it.copy(
+                    connected = connection != null,
+                    connectionModel = model,
+                    connectionProtocol = protocol,
+                    freeLimitReached = limitHit
+                )
+            }
+        } finally {
+            connection?.clear()
+        }
         val current = savedState.getConversationId()
         if (current != null && snapshot.conversations.any { it.id == current }) {
             val messages = gateway.messages(current)
@@ -149,21 +227,49 @@ class WingmanController(
         val tasks = gateway.tasks()
         val activity = gateway.activity()
         val latestBrief = gateway.latestBrief()
+        val quota = openRouterQuota.status(clock())
         state.update {
             it.copy(
                 snapshot = snapshot, tasks = tasks, activity = activity,
-                latestBrief = latestBrief, acknowledgedBriefIds = briefStore.acknowledgedIds()
+                latestBrief = latestBrief, acknowledgedBriefIds = briefStore.acknowledgedIds(),
+                quotaStatus = quota,
+                freeLimitReached = it.connectionProtocol == "open_router" && quota.isLimitReached
             )
         }
         reconcileReminders()
     }
 
-    fun createCompanion(name: String, personality: String, instructions: String) = action {
+    fun createCompanion(
+        name: String,
+        personality: String,
+        instructions: String,
+        language: String? = null,
+        scheduleSelfTestReminder: Boolean = false,
+        openAiSetupAfter: Boolean = false
+    ) = action {
+        val isInitialCreate = state.value.snapshot?.companion == null
         gateway.saveCompanion(name.trim(), personality.trim(), instructions.trim(), state.value.snapshot?.companion?.version)
         val current = state.value.snapshot?.settings ?: Settings()
-        if (state.value.snapshot?.companion == null) gateway.saveSettings(current.copy(timezone = defaultZoneId()))
+        val targetLang = normalizeBriefLanguage(language ?: current.language)
+        if (isInitialCreate) {
+            gateway.saveSettings(current.copy(timezone = defaultZoneId(), language = targetLang))
+        }
+        var selfTestScheduled = false
+        if (isInitialCreate && scheduleSelfTestReminder) {
+            selfTestScheduled = runCatching {
+                val proposal = gateway.proposeTask("Remind me in 1 minute to check Wingman delivery", defaultZoneId())
+                gateway.confirmTask(proposal)
+                true
+            }.getOrDefault(false)
+        }
         reload()
-        state.update { it.copy(notice = "Companion saved.") }
+        val savedNotice = when {
+            isHindiUi() && selfTestScheduled -> "साथी सहेजा गया और 1-मिनट का सेल्फ़-टेस्ट रिमाइंडर सेट हुआ।"
+            isHindiUi() -> "साथी सहेजा गया।"
+            selfTestScheduled -> "Companion saved with a 1-minute self-test reminder."
+            else -> "Companion saved."
+        }
+        state.update { it.copy(notice = savedNotice, openSettingsAfterCreate = openAiSetupAfter) }
     }
 
     fun updateSettings(settings: Settings) = action { updateSettingsNow(settings) }
@@ -172,6 +278,24 @@ class WingmanController(
         if (!settings.remoteAiEnabled) stopSending()
         gateway.saveSettings(settings.copy(shareSensitive = false))
         gateway.syncBriefTask(clock())
+        reload()
+    }
+
+    fun switchToRung0() = action {
+        stopSending()
+        val current = state.value.snapshot?.settings ?: Settings()
+        gateway.saveSettings(current.copy(remoteAiEnabled = false, shareSensitive = false))
+        state.update {
+            it.copy(
+                error = null,
+                chatError = null,
+                notice = if (isHindiUi()) {
+                    "फ़ोन-ओनली मोड (Rung 0) सक्रिय है। रिमाइंडर, यादें और दैनिक ब्रीफ़ ऑफ़लाइन काम करेंगे।"
+                } else {
+                    "Switched to phone-only mode (Rung 0). Reminders, memory, and daily brief work offline."
+                }
+            )
+        }
         reload()
     }
 
@@ -195,8 +319,14 @@ class WingmanController(
         val id = current.conversationId ?: return@action
         val before = current.messages.firstOrNull()?.sequence ?: return@action
         val older = gateway.messages(id, before)
-        state.update { it.copy(messages = (older + it.messages).distinctBy(ChatMessage::id),
-            notice = if (older.isEmpty()) "You’re at the start of this conversation." else null) }
+        state.update {
+            it.copy(
+                messages = (older + it.messages).distinctBy(ChatMessage::id),
+                notice = if (older.isEmpty()) {
+                    if (isHindiUi()) "आप इस बातचीत की शुरुआत में हैं।" else "You’re at the start of this conversation."
+                } else null
+            )
+        }
     }
 
     fun send() {
@@ -204,21 +334,79 @@ class WingmanController(
         val prompt = savedState.getComposer().trim()
         if (prompt.isBlank()) return
         if (prompt.length > 32_000) {
-            state.update { it.copy(error = "Keep this message below 32,000 characters.") }; return
+            state.update {
+                it.copy(
+                    error = if (isHindiUi()) "कृपया संदेश 32,000 अक्षरों से कम रखें।"
+                    else "Keep this message below 32,000 characters."
+                )
+            }
+            return
         }
         if (state.value.snapshot?.settings?.remoteAiEnabled != true) {
-            state.update { it.copy(error = "Enable cloud AI in Settings and connect a provider before sending a message.") }; return
+            val consentError = NormalizedChatError(ChatErrorCategory.CONSENT_NEEDED)
+            state.update {
+                it.copy(
+                    chatError = consentError,
+                    error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, consentError)
+                )
+            }
+            return
         }
         sendJob = scope.launch {
             var terminalObserved = false
-            state.update { it.copy(sending = true, streamingText = "", error = null) }
+            var loadedConnection: ProviderConnection? = null
+            var isOpenRouter = false
+            state.update { it.copy(sending = true, streamingText = "", error = null, chatError = null) }
             try {
-                val connection = credentials.load()
-                    ?: throw WingmanException("connection_required", "Connect your AI provider in Settings first.")
+                val connection = try {
+                    credentials.load()
+                } catch (_: Exception) {
+                    state.update {
+                        it.copy(
+                            connectionLocked = true,
+                            connected = false,
+                            chatError = NormalizedChatError(ChatErrorCategory.ROUTE_UNAVAILABLE),
+                            error = safeKeystoreError()
+                        )
+                    }
+                    return@launch
+                } ?: run {
+                    val consentError = NormalizedChatError(ChatErrorCategory.CONSENT_NEEDED)
+                    state.update {
+                        it.copy(
+                            chatError = consentError,
+                            error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, consentError)
+                        )
+                    }
+                    return@launch
+                }
+                loadedConnection = connection
+                isOpenRouter = connection.protocol == "open_router"
+                val now = clock()
+                if (isOpenRouter) {
+                    val status = openRouterQuota.status(now)
+                    if (status.isLimitReached) {
+                        val limitError = NormalizedChatError(ChatErrorCategory.FREE_LIMIT_REACHED)
+                        state.update {
+                            it.copy(
+                                quotaStatus = status,
+                                freeLimitReached = true,
+                                chatError = limitError,
+                                error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, limitError)
+                            )
+                        }
+                        return@launch
+                    }
+                }
                 val id = state.value.conversationId ?: gateway.createConversation(prompt.take(60)).id.also {
                     savedState.setConversationId(it); state.update { s -> s.copy(conversationId = it) }
                 }
                 val handle = gateway.send(connection.requestJson(), id, prompt)
+                connection.clear()
+                if (isOpenRouter) {
+                    val updatedQuota = openRouterQuota.recordRequest(now)
+                    state.update { it.copy(quotaStatus = updatedQuota) }
+                }
                 activeHandle = handle
                 draft("")
                 val messages = gateway.messages(id)
@@ -230,19 +418,33 @@ class WingmanController(
                     batch.events.forEach { event ->
                         when (event.getString("type")) {
                             "delta" -> state.update { it.copy(streamingText = it.streamingText + event.getString("text")) }
-                            "error" -> state.update { it.copy(error = event.optString("message", "The response was interrupted.") +
-                                event.optLong("retry_after_seconds").takeIf { seconds -> seconds > 0 }?.let { seconds ->
-                                    " Try again in " + seconds + " seconds."
-                                }.orEmpty()) }
+                            "error" -> {
+                                val normalized = ChatErrorTaxonomy.classify(
+                                    event.optStringOrNull("code"),
+                                    event.optLongOrNull("retry_after_seconds")
+                                )
+                                if (normalized.category == ChatErrorCategory.FREE_LIMIT_REACHED && isOpenRouter) {
+                                    val updatedQuota = openRouterQuota.markProviderLimitHit(clock())
+                                    state.update {
+                                        it.copy(quotaStatus = updatedQuota, freeLimitReached = true)
+                                    }
+                                }
+                                state.update {
+                                    it.copy(
+                                        chatError = normalized,
+                                        error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, normalized)
+                                    )
+                                }
+                            }
                             "done", "usage" -> Unit
-                            else -> throw WingmanException("invalid_response", "An unsupported stream event was received.")
+                            else -> throw WingmanException("malformed_response", "Unsupported stream event.")
                         }
                     }
                     done = batch.done
                     terminalObserved = done
                     if (!done && java.time.Duration.between(started, Instant.now()).seconds > 180) {
                         gateway.cancel(handle)
-                        throw WingmanException("timeout", "The response took too long and was stopped. You can try again.")
+                        throw WingmanException("timeout", "Request timed out.")
                     }
                     if (!done) delay(80)
                 }
@@ -250,24 +452,47 @@ class WingmanController(
                 state.update { it.copy(messages = finalMessages) }
                 reload()
             } catch (cancelled: CancellationException) {
+                val cancelledError = NormalizedChatError(ChatErrorCategory.CANCELLED)
+                state.update {
+                    it.copy(
+                        chatError = cancelledError,
+                        error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, cancelledError)
+                    )
+                }
                 throw cancelled
             } catch (e: Throwable) {
-                state.update { it.copy(error = safeError(e)) }
+                val normalized = when (e) {
+                    is WingmanException -> ChatErrorTaxonomy.classify(e.code, e.retryAfterSeconds)
+                    else -> ChatErrorTaxonomy.classify("route_unavailable")
+                }
+                if (normalized.category == ChatErrorCategory.FREE_LIMIT_REACHED && isOpenRouter) {
+                    val updatedQuota = openRouterQuota.markProviderLimitHit(clock())
+                    state.update { it.copy(quotaStatus = updatedQuota, freeLimitReached = true) }
+                }
+                state.update {
+                    it.copy(
+                        chatError = normalized,
+                        error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, normalized)
+                    )
+                }
             } finally {
-                activeHandle?.let { handle -> withContext(kotlinx.coroutines.NonCancellable) {
-                    runCatching { gateway.cancel(handle) }
-                    if (!terminalObserved) {
-                        // Drain the cancellation receipt before displaying the persisted interrupted result.
-                        // This is bounded cleanup, never a second generation request.
-                        kotlinx.coroutines.withTimeoutOrNull(4000) {
-                            var finished = false
-                            while (!finished) {
-                                finished = runCatching { gateway.poll(handle).done }.getOrDefault(true)
-                                if (!finished) delay(80)
+                loadedConnection?.clear()
+                activeHandle?.let { handle ->
+                    withContext(kotlinx.coroutines.NonCancellable) {
+                        runCatching { gateway.cancel(handle) }
+                        if (!terminalObserved) {
+                            // Drain the cancellation receipt before displaying the persisted interrupted result.
+                            // This is bounded cleanup, never a second generation request.
+                            kotlinx.coroutines.withTimeoutOrNull(4000) {
+                                var finished = false
+                                while (!finished) {
+                                    finished = runCatching { gateway.poll(handle).done }.getOrDefault(true)
+                                    if (!finished) delay(80)
+                                }
                             }
                         }
                     }
-                } }
+                }
                 activeHandle = null
                 state.update { it.copy(sending = false, streamingText = "") }
                 val id = state.value.conversationId
@@ -301,8 +526,12 @@ class WingmanController(
     fun loadMoreMemories() = action {
         val query = state.value.memoryQuery
         val memories = gateway.memories(query, state.value.memories.size)
-        state.update { if (it.memoryQuery != query) it else it.copy(
-            memories = (it.memories + memories).distinctBy(Memory::id), moreMemories = memories.size == 50) }
+        state.update {
+            if (it.memoryQuery != query) it else it.copy(
+                memories = (it.memories + memories).distinctBy(Memory::id),
+                moreMemories = memories.size == 50
+            )
+        }
     }
 
     fun saveMemory(existing: Memory?, content: String, kind: String, sensitive: Boolean, pinned: Boolean, expiresAt: Long? = null) = action {
@@ -314,10 +543,12 @@ class WingmanController(
         gateway.saveMemory(json)
         val query = state.value.memoryQuery
         val memories = gateway.memories(query)
-        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory saved.",
-            memorySaveReceipt = it.memorySaveReceipt + 1) else
-            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory saved.",
-                memorySaveReceipt = it.memorySaveReceipt + 1) }
+        val savedNotice = if (isHindiUi()) "याद सहेजी गई।" else "Memory saved."
+        state.update {
+            if (it.memoryQuery != query) it.copy(notice = savedNotice, memorySaveReceipt = it.memorySaveReceipt + 1)
+            else it.copy(memories = memories, moreMemories = memories.size == 50, notice = savedNotice,
+                memorySaveReceipt = it.memorySaveReceipt + 1)
+        }
         reload()
     }
 
@@ -326,8 +557,11 @@ class WingmanController(
         gateway.deleteMemory(memory)
         val query = state.value.memoryQuery
         val memories = gateway.memories(query)
-        state.update { if (it.memoryQuery != query) it.copy(notice = "Memory deleted from this device.") else
-            it.copy(memories = memories, moreMemories = memories.size == 50, notice = "Memory deleted from this device.") }
+        val deletedNotice = if (isHindiUi()) "याद इस फ़ोन से हटा दी गई।" else "Memory deleted from this device."
+        state.update {
+            if (it.memoryQuery != query) it.copy(notice = deletedNotice)
+            else it.copy(memories = memories, moreMemories = memories.size == 50, notice = deletedNotice)
+        }
         reload()
     }
 
@@ -339,7 +573,16 @@ class WingmanController(
 
     fun confirmTask() = action {
         state.value.proposal?.let { gateway.confirmTask(it) }
-        state.update { it.copy(proposal = null, notice = "Reminder saved. Device timing may vary with battery restrictions.") }
+        state.update {
+            it.copy(
+                proposal = null,
+                notice = if (isHindiUi()) {
+                    "रिमाइंडर सहेजा गया। बैटरी सीमाओं से समय बदल सकता है।"
+                } else {
+                    "Reminder saved. Device timing may vary with battery restrictions."
+                }
+            )
+        }
         reload()
     }
 
@@ -356,58 +599,182 @@ class WingmanController(
             gateway.acknowledgeNotice(it.id, showNotification(it, openScreen))
         }
         reload()
-        state.update { it.copy(notice = "Reminder activity is up to date.") }
+        state.update {
+            it.copy(
+                notice = if (isHindiUi()) "रिमाइंडर गतिविधि अपडेट हो गई।" else "Reminder activity is up to date."
+            )
+        }
     }
 
     fun discover(protocol: String, endpoint: String, key: String, consent: Boolean) {
-        if (state.value.discovering || state.value.busy) return
-        if (!consent) { state.update { it.copy(error = "Confirm the provider connection and data-sharing explanation first.") }; return }
-        if (key.isBlank()) { state.update { it.copy(error = "Enter your API key. It stays encrypted on this device.") }; return }
+        val keyChars = key.toCharArray()
+        discover(protocol, endpoint, keyChars, consent)
+    }
+
+    fun discover(protocol: String, endpoint: String, keyChars: CharArray, consent: Boolean) {
+        if (state.value.discovering || state.value.busy) {
+            Arrays.fill(keyChars, '\u0000')
+            return
+        }
+        if (!consent) {
+            Arrays.fill(keyChars, '\u0000')
+            val consentError = NormalizedChatError(ChatErrorCategory.CONSENT_NEEDED)
+            state.update {
+                it.copy(
+                    chatError = consentError,
+                    error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, consentError)
+                )
+            }
+            return
+        }
+        val trimmedChars = trimChars(keyChars)
+        Arrays.fill(keyChars, '\u0000')
+        if (trimmedChars.isEmpty()) {
+            Arrays.fill(trimmedChars, '\u0000')
+            state.update {
+                it.copy(
+                    error = if (isHindiUi()) "अपनी API कुंजी दर्ज करें। यह इस फ़ोन पर एन्क्रिप्ट रहती है।"
+                    else "Enter your API key. It stays encrypted on this device."
+                )
+            }
+            return
+        }
+        val config = try {
+            ProviderConnection.fromChars(protocol, endpoint.trim(), "", trimmedChars)
+        } finally {
+            Arrays.fill(trimmedChars, '\u0000')
+        }
+        clearPendingConnection()
         discoveryJob = scope.launch {
-            state.update { it.copy(discovering = true, models = emptyList(), error = null) }
+            state.update { it.copy(discovering = true, models = emptyList(), recommendedModel = null, error = null, chatError = null) }
             try {
-                val config = ProviderConnection(protocol, endpoint.trim(), "", key.trim())
                 val models = gateway.discover(config.requestJson())
                 pendingConnection = config
-                state.update { it.copy(models = models) }
-                if (models.none { it.price == "verified_zero" && it.text && it.streaming }) {
-                    state.update { it.copy(notice = "Connection checked. No eligible zero-price streaming model is available; paid and unknown-price models remain blocked.") }
+                val recommended = if (protocol == "open_router") ModelChoice.selectOpenRouterFree(models) else null
+                state.update { it.copy(models = models, recommendedModel = recommended) }
+                if (models.none { it.isEligibleZeroPrice() }) {
+                    state.update {
+                        it.copy(
+                            notice = if (isHindiUi()) {
+                                "कनेक्शन जाँचा गया। कोई मुफ़्त स्ट्रीमिंग मॉडल उपलब्ध नहीं है; सशुल्क और अज्ञात-मूल्य मॉडल अवरुद्ध हैं।"
+                            } else {
+                                "Connection checked. No eligible zero-price streaming model is available; paid and unknown-price models remain blocked."
+                            }
+                        )
+                    }
                 }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Throwable) { state.update { it.copy(error = safeError(e)) } }
-            finally { state.update { it.copy(discovering = false) } }
+            } catch (e: CancellationException) {
+                config.clear()
+                throw e
+            } catch (e: Throwable) {
+                config.clear()
+                val normalized = when (e) {
+                    is WingmanException -> ChatErrorTaxonomy.classify(e.code, e.retryAfterSeconds)
+                    else -> ChatErrorTaxonomy.classify("route_unavailable")
+                }
+                if (normalized.category == ChatErrorCategory.FREE_LIMIT_REACHED && protocol == "open_router") {
+                    val updatedQuota = openRouterQuota.markProviderLimitHit(clock())
+                    state.update { it.copy(quotaStatus = updatedQuota, freeLimitReached = true) }
+                }
+                state.update {
+                    it.copy(
+                        chatError = normalized,
+                        error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, normalized)
+                    )
+                }
+            } finally {
+                state.update { it.copy(discovering = false) }
+            }
         }
     }
 
     fun connect(model: ModelChoice) = action {
-        require(model.price == "verified_zero" && model.text && model.streaming)
-        val pending = pendingConnection ?: throw WingmanException("validate_again", "Validate your connection again.")
-        val json = JSONObject(pending.requestJson()).put("model", model.id)
-        val connection = ProviderConnection(json.getString("protocol"), json.getString("endpoint"),
-            model.id, json.getString("api_key"))
-        credentials.save(connection)
+        require(model.isEligibleZeroPrice())
+        val pending = pendingConnection ?: throw WingmanException(
+            "validate_again",
+            if (isHindiUi()) "कृपया पहले अपना कनेक्शन दोबारा सत्यापित करें।" else "Validate your connection again."
+        )
+        val connection = pending.withModel(model.id)
+        try {
+            credentials.save(connection)
+            // Only clear pendingConnection after the vault write succeeds.
+            clearPendingConnection()
+        } finally {
+            connection.clear()
+        }
+        val now = clock()
+        openRouterQuota.clearProviderLimitFlag(now)
+        val quota = openRouterQuota.status(now)
         val settings = state.value.snapshot?.settings ?: Settings()
-        gateway.saveSettings(settings.copy(remoteAiEnabled = true))
-        pendingConnection = null
-        state.update { it.copy(connected = true, connectionLocked = false, connectionModel = model.id,
-            connectionProtocol = connection.protocol, models = emptyList(), notice = "Your provider is connected. Your companion and memories stay in Wingman.") }
+        gateway.saveSettings(settings.copy(remoteAiEnabled = true, shareSensitive = false))
+        state.update {
+            it.copy(
+                connected = true,
+                connectionLocked = false,
+                connectionModel = model.id,
+                connectionProtocol = connection.protocol,
+                models = emptyList(),
+                recommendedModel = null,
+                quotaStatus = quota,
+                freeLimitReached = connection.protocol == "open_router" && quota.isLimitReached,
+                chatError = null,
+                notice = if (isHindiUi()) {
+                    "आपका प्रदाता जुड़ गया है। आपका साथी और यादें Wingman में ही रहते हैं।"
+                } else {
+                    "Your provider is connected. Your companion and memories stay in Wingman."
+                }
+            )
+        }
         reload()
     }
 
     fun disconnect() = action {
         stopSending()
+        clearPendingConnection()
         credentials.disconnect()
-        pendingConnection = null
         gateway.saveSettings((state.value.snapshot?.settings ?: Settings()).copy(remoteAiEnabled = false))
-        state.update { it.copy(connected = false, connectionLocked = false, connectionModel = "", connectionProtocol = "",
-            models = emptyList(), notice = "Provider disconnected. To revoke the key everywhere, revoke it at your provider.") }
+        state.update {
+            it.copy(
+                connected = false,
+                connectionLocked = false,
+                connectionModel = "",
+                connectionProtocol = "",
+                models = emptyList(),
+                recommendedModel = null,
+                freeLimitReached = false,
+                chatError = null,
+                notice = if (isHindiUi()) {
+                    "प्रदाता डिस्कनेक्ट हो गया। कुंजी हर जगह से हटाने के लिए प्रदाता खाते से निरस्त करें।"
+                } else {
+                    "Provider disconnected. To revoke the key everywhere, revoke it at your provider."
+                }
+            )
+        }
         reload()
     }
 
     fun exportWith(write: suspend (String) -> Unit) = action {
         val contents = gateway.export()
         write(contents)
-        state.update { it.copy(notice = "Export saved. It includes private data; credentials are excluded.") }
+        state.update {
+            it.copy(
+                notice = if (isHindiUi()) {
+                    "निर्यात सहेजा गया। इसमें निजी डेटा शामिल है; API कुंजियाँ शामिल नहीं हैं।"
+                } else {
+                    "Export saved. It includes private data; credentials are excluded."
+                }
+            )
+        }
+    }
+
+    private companion object {
+        fun trimChars(source: CharArray): CharArray {
+            var start = 0
+            var end = source.size
+            while (start < end && source[start].isWhitespace()) start++
+            while (end > start && source[end - 1].isWhitespace()) end--
+            return source.copyOfRange(start, end)
+        }
     }
 }
 
@@ -429,8 +796,10 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
             override fun setComposer(text: String) { saved["composer"] = text }
         },
         scope = viewModelScope,
+        openRouterQuota = app.openRouterQuota,
         reconcileReminders = { ReminderScheduling.reconcile(app, repo) },
-        showNotification = { notice, openScreen -> ReminderNotifications.show(app, notice, openScreen) }
+        showNotification = { notice, openScreen -> ReminderNotifications.show(app, notice, openScreen) },
+        initialLanguage = normalizeBriefLanguage(Locale.getDefault().language)
     )
     val ui: StateFlow<WingmanState> = controller.ui
     val composer = saved.getStateFlow("composer", "")
@@ -439,11 +808,20 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
     fun clearError() = controller.clearError()
     fun clearNotice() = controller.clearNotice()
     fun clearProposal() = controller.clearProposal()
+    fun consumeOpenSettingsAfterCreate() = controller.consumeOpenSettingsAfterCreate()
+    fun setOnboardingLanguage(language: String) = controller.setOnboardingLanguage(language)
     fun resetProviderSetup() = controller.resetProviderSetup()
     fun refresh() = controller.refresh()
-    fun createCompanion(name: String, personality: String, instructions: String) =
-        controller.createCompanion(name, personality, instructions)
+    fun createCompanion(
+        name: String,
+        personality: String,
+        instructions: String,
+        language: String? = null,
+        scheduleSelfTestReminder: Boolean = false,
+        openAiSetupAfter: Boolean = false
+    ) = controller.createCompanion(name, personality, instructions, language, scheduleSelfTestReminder, openAiSetupAfter)
     fun updateSettings(settings: Settings) = controller.updateSettings(settings)
+    fun switchToRung0() = controller.switchToRung0()
     fun acknowledgeBrief(runId: String) = controller.acknowledgeBrief(runId)
     fun newConversation() = controller.newConversation()
     fun openConversation(id: String) = controller.openConversation(id)
@@ -461,6 +839,8 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
     fun checkDue() = controller.checkDue()
     fun discover(protocol: String, endpoint: String, key: String, consent: Boolean) =
         controller.discover(protocol, endpoint, key, consent)
+    fun discover(protocol: String, endpoint: String, keyChars: CharArray, consent: Boolean) =
+        controller.discover(protocol, endpoint, keyChars, consent)
     fun connect(model: ModelChoice) = controller.connect(model)
     fun disconnect() = controller.disconnect()
     fun exportTo(uri: Uri) = controller.exportWith { contents ->

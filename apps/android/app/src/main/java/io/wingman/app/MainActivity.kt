@@ -5,8 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -24,9 +24,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -37,9 +37,17 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.wingman.app.ui.*
 import kotlinx.coroutines.delay
 
-private val destinations: List<Pair<String, ImageVector>> = listOf(
-    "Companion" to Glyphs.Companion, "Memory" to Glyphs.Memory,
-    "Reminders" to Glyphs.Reminders, "Activity" to Glyphs.Activity
+private data class NavDestination(
+    val id: String,
+    @param:StringRes val labelRes: Int,
+    val glyph: ImageVector
+)
+
+private val destinations: List<NavDestination> = listOf(
+    NavDestination("Companion", R.string.nav_companion, Glyphs.Companion),
+    NavDestination("Memory", R.string.nav_memory, Glyphs.Memory),
+    NavDestination("Reminders", R.string.nav_reminders, Glyphs.Reminders),
+    NavDestination("Activity", R.string.nav_activity, Glyphs.Activity)
 )
 
 class MainActivity : ComponentActivity() {
@@ -52,77 +60,95 @@ class MainActivity : ComponentActivity() {
 
 @Composable private fun WingmanRoot(initialScreen: String?, vm: WingmanViewModel = viewModel()) {
     val state by vm.ui.collectAsStateWithLifecycle()
-    val palette = Wingman.palette
-    var screen by rememberSaveable {
-        mutableStateOf(if (initialScreen == "Tasks" || initialScreen == "Reminders") "Reminders" else "Companion")
-    }
-    var returnFromSettings by rememberSaveable { mutableStateOf("Companion") }
-    val openSettings = { returnFromSettings = screen; screen = "Settings" }
-    val goBack = { screen = if (screen == "Settings") returnFromSettings else "Companion" }
-    val snackbar = remember { SnackbarHostState() }
-    val haptics = LocalHapticFeedback.current
-    var snackbarHeightPx by remember { mutableIntStateOf(0) }
-    val snackbarClearance = with(LocalDensity.current) { snackbarHeightPx.toDp() }
-    LaunchedEffect(state.notice) { state.notice?.let { snackbar.showSnackbar(it); vm.clearNotice() } }
-    // Reminders run in the background; pick up their results whenever the app returns.
-    var resumes by remember { mutableIntStateOf(0) }
-    val sendingNow by rememberUpdatedState(state.sending)
-    LifecycleResumeEffect(Unit) {
-        // Never reload the transcript underneath a reply that is still streaming.
-        if (resumes++ > 0 && !sendingNow) vm.refresh()
-        onPauseOrDispose { }
-    }
-    BackHandler(screen != "Companion", onBack = goBack)
-    val created = state.snapshot?.companion != null
-    val showNavigation = created && !state.loading && screen != "Settings"
-    val expanded = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 840.dp
-    val select: (String) -> Unit = { name ->
-        if (screen != name) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); screen = name }
-    }
-    // Busy indication appears only for work that is long enough to notice.
-    var showBusy by remember { mutableStateOf(false) }
-    LaunchedEffect(state.busy) { if (state.busy) { delay(350); showBusy = true } else showBusy = false }
-
-    Scaffold(
-        containerColor = palette.canvas,
-        snackbarHost = {
-            SnackbarHost(snackbar, Modifier.onSizeChanged { snackbarHeightPx = it.height }) { data ->
-                Snackbar(data, shape = MaterialTheme.shapes.small, containerColor = palette.ink,
-                    contentColor = palette.canvas, actionColor = palette.canvas)
+    ProvideWingmanLanguage(state.uiLanguage) {
+        val palette = Wingman.palette
+        var screen by rememberSaveable {
+            mutableStateOf(if (initialScreen == "Tasks" || initialScreen == "Reminders") "Reminders" else "Companion")
+        }
+        var returnFromSettings by rememberSaveable { mutableStateOf("Companion") }
+        var returnFromReminderHealth by rememberSaveable { mutableStateOf("Reminders") }
+        val openSettings = { returnFromSettings = screen; screen = "Settings" }
+        val openReminderHealth = { returnFromReminderHealth = screen; screen = ReminderHealthDestination }
+        val goBack = {
+            screen = when (screen) {
+                "Settings" -> returnFromSettings
+                ReminderHealthDestination -> returnFromReminderHealth
+                else -> "Companion"
             }
-        },
-        bottomBar = { if (showNavigation && !expanded) WingmanNavigationBar(screen, select) }
-    ) { padding ->
-        Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-            if (showNavigation && expanded) WingmanRail(screen, select)
-            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
-                Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                    Box(Modifier.fillMaxWidth().height(2.dp)) {
-                        androidx.compose.animation.AnimatedVisibility(showBusy && created, enter = fadeIn(tween(150)), exit = fadeOut(tween(250))) {
-                            LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = palette.sage, trackColor = palette.stone)
-                        }
-                    }
-                    state.error?.let { error -> ErrorBanner(error, vm::clearError) }
-                    val destination = if (state.loading) "Loading" else if (!created) "Welcome" else screen
-                    val motion = Wingman.motion
-                    val travel = with(LocalDensity.current) { 6.dp.roundToPx() }
-                    AnimatedContent(destination, Modifier.weight(1f).fillMaxWidth(), label = "destination",
-                        transitionSpec = {
-                            if (motion) (fadeIn(tween(200, delayMillis = 40)) + slideInVertically(tween(240)) { travel }) togetherWith
-                                fadeOut(tween(110))
-                            else EnterTransition.None togetherWith ExitTransition.None
-                        }) { target ->
-                        when (target) {
-                            "Loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                PairMark(Modifier.size(56.dp), Presence.Resting, description = "Opening Wingman")
+        }
+        val snackbar = remember { SnackbarHostState() }
+        val haptics = LocalHapticFeedback.current
+        var snackbarHeightPx by remember { mutableIntStateOf(0) }
+        val snackbarClearance = with(LocalDensity.current) { snackbarHeightPx.toDp() }
+        LaunchedEffect(state.notice) { state.notice?.let { snackbar.showSnackbar(it); vm.clearNotice() } }
+        LaunchedEffect(state.openSettingsAfterCreate) {
+            if (state.openSettingsAfterCreate) {
+                returnFromSettings = "Companion"
+                screen = "Settings"
+                vm.consumeOpenSettingsAfterCreate()
+            }
+        }
+        // Reminders run in the background; pick up their results whenever the app returns.
+        var resumes by remember { mutableIntStateOf(0) }
+        val sendingNow by rememberUpdatedState(state.sending)
+        LifecycleResumeEffect(Unit) {
+            // Never reload the transcript underneath a reply that is still streaming.
+            if (resumes++ > 0 && !sendingNow) vm.refresh()
+            onPauseOrDispose { }
+        }
+        BackHandler(screen != "Companion", onBack = goBack)
+        val created = state.snapshot?.companion != null
+        val showNavigation = created && !state.loading && screen != "Settings" && screen != ReminderHealthDestination
+        val expanded = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 840.dp
+        val select: (String) -> Unit = { name ->
+            if (screen != name) { haptics.performHapticFeedback(HapticFeedbackType.SegmentTick); screen = name }
+        }
+        // Busy indication appears only for work that is long enough to notice.
+        var showBusy by remember { mutableStateOf(false) }
+        LaunchedEffect(state.busy) { if (state.busy) { delay(350); showBusy = true } else showBusy = false }
+
+        Scaffold(
+            containerColor = palette.canvas,
+            snackbarHost = {
+                SnackbarHost(snackbar, Modifier.onSizeChanged { snackbarHeightPx = it.height }) { data ->
+                    Snackbar(data, shape = MaterialTheme.shapes.small, containerColor = palette.ink,
+                        contentColor = palette.canvas, actionColor = palette.canvas)
+                }
+            },
+            bottomBar = { if (showNavigation && !expanded) WingmanNavigationBar(screen, select) }
+        ) { padding ->
+            Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
+                if (showNavigation && expanded) WingmanRail(screen, select)
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                    Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                        Box(Modifier.fillMaxWidth().height(2.dp)) {
+                            androidx.compose.animation.AnimatedVisibility(showBusy && created, enter = fadeIn(tween(150)), exit = fadeOut(tween(250))) {
+                                LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = palette.sage, trackColor = palette.stone)
                             }
-                            "Welcome" -> WelcomeScreen(state, vm)
-                            "Companion" -> CompanionScreen(state, vm, onSettings = openSettings,
-                                onReminders = { select("Reminders") }, onMemory = { select("Memory") })
-                            "Memory" -> MemoryScreen(state, vm, snackbarClearance, onSettings = openSettings)
-                            "Reminders" -> RemindersScreen(state, vm, onSettings = openSettings)
-                            "Activity" -> ActivityScreen(state, onSettings = openSettings)
-                            "Settings" -> SettingsScreen(state, vm, onBack = goBack)
+                        }
+                        state.error?.let { error -> ErrorBanner(error, vm::clearError) }
+                        val destination = if (state.loading) "Loading" else if (!created) "Welcome" else screen
+                        val motion = Wingman.motion
+                        val travel = with(LocalDensity.current) { 6.dp.roundToPx() }
+                        AnimatedContent(destination, Modifier.weight(1f).fillMaxWidth(), label = "destination",
+                            transitionSpec = {
+                                if (motion) (fadeIn(tween(200, delayMillis = 40)) + slideInVertically(tween(240)) { travel }) togetherWith
+                                    fadeOut(tween(110))
+                                else EnterTransition.None togetherWith ExitTransition.None
+                            }) { target ->
+                            when (target) {
+                                "Loading" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    PairMark(Modifier.size(56.dp), Presence.Resting, description = wingmanString(R.string.loading_opening_wingman))
+                                }
+                                "Welcome" -> WelcomeScreen(state, vm)
+                                "Companion" -> CompanionScreen(state, vm, onSettings = openSettings,
+                                    onReminders = { select("Reminders") }, onMemory = { select("Memory") })
+                                "Memory" -> MemoryScreen(state, vm, snackbarClearance, onSettings = openSettings)
+                                "Reminders" -> RemindersScreen(state, vm, onSettings = openSettings, onReminderHealth = openReminderHealth)
+                                "Activity" -> ActivityScreen(state, onSettings = openSettings)
+                                "Settings" -> SettingsScreen(state, vm, onBack = goBack, onReminderHealth = openReminderHealth)
+                                ReminderHealthDestination -> ReminderHealthRoute(onBack = goBack, onRefresh = { vm.refresh() })
+                            }
                         }
                     }
                 }
@@ -140,7 +166,7 @@ class MainActivity : ComponentActivity() {
         StatusDot(p.danger)
         Spacer(Modifier.width(Space.m))
         Text(error, Modifier.weight(1f).padding(vertical = Space.m), style = MaterialTheme.typography.bodyMedium, color = p.ink)
-        GlyphButton(Glyphs.Close, "Dismiss error", dismiss)
+        GlyphButton(Glyphs.Close, wingmanString(R.string.action_dismiss_error), dismiss)
     }
 }
 
@@ -157,11 +183,11 @@ class MainActivity : ComponentActivity() {
     Column {
         Hairline()
         NavigationBar(containerColor = p.canvas, tonalElevation = 0.dp) {
-            destinations.forEach { (name, glyph) ->
-                val selected = screen == name
-                NavigationBarItem(selected, onClick = { select(name) },
-                    icon = { Icon(glyph, null, Modifier.size(24.dp)) },
-                    label = { TabLabel(name, selected) },
+            destinations.forEach { dest ->
+                val selected = screen == dest.id
+                NavigationBarItem(selected, onClick = { select(dest.id) },
+                    icon = { Icon(dest.glyph, null, Modifier.size(24.dp)) },
+                    label = { TabLabel(wingmanString(dest.labelRes), selected) },
                     colors = NavigationBarItemDefaults.colors(
                         indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                         selectedIconColor = p.ink, selectedTextColor = p.ink,
@@ -178,10 +204,10 @@ class MainActivity : ComponentActivity() {
         NavigationRail(containerColor = p.canvas, header = {
             PairMark(Modifier.padding(vertical = Space.l).size(32.dp))
         }) {
-            destinations.forEach { (name, glyph) ->
-                val selected = screen == name
-                NavigationRailItem(selected, onClick = { select(name) },
-                    icon = { Icon(glyph, null, Modifier.size(24.dp)) }, label = { TabLabel(name, selected) },
+            destinations.forEach { dest ->
+                val selected = screen == dest.id
+                NavigationRailItem(selected, onClick = { select(dest.id) },
+                    icon = { Icon(dest.glyph, null, Modifier.size(24.dp)) }, label = { TabLabel(wingmanString(dest.labelRes), selected) },
                     colors = NavigationRailItemDefaults.colors(
                         indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
                         selectedIconColor = p.ink, selectedTextColor = p.ink,

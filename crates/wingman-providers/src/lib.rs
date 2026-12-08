@@ -403,7 +403,24 @@ impl Gateway {
     async fn send(&self, request: RequestBuilder) -> Result<Response, ProviderError> {
         let response = request.send().await.map_err(normalize_transport)?;
         if !response.status().is_success() {
-            let mut error = error_from_status(response.status().as_u16());
+            let status = response.status().as_u16();
+            let is_daily_free_exhausted = status == 429
+                && self.config.protocol == Protocol::OpenRouter
+                && response
+                    .headers()
+                    .get("x-ratelimit-limit")
+                    .and_then(|h| h.to_str().ok())
+                    .is_some_and(|v| v.trim() == "50")
+                && response
+                    .headers()
+                    .get("x-ratelimit-remaining")
+                    .and_then(|h| h.to_str().ok())
+                    .is_some_and(|v| v.trim() == "0");
+            let mut error = if is_daily_free_exhausted {
+                ProviderError::new(ErrorCode::FreeLimitReached)
+            } else {
+                error_from_status(status)
+            };
             error.retry_after_seconds = response
                 .headers()
                 .get(header::RETRY_AFTER)

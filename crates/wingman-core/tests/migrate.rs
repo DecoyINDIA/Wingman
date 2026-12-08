@@ -1,27 +1,28 @@
 use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Barrier};
+use std::thread;
 use tempfile::tempdir;
 use wingman_core::migrate::{
     MIGRATIONS, MigrationConfig, MigrationStep, default_free_space_bytes, step_sha256,
 };
 use wingman_core::{CoreError, Engine, MemoryInput, MemoryKind, now};
 
-const V2_ADDITIVE_SQL: &str = r#"
-ALTER TABLE notifications ADD COLUMN blocked_reason TEXT;
-CREATE TABLE IF NOT EXISTS migration_v2_marker (
+const V3_ADDITIVE_SQL: &str = r#"
+CREATE TABLE IF NOT EXISTS migration_v3_marker (
     id INTEGER PRIMARY KEY,
     note TEXT NOT NULL
 );
-INSERT INTO migration_v2_marker(id, note) VALUES (1, 'v2 applied');
+INSERT INTO migration_v3_marker(id, note) VALUES (1, 'v3 applied');
 "#;
 
-const V2_FAILING_SQL: &str = r#"
-CREATE TABLE partial_v2_artifact (
+const V3_FAILING_SQL: &str = r#"
+CREATE TABLE partial_v3_artifact (
     id INTEGER PRIMARY KEY
 );
-INSERT INTO partial_v2_artifact(id) VALUES (42);
-INSERT INTO nonexistent_v2_table(id) VALUES (99);
+INSERT INTO partial_v3_artifact(id) VALUES (42);
+INSERT INTO nonexistent_v3_table(id) VALUES (99);
 "#;
 
 fn fixture_v1_path() -> PathBuf {
@@ -72,7 +73,15 @@ fn v1_to_v2_export_hash_equality() {
     let backup_dir = dir.path().join("noBackupFilesDir");
 
     let (pre_export, pre_sha) = {
-        let engine = Engine::open(&db_path).unwrap();
+        let engine = Engine::open_with_config(
+            &db_path,
+            MigrationConfig {
+                steps: Some(&MIGRATIONS[..1]),
+                backup_dir: Some(&backup_dir),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         assert_eq!(engine.snapshot().unwrap().schema_version, 1);
         assert_eq!(engine.conversations(10).unwrap().len(), 2);
         assert_eq!(
@@ -101,22 +110,7 @@ fn v1_to_v2_export_hash_equality() {
         assert_eq!(recorded_sha, step_sha256(MIGRATIONS[0].sql));
     }
 
-    let steps = [
-        MIGRATIONS[0],
-        MigrationStep {
-            version: 2,
-            sql: V2_ADDITIVE_SQL,
-        },
-    ];
-    let migrated = Engine::open_with_config(
-        &db_path,
-        MigrationConfig {
-            steps: Some(&steps),
-            backup_dir: Some(&backup_dir),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let migrated = Engine::open_with_backup_dir(&db_path, &backup_dir).unwrap();
 
     assert_eq!(migrated.snapshot().unwrap().schema_version, 2);
     let (post_export, post_sha) = normalized_export_and_sha256(&migrated);
@@ -135,12 +129,22 @@ fn v1_to_v2_export_hash_equality() {
         .query_row("PRAGMA user_version", [], |r| r.get(0))
         .unwrap();
     assert_eq!(user_version, 2);
-    let marker: String = conn
-        .query_row("SELECT note FROM migration_v2_marker WHERE id=1", [], |r| {
-            r.get(0)
-        })
+    let has_blocked_reason: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('notifications') WHERE name='blocked_reason')",
+            [],
+            |r| r.get(0),
+        )
         .unwrap();
-    assert_eq!(marker, "v2 applied");
+    let has_lateness_seconds: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM pragma_table_info('notifications') WHERE name='lateness_seconds')",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert!(has_blocked_reason);
+    assert!(has_lateness_seconds);
     let v2_sha: String = conn
         .query_row(
             "SELECT sha256 FROM _wingman_migrations WHERE version=2",
@@ -148,7 +152,7 @@ fn v1_to_v2_export_hash_equality() {
             |r| r.get(0),
         )
         .unwrap();
-    assert_eq!(v2_sha, step_sha256(V2_ADDITIVE_SQL));
+    assert_eq!(v2_sha, step_sha256(MIGRATIONS[1].sql));
 }
 
 #[test]
@@ -163,22 +167,7 @@ fn prerunner_v1_with_zero_user_version_upgrades_without_data_loss() {
         conn.execute_batch("PRAGMA user_version=0;").unwrap();
     }
 
-    let steps = [
-        MIGRATIONS[0],
-        MigrationStep {
-            version: 2,
-            sql: V2_ADDITIVE_SQL,
-        },
-    ];
-    let upgraded = Engine::open_with_config(
-        &db_path,
-        MigrationConfig {
-            steps: Some(&steps),
-            backup_dir: Some(&backup_dir),
-            ..Default::default()
-        },
-    )
-    .unwrap();
+    let upgraded = Engine::open_with_backup_dir(&db_path, &backup_dir).unwrap();
     assert_eq!(upgraded.snapshot().unwrap().schema_version, 2);
     assert_eq!(upgraded.companion().unwrap().unwrap().name, "Aster");
     assert_eq!(upgraded.conversations(10).unwrap().len(), 2);
@@ -198,9 +187,10 @@ fn interrupted_migration_rolls_back_and_preserves_verified_backup() {
 
     let failing_steps = [
         MIGRATIONS[0],
+        MIGRATIONS[1],
         MigrationStep {
-            version: 2,
-            sql: V2_FAILING_SQL,
+            version: 3,
+            sql: V3_FAILING_SQL,
         },
     ];
     let err = Engine::open_with_config(
@@ -212,19 +202,19 @@ fn interrupted_migration_rolls_back_and_preserves_verified_backup() {
         },
     )
     .err()
-    .expect("failing v2 step must abort migration");
+    .expect("failing v3 step must abort migration");
     assert!(matches!(err, CoreError::Storage(_)));
 
-    // Step transaction must roll back completely to v1 with no partial DDL left behind.
+    // Step transaction must roll back completely to v2 with no partial DDL left behind.
     {
         let conn = Connection::open(&db_path).unwrap();
         let user_version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(user_version, 1);
+        assert_eq!(user_version, 2);
         let partial_exists: bool = conn
             .query_row(
-                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='partial_v2_artifact')",
+                "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='partial_v3_artifact')",
                 [],
                 |r| r.get(0),
             )
@@ -254,7 +244,7 @@ fn interrupted_migration_rolls_back_and_preserves_verified_backup() {
         let backup_version: i64 = backup_conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(backup_version, 1);
+        assert_eq!(backup_version, 2);
     }
 
     let restored_path = dir.path().join("restored.sqlite3");
@@ -273,13 +263,10 @@ fn multistep_migration_commits_per_step_and_preserves_backup_on_later_failure() 
 
     let steps = [
         MIGRATIONS[0],
-        MigrationStep {
-            version: 2,
-            sql: V2_ADDITIVE_SQL,
-        },
+        MIGRATIONS[1],
         MigrationStep {
             version: 3,
-            sql: V2_FAILING_SQL,
+            sql: V3_FAILING_SQL,
         },
     ];
     let err = Engine::open_with_config(
@@ -302,7 +289,7 @@ fn multistep_migration_commits_per_step_and_preserves_backup_on_later_failure() 
     assert_eq!(user_version, 2);
     let partial_exists: bool = conn
         .query_row(
-            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='partial_v2_artifact')",
+            "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name='partial_v3_artifact')",
             [],
             |r| r.get(0),
         )
@@ -320,7 +307,7 @@ fn newer_schema_and_checksum_mismatch_refusals() {
 
     {
         let conn = Connection::open(&db_path).unwrap();
-        conn.execute_batch("PRAGMA user_version=2;").unwrap();
+        conn.execute_batch("PRAGMA user_version=3;").unwrap();
     }
 
     let err = Engine::open_with_backup_dir(&db_path, &backup_dir)
@@ -353,21 +340,22 @@ fn low_disk_refusal_aborts_before_backup_or_modification() {
     let backup_dir = dir.path().join("noBackupFilesDir");
 
     let (_, pre_sha) = {
-        let engine = Engine::open(&db_path).unwrap();
+        let engine = Engine::open_with_config(
+            &db_path,
+            MigrationConfig {
+                steps: Some(&MIGRATIONS[..1]),
+                backup_dir: Some(&backup_dir),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         normalized_export_and_sha256(&engine)
     };
 
-    let steps = [
-        MIGRATIONS[0],
-        MigrationStep {
-            version: 2,
-            sql: V2_ADDITIVE_SQL,
-        },
-    ];
     let err = Engine::open_with_config(
         &db_path,
         MigrationConfig {
-            steps: Some(&steps),
+            steps: Some(MIGRATIONS),
             backup_dir: Some(&backup_dir),
             available_free_bytes: None,
             free_space_checker: Some(low_free_space),
@@ -382,7 +370,7 @@ fn low_disk_refusal_aborts_before_backup_or_modification() {
     let err_direct = Engine::open_with_config(
         &db_path,
         MigrationConfig {
-            steps: Some(&steps),
+            steps: Some(MIGRATIONS),
             backup_dir: Some(&backup_dir),
             available_free_bytes: Some(1024),
             free_space_checker: None,
@@ -397,7 +385,7 @@ fn low_disk_refusal_aborts_before_backup_or_modification() {
     let err_unknown = Engine::open_with_config(
         &db_path,
         MigrationConfig {
-            steps: Some(&steps),
+            steps: Some(MIGRATIONS),
             backup_dir: Some(&backup_dir),
             available_free_bytes: None,
             free_space_checker: Some(unknown_free_space),
@@ -415,7 +403,15 @@ fn low_disk_refusal_aborts_before_backup_or_modification() {
     assert_eq!(user_version, 1);
     drop(conn);
 
-    let reopened = Engine::open(&db_path).unwrap();
+    let reopened = Engine::open_with_config(
+        &db_path,
+        MigrationConfig {
+            steps: Some(&MIGRATIONS[..1]),
+            backup_dir: Some(&backup_dir),
+            ..Default::default()
+        },
+    )
+    .unwrap();
     let (_, post_sha) = normalized_export_and_sha256(&reopened);
     assert_eq!(post_sha, pre_sha);
     drop(reopened);
@@ -424,7 +420,7 @@ fn low_disk_refusal_aborts_before_backup_or_modification() {
     let migrated_with_override = Engine::open_with_config(
         &db_path,
         MigrationConfig {
-            steps: Some(&steps),
+            steps: Some(MIGRATIONS),
             backup_dir: Some(&backup_dir),
             available_free_bytes: Some(10 * 1024 * 1024),
             free_space_checker: Some(unknown_free_space),
@@ -447,7 +443,15 @@ fn delete_migrate_canary_scan() {
     let canary = "CANARY_DELETED_MEMORY_TOKEN_7391";
 
     let deleted_id = {
-        let mut engine = Engine::open(&db_path).unwrap();
+        let mut engine = Engine::open_with_config(
+            &db_path,
+            MigrationConfig {
+                steps: Some(&MIGRATIONS[..1]),
+                backup_dir: Some(&backup_dir),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let mem = engine
             .save_memory(MemoryInput {
                 id: None,
@@ -476,9 +480,10 @@ fn delete_migrate_canary_scan() {
 
     let steps = [
         MIGRATIONS[0],
+        MIGRATIONS[1],
         MigrationStep {
-            version: 2,
-            sql: V2_ADDITIVE_SQL,
+            version: 3,
+            sql: V3_ADDITIVE_SQL,
         },
     ];
     {
@@ -491,7 +496,7 @@ fn delete_migrate_canary_scan() {
             },
         )
         .unwrap();
-        assert_eq!(engine.snapshot().unwrap().schema_version, 2);
+        assert_eq!(engine.snapshot().unwrap().schema_version, 3);
         assert!(
             engine
                 .search_memories(canary, 10, 0, true, now() + 10)
@@ -579,4 +584,38 @@ fn android_must_not_open_core_file() {
     )
     .unwrap();
     assert!(repo_kt.contains("noBackupFilesDir.resolve(\"wingman.sqlite3\")"));
+}
+
+#[test]
+fn concurrent_v1_to_v2_upgrade_succeeds_without_races() {
+    let dir = tempdir().unwrap();
+    let db_path = copy_fixture_to(dir.path(), "concurrent-v1.sqlite3");
+    let backup_dir = dir.path().join("noBackupFilesDir");
+
+    let start = Arc::new(Barrier::new(6));
+    let workers: Vec<_> = (0..6)
+        .map(|_| {
+            let db_path = db_path.clone();
+            let backup_dir = backup_dir.clone();
+            let start = Arc::clone(&start);
+            thread::spawn(move || {
+                start.wait();
+                let engine = Engine::open_with_backup_dir(&db_path, &backup_dir).unwrap();
+                assert_eq!(engine.snapshot().unwrap().schema_version, 2);
+                assert_eq!(engine.companion().unwrap().unwrap().name, "Aster");
+            })
+        })
+        .collect();
+
+    for worker in workers {
+        worker.join().unwrap();
+    }
+
+    assert!(
+        list_files(&backup_dir).is_empty(),
+        "all temporary pre-migration backups must be cleaned up after concurrent upgrade"
+    );
+    let reopened = Engine::open_with_backup_dir(&db_path, &backup_dir).unwrap();
+    assert_eq!(reopened.snapshot().unwrap().schema_version, 2);
+    assert_eq!(reopened.conversations(10).unwrap().len(), 2);
 }

@@ -239,6 +239,14 @@ path_method!(
     Java_io_wingman_app_core_NativeCore_nativeLatestBrief,
     |e: &mut Engine| e.latest_brief()
 );
+path_method!(
+    Java_io_wingman_app_core_NativeCore_nativeReminderHealth,
+    |e: &mut Engine| e.reminder_health()
+);
+path_method!(
+    Java_io_wingman_app_core_NativeCore_nativeRedactedDiagnostics,
+    |e: &mut Engine| e.redacted_diagnostics()
+);
 
 macro_rules! json_method {
     ($name:ident,$kind:ty,$op:ident,$privacy:expr) => {
@@ -421,6 +429,31 @@ pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeAcknowledgeNoti
         let id = read(env, id, 128)?;
         let outcome = read(env, outcome, 32)?;
         with_engine(&path, |e| e.acknowledge_notification(&id, &outcome))
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeRecordNotificationOutcome(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    id: JString<'_>,
+    outcome: JString<'_>,
+    blocked_reason: JString<'_>,
+    delivered_at: jlong,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        let id = read(env, id, 128)?;
+        let outcome = read(env, outcome, 32)?;
+        let blocked_reason = read(env, blocked_reason, 64)?;
+        let reason_opt = if blocked_reason.trim().is_empty() {
+            None
+        } else {
+            Some(blocked_reason.as_str())
+        };
+        with_engine(&path, |e| {
+            e.record_notification_outcome(&id, &outcome, reason_opt, delivered_at)
+        })
     })
 }
 #[unsafe(no_mangle)]
@@ -951,5 +984,59 @@ mod tests {
         assert_eq!(panicked["ok"], false);
         assert_eq!(panicked["error"]["code"], "internal_error");
         assert!(!panicked.to_string().contains("sensitive-panic-token"));
+    }
+
+    #[test]
+    fn reminder_health_and_redacted_diagnostics_ffi_contract() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d
+            .path()
+            .join("health_ffi.db")
+            .to_string_lossy()
+            .into_owned();
+        let base = wingman_core::now();
+
+        let settings = wingman_core::Settings {
+            proactive_enabled: true,
+            timezone: "UTC".into(),
+            quiet_start_hour: 0,
+            quiet_end_hour: 0,
+            daily_notification_limit: 5,
+            ..wingman_core::Settings::default()
+        };
+        assert_eq!(
+            envelope(with_engine(&path, |e| e.save_settings(settings)))["ok"],
+            true
+        );
+
+        let reminder_secret = "CANARY_FFI_REMINDER_SECRET";
+        let proposal = wingman_core::schedule::propose(
+            &format!("Remind me in 5 minutes to {reminder_secret}"),
+            "UTC",
+            base,
+        )
+        .unwrap();
+        let saved = envelope(with_engine(&path, |e| e.save_task(proposal)));
+        let due = saved["data"]["next_run_at"].as_i64().unwrap();
+
+        let due_notices = envelope(with_engine(&path, |e| e.run_due(due + 45)));
+        let run_id = due_notices["data"][0]["id"].as_str().unwrap().to_string();
+
+        let acked = envelope(with_engine(&path, |e| {
+            e.record_notification_outcome(&run_id, "posted", None, due + 50)
+        }));
+        assert_eq!(acked["ok"], true);
+
+        let health = envelope(with_engine(&path, |e| e.reminder_health()));
+        assert_eq!(health["ok"], true);
+        assert_eq!(health["data"]["posted_count"], 1);
+        assert_eq!(health["data"]["lateness_sample_count"], 1);
+        assert_eq!(health["data"]["within_2m_count"], 1);
+        assert_eq!(health["data"]["last_lateness_seconds"], 50);
+
+        let diag = envelope(with_engine(&path, |e| e.redacted_diagnostics()));
+        assert_eq!(diag["ok"], true);
+        assert_eq!(diag["data"]["schema_version"], 2);
+        assert!(!diag.to_string().contains(reminder_secret));
     }
 }

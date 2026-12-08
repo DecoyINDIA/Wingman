@@ -1,5 +1,6 @@
 package io.wingman.app.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,11 +13,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.wingman.app.WingmanApplication
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
+import io.wingman.app.background.DeviceReminderHealth
 import io.wingman.app.core.CompanionTask
+import io.wingman.app.core.OemGuidance
+import io.wingman.app.core.ReminderHealthSummary
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -30,10 +37,48 @@ internal fun stateLabel(state: String) = when (state) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun RemindersScreen(state: WingmanState, vm: WingmanViewModel, onSettings: () -> Unit) {
+@Composable fun RemindersScreen(
+    state: WingmanState,
+    vm: WingmanViewModel,
+    onSettings: () -> Unit,
+    onReminderHealth: (() -> Unit)? = null
+) {
     val p = Wingman.palette
+    val context = LocalContext.current
     var request by rememberSaveable { mutableStateOf("") }
     var cancelId by remember { mutableStateOf<String?>(null) }
+    var healthOpen by rememberSaveable { mutableStateOf(false) }
+    var deviceHealth by remember { mutableStateOf(DeviceReminderHealth.read(context)) }
+    var healthSummary by remember { mutableStateOf<ReminderHealthSummary?>(null) }
+
+    var resumes by remember { mutableIntStateOf(0) }
+    LifecycleResumeEffect(Unit) {
+        if (resumes++ > 0) {
+            deviceHealth = DeviceReminderHealth.read(context)
+        }
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(state.activity.size, state.tasks.size, healthOpen) {
+        deviceHealth = DeviceReminderHealth.read(context)
+        val repo = (context.applicationContext as? WingmanApplication)?.repository
+        if (repo != null) {
+            healthSummary = runCatching { repo.reminderHealth() }.getOrNull()
+        }
+    }
+
+    val openHealth = {
+        if (onReminderHealth != null) onReminderHealth() else healthOpen = true
+    }
+
+    if (onReminderHealth == null && healthOpen) {
+        BackHandler { healthOpen = false }
+        ReminderHealthRoute(
+            onBack = { healthOpen = false },
+            onRefresh = { vm.refresh() }
+        )
+        return
+    }
+
     val reminderTasks = state.tasks.filter { it.action != "brief" }
     val live = reminderTasks.filter { it.state in Live }.sortedBy { it.nextRunAt ?: Long.MAX_VALUE }
     val past = reminderTasks.filter { it.state !in Live }.sortedByDescending { it.nextRunAt ?: 0L }.take(20)
@@ -52,9 +97,23 @@ internal fun stateLabel(state: String) = when (state) {
                     itemVerticalAlignment = Alignment.CenterVertically) {
                     PrimaryAction("Review reminder", { vm.proposeTask(request) }, enabled = request.isNotBlank() && !state.busy)
                     QuietAction("Check now", vm::checkDue, enabled = !state.busy, color = p.inkMuted)
+                    QuietAction("Reminder health", openHealth, color = p.sageInk)
                 }
             }
             item { Fine("Say it plainly: “in 20 minutes”, “tomorrow at 9”, or “every day at 18:30”. Android may delay reminders to save battery, and nothing runs while the phone is off.") }
+            if (deviceHealth.alertsBlocked) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = Space.xs).background(p.dangerWash, MaterialTheme.shapes.small)
+                        .padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = Space.s)) {
+                        Text("Alerts blocked", style = MaterialTheme.typography.titleMedium, color = p.ink)
+                        Fine("Android is blocking Wingman notifications. Reminder results stay in Activity.")
+                    }
+                    QuietAction("Fix", { OemGuidance.openNotificationSettings(context) }, color = p.danger)
+                }
+            }
             if (state.snapshot?.settings?.proactiveEnabled != true) item {
                 Row(Modifier.fillMaxWidth().padding(top = Space.s).background(p.stone, MaterialTheme.shapes.small)
                     .padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs),
@@ -64,6 +123,39 @@ internal fun stateLabel(state: String) = when (state) {
                         Fine("Reminders still run and appear in Activity.")
                     }
                     QuietAction("Turn on", onSettings)
+                }
+            } else if (!deviceHealth.alertsBlocked && deviceHealth.mayBeLate) item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = Space.xs).background(p.stone, MaterialTheme.shapes.small)
+                        .padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = Space.s)) {
+                        Text("Reminders may be late", style = MaterialTheme.typography.titleMedium, color = p.ink)
+                        val reason = when {
+                            !deviceHealth.exactAlarmsAllowed && !deviceHealth.ignoringBatteryOptimizations ->
+                                "Exact alarms and unrestricted battery are off. Using WorkManager fallback."
+                            !deviceHealth.exactAlarmsAllowed ->
+                                "Exact alarms are off. Using WorkManager fallback."
+                            else ->
+                                "Battery optimization is active for Wingman on ${deviceHealth.oemGuidance.vendorDisplayName}."
+                        }
+                        Fine(reason)
+                    }
+                    QuietAction("Reminder health", openHealth, color = p.sageInk)
+                }
+            }
+            if ((healthSummary?.blockedCount ?: 0L) > 0L && !deviceHealth.alertsBlocked) item {
+                Row(
+                    Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.small)
+                        .padding(start = Space.l, end = Space.xs, top = Space.xs, bottom = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f).padding(vertical = Space.s)) {
+                        Text("${healthSummary?.blockedCount} blocked alert(s) recorded", style = MaterialTheme.typography.titleMedium, color = p.ink)
+                        Fine("Check Reminder health for details and phone battery settings.")
+                    }
+                    QuietAction("Inspect", openHealth, color = p.sageInk)
                 }
             }
             item { SectionLabel("Upcoming", Modifier.padding(top = Space.l)) }

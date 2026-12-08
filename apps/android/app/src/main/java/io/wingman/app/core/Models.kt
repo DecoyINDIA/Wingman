@@ -81,6 +81,10 @@ fun normalizeBriefLanguage(raw: String): String = when (raw.trim().lowercase()) 
     else -> "en"
 }
 
+/** UI chrome language follows D17: English ("en") and Hindi ("hi"). Hinglish uses Latin/English UI chrome with Hinglish companion & brief copy. */
+fun normalizeUiLanguage(raw: String): String =
+    if (normalizeBriefLanguage(raw) == "hi") "hi" else "en"
+
 fun formatBriefMinutes(minutes: Int): String {
     val clamped = minutes.coerceIn(0, 24 * 60 - 1)
     return "%02d:%02d".format(java.util.Locale.US, clamped / 60, clamped % 60)
@@ -120,8 +124,9 @@ data class Snapshot(
     val activeTaskCount: Int, val pendingNotificationCount: Int, val settings: Settings
 ) {
     companion object {
+        const val SUPPORTED_SCHEMA_VERSION = 2
         fun from(j: JSONObject): Snapshot {
-            if (j.getInt("schema_version") != 1) throw WingmanException("unsupported_version", "Update Wingman to read this data.")
+            if (j.getInt("schema_version") != SUPPORTED_SCHEMA_VERSION) throw WingmanException("unsupported_version", "Update Wingman to read this data.")
             return Snapshot(j.optJSONObject("companion")?.let(CompanionProfile::from),
                 j.getJSONArray("conversations").records(Conversation::from), j.getInt("memory_count"),
                 j.getInt("active_task_count"), j.getInt("pending_notification_count"),
@@ -163,19 +168,107 @@ data class ActivityEvent(val id: String, val kind: String, val summary: String, 
         fun from(j: JSONObject) = ActivityEvent(j.getString("id"), j.getString("kind"), j.getString("summary"), j.getLong("created_at"))
     }
 }
-data class ModelChoice(val id: String, val name: String, val price: String, val text: Boolean, val streaming: Boolean) {
+data class ModelChoice(
+    val id: String,
+    val name: String,
+    val price: String,
+    val text: Boolean,
+    val streaming: Boolean,
+    val contextWindow: Long? = null
+) {
+    fun isEligibleZeroPrice(): Boolean = price == "verified_zero" && text && streaming
+
+    fun isEligibleOpenRouterFree(): Boolean = id.endsWith(":free") && isEligibleZeroPrice()
+
     companion object {
         fun from(j: JSONObject): ModelChoice {
             val capabilities = j.getJSONObject("capabilities")
-            return ModelChoice(j.getString("id"), j.getString("name"), j.getString("pricing"),
-                capabilities.getBoolean("text"), capabilities.getBoolean("streaming"))
+            return ModelChoice(
+                id = j.getString("id"),
+                name = j.getString("name"),
+                price = j.getString("pricing"),
+                text = capabilities.getBoolean("text"),
+                streaming = capabilities.getBoolean("streaming"),
+                contextWindow = j.optLongOrNull("context_window")
+            )
         }
+
+        /** Auto-selects the best verified-zero `:free` text+streaming model deterministically. */
+        fun selectOpenRouterFree(models: List<ModelChoice>): ModelChoice? =
+            models.filter { it.isEligibleOpenRouterFree() }
+                .sortedWith(
+                    compareByDescending<ModelChoice> { it.contextWindow ?: 0L }
+                        .thenBy { it.id }
+                )
+                .firstOrNull()
     }
 }
 data class Notice(val id: String, val title: String, val body: String, val eligible: Boolean, val reason: String, val taskId: String = "") {
     companion object {
         fun from(j: JSONObject) = Notice(j.getString("id"), j.getString("title"), j.getString("body"),
             j.getBoolean("eligible"), j.getString("reason"), j.optStringOrNull("task_id") ?: "")
+    }
+}
+data class ReminderHealthSummary(
+    val activeReminderCount: Long = 0,
+    val pendingNotificationCount: Long = 0,
+    val postedCount: Long = 0,
+    val blockedCount: Long = 0,
+    val suppressedCount: Long = 0,
+    val lastBlockedReason: String? = null,
+    val latenessSampleCount: Long = 0,
+    val within2mCount: Long = 0,
+    val within15mCount: Long = 0,
+    val over15mCount: Long = 0,
+    val lastLatenessSeconds: Long? = null,
+    val maxLatenessSeconds: Long? = null,
+    val avgLatenessSeconds: Long? = null
+) {
+    companion object {
+        fun from(j: JSONObject) = ReminderHealthSummary(
+            activeReminderCount = j.optLong("active_reminder_count", 0),
+            pendingNotificationCount = j.optLong("pending_notification_count", 0),
+            postedCount = j.optLong("posted_count", 0),
+            blockedCount = j.optLong("blocked_count", 0),
+            suppressedCount = j.optLong("suppressed_count", 0),
+            lastBlockedReason = j.optStringOrNull("last_blocked_reason"),
+            latenessSampleCount = j.optLong("lateness_sample_count", 0),
+            within2mCount = j.optLong("within_2m_count", 0),
+            within15mCount = j.optLong("within_15m_count", 0),
+            over15mCount = j.optLong("over_15m_count", 0),
+            lastLatenessSeconds = j.optLongOrNull("last_lateness_seconds"),
+            maxLatenessSeconds = j.optLongOrNull("max_lateness_seconds"),
+            avgLatenessSeconds = j.optLongOrNull("avg_lateness_seconds")
+        )
+    }
+}
+data class RedactedDiagnosticsSummary(
+    val schemaVersion: Int,
+    val coreVersion: String,
+    val memoryCount: Long,
+    val conversationCount: Long,
+    val proactiveEnabled: Boolean,
+    val quietHoursConfigured: Boolean,
+    val dailyNotificationLimit: Int,
+    val briefEnabled: Boolean,
+    val remoteAiEnabled: Boolean,
+    val freeOnly: Boolean,
+    val reminderHealth: ReminderHealthSummary
+) {
+    companion object {
+        fun from(j: JSONObject) = RedactedDiagnosticsSummary(
+            schemaVersion = j.getInt("schema_version"),
+            coreVersion = j.getString("core_version"),
+            memoryCount = j.getLong("memory_count"),
+            conversationCount = j.getLong("conversation_count"),
+            proactiveEnabled = j.getBoolean("proactive_enabled"),
+            quietHoursConfigured = j.getBoolean("quiet_hours_configured"),
+            dailyNotificationLimit = j.getInt("daily_notification_limit"),
+            briefEnabled = j.getBoolean("brief_enabled"),
+            remoteAiEnabled = j.getBoolean("remote_ai_enabled"),
+            freeOnly = j.getBoolean("free_only"),
+            reminderHealth = ReminderHealthSummary.from(j.getJSONObject("reminder_health"))
+        )
     }
 }
 data class StreamBatch(val events: List<JSONObject>, val done: Boolean)

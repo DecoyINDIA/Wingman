@@ -4,7 +4,7 @@ use sha2::{Digest, Sha256};
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 
 const MIGRATIONS_TABLE_SQL: &str = "CREATE TABLE IF NOT EXISTS _wingman_migrations(\
     version INTEGER PRIMARY KEY,\
@@ -35,10 +35,16 @@ pub struct MigrationStep<'a> {
     pub sql: &'a str,
 }
 
-pub const MIGRATIONS: &[MigrationStep<'static>] = &[MigrationStep {
-    version: 1,
-    sql: include_str!("../migrations/001.sql"),
-}];
+pub const MIGRATIONS: &[MigrationStep<'static>] = &[
+    MigrationStep {
+        version: 1,
+        sql: include_str!("../migrations/001.sql"),
+    },
+    MigrationStep {
+        version: 2,
+        sql: include_str!("../migrations/002.sql"),
+    },
+];
 
 pub type FreeSpaceChecker = fn(&Path) -> Result<Option<u64>>;
 
@@ -68,31 +74,13 @@ pub fn migrate_with_config(
     let steps = config.steps.unwrap_or(MIGRATIONS);
     let target_version = validate_steps(steps)?;
 
-    let mut current_version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if current_version < 0 {
-        return Err(CoreError::Invalid("Negative schema version".into()));
-    }
-    if current_version > target_version {
-        return Err(CoreError::NewerSchema);
-    }
-
-    let has_migrations_table = migrations_table_exists(conn)?;
-    let existing_tables = existing_user_tables(conn)?;
-    let has_existing_schema = !existing_tables.is_empty();
-
-    let recorded_versions = if has_migrations_table {
-        verify_recorded_checksums(conn, steps, current_version, target_version)?
-    } else {
-        Vec::new()
-    };
-
-    if has_existing_schema && (current_version == 0 || !has_migrations_table) {
-        verify_v1_schema_present(&existing_tables)?;
-    }
-
     let is_file = db_path.is_some_and(|p| is_file_backed(p, conn));
-    let needs_migration = current_version < target_version;
-    let pre_migration_backup = if needs_migration && has_existing_schema && is_file {
+    let inspect = inspect_schema_locked(conn, steps, target_version)?;
+    if !inspect.needs_migration {
+        return Ok(target_version);
+    }
+
+    let pre_migration_backup = if inspect.has_existing_schema && is_file {
         let path = db_path.expect("checked is_some");
         let backup_dir = resolve_backup_dir(path, config.backup_dir);
         let space_probe_dir = nearest_existing_dir(&backup_dir);
@@ -108,7 +96,7 @@ pub fn migrate_with_config(
             conn,
             path,
             &backup_dir,
-            current_version,
+            inspect.current_version,
             target_version,
         )?)
     } else {
@@ -116,29 +104,10 @@ pub fn migrate_with_config(
     };
 
     for step in steps {
-        if step.version <= current_version {
-            if !recorded_versions.contains(&step.version) {
-                if step.version == 1 && !has_migrations_table {
-                    adopt_v1_metadata(conn, step)?;
-                } else {
-                    return Err(CoreError::Invalid(format!(
-                        "Missing migration checksum record for version {}",
-                        step.version
-                    )));
-                }
-            }
-            continue;
-        }
-
-        if step.version == 1 && current_version == 0 && has_existing_schema {
-            current_version = adopt_v1_from_zero(conn, step, target_version)?;
-            continue;
-        }
-
-        current_version = apply_step(conn, step, target_version)?;
+        apply_or_verify_step(conn, steps, step, target_version)?;
     }
 
-    if needs_migration && is_file {
+    if is_file {
         conn.execute_batch("PRAGMA wal_checkpoint(TRUNCATE);")?;
     }
 
@@ -153,6 +122,63 @@ pub fn migrate_with_config(
     }
 
     Ok(target_version)
+}
+
+struct SchemaInspection {
+    current_version: i64,
+    has_existing_schema: bool,
+    needs_migration: bool,
+}
+
+fn inspect_schema_locked(
+    conn: &mut Connection,
+    steps: &[MigrationStep<'_>],
+    target_version: i64,
+) -> Result<SchemaInspection> {
+    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let current_version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if current_version < 0 {
+        return Err(CoreError::Invalid("Negative schema version".into()));
+    }
+    if current_version > target_version {
+        return Err(CoreError::NewerSchema);
+    }
+
+    let has_migrations_table = migrations_table_exists(&tx)?;
+    let existing_tables = existing_user_tables(&tx)?;
+    let has_existing_schema = !existing_tables.is_empty();
+
+    let recorded_versions = if has_migrations_table {
+        verify_recorded_checksums(&tx, steps, current_version, target_version)?
+    } else {
+        Vec::new()
+    };
+
+    if has_existing_schema && (current_version == 0 || !has_migrations_table) {
+        verify_v1_schema_present(&existing_tables)?;
+    }
+
+    let needs_migration = current_version < target_version;
+    if !needs_migration {
+        for step in steps {
+            if !recorded_versions.contains(&step.version) {
+                if step.version == 1 && !has_migrations_table {
+                    adopt_v1_metadata_tx(&tx, step)?;
+                } else {
+                    return Err(CoreError::Invalid(format!(
+                        "Missing migration checksum record for version {}",
+                        step.version
+                    )));
+                }
+            }
+        }
+    }
+    tx.commit()?;
+    Ok(SchemaInspection {
+        current_version,
+        has_existing_schema,
+        needs_migration,
+    })
 }
 
 fn validate_steps(steps: &[MigrationStep<'_>]) -> Result<i64> {
@@ -228,8 +254,7 @@ fn verify_recorded_checksums(
     Ok(versions)
 }
 
-fn adopt_v1_metadata(conn: &mut Connection, step: &MigrationStep<'_>) -> Result<()> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
+fn adopt_v1_metadata_tx(tx: &rusqlite::Transaction<'_>, step: &MigrationStep<'_>) -> Result<()> {
     tx.execute_batch(MIGRATIONS_TABLE_SQL)?;
     let existing: Option<String> = tx
         .query_row(
@@ -253,12 +278,12 @@ fn adopt_v1_metadata(conn: &mut Connection, step: &MigrationStep<'_>) -> Result<
             )?;
         }
     }
-    tx.commit()?;
     Ok(())
 }
 
-fn adopt_v1_from_zero(
+fn apply_or_verify_step(
     conn: &mut Connection,
+    steps: &[MigrationStep<'_>],
     step: &MigrationStep<'_>,
     target_version: i64,
 ) -> Result<i64> {
@@ -267,42 +292,68 @@ fn adopt_v1_from_zero(
     if locked_version > target_version {
         return Err(CoreError::NewerSchema);
     }
-    if locked_version == 0 {
-        tx.execute_batch(MIGRATIONS_TABLE_SQL)?;
-        tx.execute(
-            "INSERT OR IGNORE INTO _wingman_migrations(version, sha256, applied_at) VALUES(?1, ?2, ?3)",
-            params![step.version, step_sha256(step.sql), now()],
-        )?;
-        tx.execute_batch("PRAGMA user_version=1;")?;
-    }
-    tx.commit()?;
-    Ok(locked_version.max(1))
-}
 
-fn apply_step(conn: &mut Connection, step: &MigrationStep<'_>, target_version: i64) -> Result<i64> {
-    let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
-    let locked_version: i64 = tx.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if locked_version > target_version {
-        return Err(CoreError::NewerSchema);
+    let has_migrations_table = migrations_table_exists(&tx)?;
+    if has_migrations_table {
+        let _ = verify_recorded_checksums(&tx, steps, locked_version, target_version)?;
     }
+
     if locked_version >= step.version {
-        let recorded: Option<String> = tx
-            .query_row(
-                "SELECT sha256 FROM _wingman_migrations WHERE version=?1",
-                [step.version],
-                |r| r.get(0),
-            )
-            .ok();
-        if let Some(sha) = recorded
-            && sha != step_sha256(step.sql)
-        {
+        if has_migrations_table {
+            let recorded: Option<String> = tx
+                .query_row(
+                    "SELECT sha256 FROM _wingman_migrations WHERE version=?1",
+                    [step.version],
+                    |r| r.get(0),
+                )
+                .ok();
+            match recorded {
+                Some(sha) if sha != step_sha256(step.sql) => {
+                    return Err(CoreError::Invalid(format!(
+                        "Migration checksum mismatch for version {}",
+                        step.version
+                    )));
+                }
+                Some(_) => {}
+                None if step.version == 1 => {
+                    let existing_tables = existing_user_tables(&tx)?;
+                    verify_v1_schema_present(&existing_tables)?;
+                    adopt_v1_metadata_tx(&tx, step)?;
+                }
+                None => {
+                    return Err(CoreError::Invalid(format!(
+                        "Missing migration checksum record for version {}",
+                        step.version
+                    )));
+                }
+            }
+        } else if step.version == 1 {
+            let existing_tables = existing_user_tables(&tx)?;
+            verify_v1_schema_present(&existing_tables)?;
+            adopt_v1_metadata_tx(&tx, step)?;
+        } else {
             return Err(CoreError::Invalid(format!(
-                "Migration checksum mismatch for version {}",
+                "Missing migration checksum record for version {}",
                 step.version
             )));
         }
         tx.commit()?;
         return Ok(locked_version);
+    }
+
+    if step.version == 1 && locked_version == 0 {
+        let existing_tables = existing_user_tables(&tx)?;
+        if !existing_tables.is_empty() {
+            verify_v1_schema_present(&existing_tables)?;
+            tx.execute_batch(MIGRATIONS_TABLE_SQL)?;
+            tx.execute(
+                "INSERT OR IGNORE INTO _wingman_migrations(version, sha256, applied_at) VALUES(?1, ?2, ?3)",
+                params![step.version, step_sha256(step.sql), now()],
+            )?;
+            tx.execute_batch("PRAGMA user_version=1;")?;
+            tx.commit()?;
+            return Ok(1);
+        }
     }
 
     tx.execute_batch(MIGRATIONS_TABLE_SQL)?;

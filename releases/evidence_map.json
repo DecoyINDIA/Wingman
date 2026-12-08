@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1–3 (I2, E1 core, I3, E1 FFI, I7 sensitive detector/router, I4 Hinglish/Hindi reminder grammar) implemented and locally tested on Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1–4 (I2, E1 core, I3, E1 FFI, I7, I4, I8 migration 002/health FFI, I6 OpenRouter free setup) implemented and locally tested on Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,17 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "1c33760beab29dd5804373ac2a7aff06a41e91aea99d4e12c21449b066f268fa"
+      "covered_digest": "4a592e0e99f4b9918336c2e48367e56de81bb3d8a1fb196042b72af326bb01ac"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Step 2 (E1 brief v0 UI/ViewModel/JNI wiring) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/36 emulator CI.",
+      "claim": "Android app sources hold Step 2 (E1 brief v0) and Step 4 (I8 exact-alarm/OEM/ReminderHealth/Report-a-problem, I6 India onboarding/OpenRouter/EN-HI strings) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/36 emulator CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "bc385fa527254fff69a8c989a03b2f272a3d54a854cbed612ed8c95656c808da"
+      "covered_digest": "7bb8130edfaa3820f460904f484ddfa7ccf4b4e280b9a1144820b05edd2110ff"
     },
     {
       "id": "g1-foundation",

@@ -46,6 +46,55 @@ pub struct NotificationCandidate {
     pub reason: String,
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq, Default)]
+pub struct ReminderHealthSummary {
+    pub active_reminder_count: u64,
+    pub pending_notification_count: u64,
+    pub posted_count: u64,
+    pub blocked_count: u64,
+    pub suppressed_count: u64,
+    pub last_blocked_reason: Option<String>,
+    pub lateness_sample_count: u64,
+    pub within_2m_count: u64,
+    pub within_15m_count: u64,
+    pub over_15m_count: u64,
+    pub last_lateness_seconds: Option<i64>,
+    pub max_lateness_seconds: Option<i64>,
+    pub avg_lateness_seconds: Option<i64>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct RedactedDiagnosticsSummary {
+    pub schema_version: u32,
+    pub core_version: String,
+    pub memory_count: u64,
+    pub conversation_count: u64,
+    pub proactive_enabled: bool,
+    pub quiet_hours_configured: bool,
+    pub daily_notification_limit: u32,
+    pub brief_enabled: bool,
+    pub remote_ai_enabled: bool,
+    pub free_only: bool,
+    pub reminder_health: ReminderHealthSummary,
+}
+
+pub fn normalize_blocked_reason(reason: Option<&str>) -> Option<&'static str> {
+    let raw = reason?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    Some(match raw {
+        "post_notifications_denied" => "post_notifications_denied",
+        "notifications_disabled" => "notifications_disabled",
+        "channel_blocked" => "channel_blocked",
+        "security_exception" => "security_exception",
+        "proactive_disabled" => "proactive_disabled",
+        "permission_denied" => "permission_denied",
+        "notifications_blocked" => "notifications_blocked",
+        _ => "unknown",
+    })
+}
+
 impl Engine {
     pub fn save_task(&mut self, proposal: TaskProposal) -> Result<Task> {
         text_valid(&proposal.title, 256, "Task title")?;
@@ -455,12 +504,71 @@ impl Engine {
     }
 
     pub fn acknowledge_notification(&mut self, id: &str, outcome: &str) -> Result<()> {
-        if !matches!(outcome, "posted" | "permission_denied") {
+        self.record_notification_outcome(id, outcome, None, now())
+    }
+
+    pub fn record_notification_outcome(
+        &mut self,
+        id: &str,
+        outcome: &str,
+        blocked_reason: Option<&str>,
+        delivered_at: i64,
+    ) -> Result<()> {
+        text_valid(id, 128, "Notification ID")?;
+        if delivered_at < 0 {
+            return Err(CoreError::Invalid(
+                "Delivery timestamp must be nonnegative".into(),
+            ));
+        }
+        if !matches!(outcome, "posted" | "permission_denied" | "blocked") {
             return Err(CoreError::Invalid("Invalid notification outcome".into()));
         }
-        let changed=self.conn.execute("UPDATE notifications SET acknowledged_at=?1,delivery_outcome=?2 WHERE id=?3 AND acknowledged_at IS NULL",params![now(),outcome,id])?;
+        if let Some(reason) = blocked_reason
+            && (reason.len() > 64 || reason.contains('\0'))
+        {
+            return Err(CoreError::Invalid("Invalid blocked reason".into()));
+        }
+
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let occurrence_at: Option<i64> = tx
+            .query_row(
+                "SELECT occurrence_at FROM task_runs WHERE id=?1",
+                [id],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let lateness_seconds = if outcome == "posted" {
+            occurrence_at.map(|due| delivered_at.saturating_sub(due).max(0))
+        } else {
+            None
+        };
+        let normalized_reason: Option<&'static str> = match outcome {
+            "posted" => None,
+            "permission_denied" => {
+                Some(normalize_blocked_reason(blocked_reason).unwrap_or("permission_denied"))
+            }
+            "blocked" => {
+                Some(normalize_blocked_reason(blocked_reason).unwrap_or("notifications_disabled"))
+            }
+            _ => None,
+        };
+
+        let changed = tx.execute(
+            "UPDATE notifications
+             SET acknowledged_at=?1, delivery_outcome=?2, blocked_reason=?3, lateness_seconds=?4
+             WHERE id=?5 AND acknowledged_at IS NULL",
+            params![
+                delivered_at,
+                outcome,
+                normalized_reason,
+                lateness_seconds,
+                id
+            ],
+        )?;
         if changed == 0 {
-            let exists: bool = self.conn.query_row(
+            let exists: bool = tx.query_row(
                 "SELECT EXISTS(SELECT 1 FROM notifications WHERE id=?1 AND delivery_outcome=?2)",
                 params![id, outcome],
                 |r| r.get(0),
@@ -469,7 +577,158 @@ impl Engine {
                 return Err(CoreError::Conflict);
             }
         }
+        tx.commit()?;
         Ok(())
+    }
+
+    /// Aggregate local-only reminder delivery, blocked, and lateness metrics for Reminder health.
+    pub fn reminder_health(&self) -> Result<ReminderHealthSummary> {
+        let active_reminder_count = self.conn.query_row(
+            "SELECT COUNT(*) FROM tasks
+             WHERE json_extract(body, '$.action') = 'reminder'
+               AND state NOT IN ('completed', 'failed', 'cancelled')",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? as u64;
+        let pending_notification_count = self.conn.query_row(
+            "SELECT COUNT(*) FROM notifications n
+             JOIN tasks t ON t.id = n.task_id
+             WHERE json_extract(t.body, '$.action') = 'reminder'
+               AND n.eligible = 1
+               AND n.acknowledged_at IS NULL",
+            [],
+            |r| r.get::<_, i64>(0),
+        )? as u64;
+        let (posted_count, blocked_count, suppressed_count): (i64, i64, i64) =
+            self.conn.query_row(
+                "SELECT
+                    COALESCE(SUM(CASE WHEN n.delivery_outcome = 'posted' THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN n.delivery_outcome IN ('blocked', 'permission_denied') THEN 1 ELSE 0 END), 0),
+                    COALESCE(SUM(CASE WHEN n.eligible = 0 THEN 1 ELSE 0 END), 0)
+                 FROM notifications n
+                 JOIN tasks t ON t.id = n.task_id
+                 WHERE json_extract(t.body, '$.action') = 'reminder'",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )?;
+        let raw_last_blocked_reason: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT n.blocked_reason
+                 FROM notifications n
+                 JOIN tasks t ON t.id = n.task_id
+                 WHERE json_extract(t.body, '$.action') = 'reminder'
+                   AND n.delivery_outcome IN ('blocked', 'permission_denied')
+                 ORDER BY COALESCE(n.acknowledged_at, n.created_at) DESC, n.rowid DESC
+                 LIMIT 1",
+                [],
+                |r| r.get::<_, Option<String>>(0),
+            )
+            .optional()?
+            .flatten();
+        let last_blocked_reason = normalize_blocked_reason(raw_last_blocked_reason.as_deref())
+            .map(str::to_owned)
+            .or_else(|| {
+                if blocked_count > 0 {
+                    Some("permission_denied".into())
+                } else {
+                    None
+                }
+            });
+
+        let (
+            lateness_sample_count,
+            within_2m_count,
+            within_15m_count,
+            over_15m_count,
+            max_lateness_seconds,
+            avg_lateness_seconds,
+        ): (i64, i64, i64, i64, Option<i64>, Option<i64>) = self.conn.query_row(
+            "SELECT
+                COUNT(n.lateness_seconds),
+                COALESCE(SUM(CASE WHEN n.lateness_seconds <= 120 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN n.lateness_seconds > 120 AND n.lateness_seconds <= 900 THEN 1 ELSE 0 END), 0),
+                COALESCE(SUM(CASE WHEN n.lateness_seconds > 900 THEN 1 ELSE 0 END), 0),
+                MAX(n.lateness_seconds),
+                CAST(ROUND(AVG(n.lateness_seconds)) AS INTEGER)
+             FROM notifications n
+             JOIN tasks t ON t.id = n.task_id
+             WHERE json_extract(t.body, '$.action') = 'reminder'
+               AND n.delivery_outcome = 'posted'
+               AND n.lateness_seconds IS NOT NULL",
+            [],
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
+        )?;
+        let last_lateness_seconds: Option<i64> = self
+            .conn
+            .query_row(
+                "SELECT n.lateness_seconds
+                 FROM notifications n
+                 JOIN tasks t ON t.id = n.task_id
+                 WHERE json_extract(t.body, '$.action') = 'reminder'
+                   AND n.delivery_outcome = 'posted'
+                   AND n.lateness_seconds IS NOT NULL
+                 ORDER BY COALESCE(n.acknowledged_at, n.created_at) DESC, n.rowid DESC
+                 LIMIT 1",
+                [],
+                |r| r.get(0),
+            )
+            .optional()?;
+
+        Ok(ReminderHealthSummary {
+            active_reminder_count,
+            pending_notification_count,
+            posted_count: posted_count as u64,
+            blocked_count: blocked_count as u64,
+            suppressed_count: suppressed_count as u64,
+            last_blocked_reason,
+            lateness_sample_count: lateness_sample_count as u64,
+            within_2m_count: within_2m_count as u64,
+            within_15m_count: within_15m_count as u64,
+            over_15m_count: over_15m_count as u64,
+            last_lateness_seconds,
+            max_lateness_seconds,
+            avg_lateness_seconds,
+        })
+    }
+
+    /// Build a strictly redacted diagnostics summary containing only aggregate counts and policy flags.
+    pub fn redacted_diagnostics(&self) -> Result<RedactedDiagnosticsSummary> {
+        let settings = self.settings()?;
+        let memory_count = self.conn.query_row(
+            "SELECT COUNT(*) FROM memories WHERE archived=0 AND (expires_at IS NULL OR expires_at>?1)",
+            [now()],
+            |r| r.get::<_, i64>(0),
+        )? as u64;
+        let conversation_count =
+            self.conn
+                .query_row("SELECT COUNT(*) FROM conversations", [], |r| {
+                    r.get::<_, i64>(0)
+                })? as u64;
+        let reminder_health = self.reminder_health()?;
+
+        Ok(RedactedDiagnosticsSummary {
+            schema_version: self.schema_version,
+            core_version: env!("CARGO_PKG_VERSION").into(),
+            memory_count,
+            conversation_count,
+            proactive_enabled: settings.proactive_enabled,
+            quiet_hours_configured: settings.quiet_start_hour != settings.quiet_end_hour,
+            daily_notification_limit: settings.daily_notification_limit,
+            brief_enabled: settings.brief_enabled,
+            remote_ai_enabled: settings.remote_ai_enabled,
+            free_only: settings.free_only,
+            reminder_health,
+        })
     }
 
     pub fn emergency_stop(&mut self, stopped: bool) -> Result<()> {

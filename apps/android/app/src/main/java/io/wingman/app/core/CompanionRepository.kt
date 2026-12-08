@@ -22,6 +22,11 @@ interface CompanionGateway {
     suspend fun setTaskState(id: String, state: String): CompanionTask
     suspend fun runDue(now: Long): List<Notice>
     suspend fun acknowledgeNotice(id: String, outcome: String)
+    suspend fun recordNotificationOutcome(id: String, outcome: String, blockedReason: String?, deliveredAt: Long) {
+        acknowledgeNotice(id, outcome)
+    }
+    suspend fun reminderHealth(): ReminderHealthSummary = ReminderHealthSummary()
+    suspend fun redactedDiagnostics(): RedactedDiagnosticsSummary? = null
     suspend fun syncBriefTask(now: Long): CompanionTask?
     suspend fun latestBrief(): DailyBrief?
     suspend fun activity(): List<ActivityEvent>
@@ -112,6 +117,21 @@ class CompanionRepository(context: Context) : CompanionGateway {
     }
     override suspend fun acknowledgeNotice(id: String, outcome: String) = call {
         Envelope.value(NativeCore.nativeAcknowledgeNotification(databasePath, id, outcome)); Unit
+    }
+    override suspend fun recordNotificationOutcome(id: String, outcome: String, blockedReason: String?, deliveredAt: Long) = call {
+        Envelope.value(NativeCore.nativeRecordNotificationOutcome(
+            databasePath,
+            id,
+            outcome,
+            blockedReason.orEmpty(),
+            deliveredAt
+        )); Unit
+    }
+    override suspend fun reminderHealth() = call {
+        ReminderHealthSummary.from(Envelope.obj(NativeCore.nativeReminderHealth(databasePath)))
+    }
+    override suspend fun redactedDiagnostics() = call {
+        RedactedDiagnosticsSummary.from(Envelope.obj(NativeCore.nativeRedactedDiagnostics(databasePath)))
     }
     override suspend fun syncBriefTask(now: Long) = call {
         Envelope.objOrNull(NativeCore.nativeSyncBriefTask(databasePath, now))?.let(CompanionTask::from)

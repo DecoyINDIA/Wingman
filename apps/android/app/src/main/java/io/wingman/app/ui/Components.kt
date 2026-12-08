@@ -1,11 +1,15 @@
 package io.wingman.app.ui
 
+import android.content.Context
+import android.content.res.Configuration
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +25,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +37,31 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import java.util.Locale
+
+private val LocalWingmanStringsContext = staticCompositionLocalOf<Context?> { null }
+
+/** Provides runtime EN/HI string resolution independent of system locale while honoring values/ and values-hi/. */
+@Composable fun ProvideWingmanLanguage(uiLanguage: String, content: @Composable () -> Unit) {
+    val base = LocalContext.current
+    val currentConfig = LocalConfiguration.current
+    val localized = remember(base, currentConfig, uiLanguage) {
+        val locale = if (uiLanguage == "hi") Locale.forLanguageTag("hi") else Locale.ENGLISH
+        val config = Configuration(currentConfig).apply { setLocale(locale) }
+        base.createConfigurationContext(config)
+    }
+    CompositionLocalProvider(LocalWingmanStringsContext provides localized, content = content)
+}
+
+@Composable fun wingmanString(@StringRes id: Int): String {
+    val ctx = LocalWingmanStringsContext.current ?: LocalContext.current
+    return ctx.getString(id)
+}
+
+@Composable fun wingmanString(@StringRes id: Int, vararg args: Any): String {
+    val ctx = LocalWingmanStringsContext.current ?: LocalContext.current
+    return ctx.getString(id, *args)
+}
 
 /* ---------- The mark ---------- */
 
@@ -227,7 +259,7 @@ private val StoneOne = PathParser().parsePathString(
 
 @Composable fun SettingToggle(title: String, detail: String, checked: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
     val p = Wingman.palette
-    Row(Modifier.fillMaxWidth().padding(vertical = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.l),
+    Row(Modifier.fillMaxWidth().heightIn(min = Space.touch).padding(vertical = Space.xs), horizontalArrangement = Arrangement.spacedBy(Space.l),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) p.ink else p.inkMuted)
@@ -241,11 +273,46 @@ private val StoneOne = PathParser().parsePathString(
     }
 }
 
-/** Choice chip in the same stone vocabulary as fields. */
+@Composable fun WingmanCheckboxRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    val p = Wingman.palette
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = Space.touch)
+            .toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .padding(vertical = Space.xs),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalAlignment = Alignment.Top
+    ) {
+        Checkbox(
+            checked = checked,
+            onCheckedChange = null,
+            enabled = enabled,
+            colors = CheckboxDefaults.colors(
+                checkedColor = p.sageInk,
+                checkmarkColor = p.canvas,
+                uncheckedColor = p.inkMuted
+            )
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleMedium, color = if (enabled) p.ink else p.inkMuted)
+            Fine(detail)
+        }
+    }
+}
+
+/** Choice chip in the same stone vocabulary as fields, meeting the 48 dp touch-target floor. */
 @Composable fun Choice(label: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
     val p = Wingman.palette
     FilterChip(selected, onClick, label = { Text(label, style = MaterialTheme.typography.labelMedium) }, enabled = enabled,
-        shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = 40.dp),
+        shape = MaterialTheme.shapes.small, modifier = Modifier.heightIn(min = Space.touch),
         colors = FilterChipDefaults.filterChipColors(
             containerColor = p.stone, labelColor = p.ink, selectedContainerColor = p.action, selectedLabelColor = p.onAction,
             disabledContainerColor = p.stone.copy(alpha = .5f), disabledLabelColor = p.inkFaint

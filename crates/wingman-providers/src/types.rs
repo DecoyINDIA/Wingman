@@ -235,6 +235,7 @@ pub enum ErrorCode {
     ModelUnavailable,
     UnsupportedCapability,
     RateLimited,
+    FreeLimitReached,
     ProviderUnavailable,
     Network,
     Timeout,
@@ -303,6 +304,10 @@ impl ProviderError {
                 "The provider rate limit was reached. Retry later; no fallback was used.",
                 true,
             ),
+            ErrorCode::FreeLimitReached => (
+                "The daily free request limit was reached. Use on-device tools or try again after reset.",
+                false,
+            ),
             ErrorCode::ProviderUnavailable => (
                 "The provider is unavailable. Check status before retrying.",
                 true,
@@ -351,6 +356,142 @@ impl ProviderError {
             retry_after_seconds: None,
         }
     }
+
+    /// Maps low-level provider/transport errors to the normalized 5-class chat error taxonomy.
+    pub fn chat_error_kind(&self) -> ChatErrorKind {
+        match self.code {
+            ErrorCode::RateLimited => ChatErrorKind::RateLimited,
+            ErrorCode::FreeLimitReached => ChatErrorKind::FreeLimitReached,
+            ErrorCode::ConsentRequired => ChatErrorKind::ConsentNeeded,
+            ErrorCode::Cancelled | ErrorCode::ConsumerClosed => ChatErrorKind::Cancelled,
+            ErrorCode::InvalidConfig
+            | ErrorCode::InvalidRequest
+            | ErrorCode::Unauthorized
+            | ErrorCode::PermissionDenied
+            | ErrorCode::PolicyHold
+            | ErrorCode::PaidUsageDisabled
+            | ErrorCode::UnverifiedPricing
+            | ErrorCode::ModelUnavailable
+            | ErrorCode::UnsupportedCapability
+            | ErrorCode::ProviderUnavailable
+            | ErrorCode::Network
+            | ErrorCode::Timeout
+            | ErrorCode::ResponseTooLarge
+            | ErrorCode::MalformedResponse
+            | ErrorCode::TruncatedStream
+            | ErrorCode::RedirectBlocked
+            | ErrorCode::EndpointBlocked
+            | ErrorCode::ContentBlocked => ChatErrorKind::RouteUnavailable,
+        }
+    }
+}
+
+/// Normalized user-facing chat error taxonomy. Raw provider bodies never cross this boundary.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum ChatErrorKind {
+    RateLimited,
+    FreeLimitReached,
+    RouteUnavailable,
+    ConsentNeeded,
+    Cancelled,
+}
+
+pub const OPENROUTER_FREE_DAILY_LIMIT: u32 = 50;
+pub const SECONDS_PER_DAY: i64 = 86_400;
+/// India Standard Time is fixed at UTC+05:30; 00:00 UTC equals 05:30 IST.
+pub const IST_UTC_OFFSET_SECONDS: i64 = 5 * 3_600 + 30 * 60;
+
+/// Deterministic 50/day OpenRouter free-tier quota tracker resetting at 00:00 UTC (05:30 IST).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct OpenRouterDailyQuota {
+    pub utc_day: i64,
+    pub used: u32,
+    pub limit: u32,
+    pub limit_reached_from_provider: bool,
+}
+
+impl OpenRouterDailyQuota {
+    pub fn new(now_utc_seconds: i64) -> Self {
+        Self {
+            utc_day: Self::utc_day_for(now_utc_seconds),
+            used: 0,
+            limit: OPENROUTER_FREE_DAILY_LIMIT,
+            limit_reached_from_provider: false,
+        }
+    }
+
+    pub fn utc_day_for(now_utc_seconds: i64) -> i64 {
+        now_utc_seconds.div_euclid(SECONDS_PER_DAY)
+    }
+
+    pub fn next_reset_utc_seconds(now_utc_seconds: i64) -> i64 {
+        (Self::utc_day_for(now_utc_seconds) + 1) * SECONDS_PER_DAY
+    }
+
+    pub fn rollover_if_needed(&mut self, now_utc_seconds: i64) {
+        let current_day = Self::utc_day_for(now_utc_seconds);
+        if current_day != self.utc_day {
+            self.utc_day = current_day;
+            self.used = 0;
+            self.limit_reached_from_provider = false;
+        }
+    }
+
+    pub fn is_limit_reached(&self, now_utc_seconds: i64) -> bool {
+        if Self::utc_day_for(now_utc_seconds) != self.utc_day {
+            return false;
+        }
+        self.limit_reached_from_provider || (self.limit > 0 && self.used >= self.limit)
+    }
+
+    pub fn remaining(&self, now_utc_seconds: i64) -> u32 {
+        if Self::utc_day_for(now_utc_seconds) != self.utc_day {
+            return self.limit;
+        }
+        if self.limit_reached_from_provider {
+            0
+        } else {
+            self.limit.saturating_sub(self.used)
+        }
+    }
+
+    pub fn record_request(&mut self, now_utc_seconds: i64) -> Result<(), ProviderError> {
+        self.rollover_if_needed(now_utc_seconds);
+        if self.is_limit_reached(now_utc_seconds) {
+            return Err(ProviderError::new(ErrorCode::FreeLimitReached));
+        }
+        self.used = self.used.saturating_add(1);
+        Ok(())
+    }
+
+    pub fn mark_provider_limit_reached(&mut self, now_utc_seconds: i64) {
+        self.rollover_if_needed(now_utc_seconds);
+        self.limit_reached_from_provider = true;
+    }
+}
+
+/// Returns true only for OpenRouter `:free` models that also have verified zero pricing and text streaming.
+pub fn is_eligible_openrouter_free_model(model: &ModelInfo) -> bool {
+    model.id.ends_with(":free")
+        && model.pricing == PricingStatus::VerifiedZero
+        && model.capabilities.text
+        && model.capabilities.streaming
+}
+
+/// Auto-selects the best verified-zero `:free` text+streaming model deterministically.
+/// Outbound OpenRouter requests always enforce `data_collection: "deny"`, `allow_fallbacks: false`,
+/// and `max_price: 0`.
+pub fn select_openrouter_free_model(models: &[ModelInfo]) -> Option<&ModelInfo> {
+    models
+        .iter()
+        .filter(|m| is_eligible_openrouter_free_model(m))
+        .max_by(|a, b| {
+            a.context_window
+                .unwrap_or(0)
+                .cmp(&b.context_window.unwrap_or(0))
+                .then_with(|| b.id.cmp(&a.id))
+        })
 }
 
 /// Cloneable cancellation with no missed wakeup between checking and subscribing.

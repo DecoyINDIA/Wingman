@@ -7,7 +7,7 @@ Implementation contract for the first verified native increment, not a completio
 | Method | Arguments | data shape |
 |---|---|---|
 | nativeVersion | none | string version |
-| nativeSnapshot | path:String | `{schema_version:1, companion:Companion?, conversations:[Conversation], memory_count:number, active_task_count:number, pending_notification_count:number, settings:Settings}` |
+| nativeSnapshot | path:String | `{schema_version:2, companion:Companion?, conversations:[Conversation], memory_count:number, active_task_count:number, pending_notification_count:number, settings:Settings}` |
 | nativeSaveCompanion | path,json | Companion; input `{name,personality,instructions,expected_version?:number}` |
 | nativeMemories | path,query:String,limit:Int,offset:Int | `[Memory]`; empty query lists current memories |
 | nativeSaveMemory | path,json | Memory; input fields below, id/expected_version absent for create |
@@ -20,7 +20,10 @@ Implementation contract for the first verified native increment, not a completio
 | nativeSaveTask | path,json | Task; accepts confirmed proposal fields only |
 | nativeSetTaskState | path,id:String,state:String | Task; allowed pause/resume/cancel |
 | nativeRunDue | path,now:Long | `[NotificationCandidate]`; executes only supported local reminder and brief actions, persisted in activity regardless of push permission |
-| nativeAcknowledgeNotification | path,id:String,outcome:String | null; acknowledge posted or permission_denied after the OS decision |
+| nativeAcknowledgeNotification | path,id:String,outcome:String | null; acknowledge posted, blocked, or permission_denied after the OS decision |
+| nativeRecordNotificationOutcome | path,id:String,outcome:String,blockedReason:String,deliveredAt:Long | null; records posted/blocked/permission_denied with allowlisted blockedReason and local lateness_seconds |
+| nativeReminderHealth | path | `ReminderHealthSummary` (local-only reminder counts, blocked reason code, and lateness histogram) |
+| nativeRedactedDiagnostics | path | `RedactedDiagnosticsSummary` (counts and policy flags only; never conversations, memories, or reminder text) |
 | nativeSyncBriefTask | path,at:Long | Task?; null when brief_enabled is false; syncs device-local daily brief schedule |
 | nativeLatestBrief | path | DailyBriefRecord?; latest completed daily brief in task_runs.result, or null |
 | nativeActivity | path,limit:Int | `[Activity]` newest-first |
@@ -45,6 +48,10 @@ Implementation contract for the first verified native increment, not a completio
 `DailyBriefRecord`: `run_id,task_id,completed_at,title,body`. Composed deterministically on-device with no network or model calls.
 
 `NotificationCandidate`: `id,task_id,title,body,eligible,reason`. Eligible is core quiet-hours/cap/dedupe eligibility. OS permission is separately checked by Android; in-app durable result remains available even if OS delivery fails. Android uses stable notification IDs to avoid duplicate presentation.
+
+`ReminderHealthSummary`: `active_reminder_count,pending_notification_count,posted_count,blocked_count,suppressed_count,last_blocked_reason,lateness_sample_count,within_2m_count,within_15m_count,over_15m_count,last_lateness_seconds,max_lateness_seconds,avg_lateness_seconds`. `last_blocked_reason` is strictly normalized to allowlisted code tokens (`post_notifications_denied`, `notifications_disabled`, `channel_blocked`, `security_exception`, `proactive_disabled`, `permission_denied`, `notifications_blocked`, `unknown`) and never contains user text.
+
+`RedactedDiagnosticsSummary`: `schema_version,core_version,memory_count,conversation_count,proactive_enabled,quiet_hours_configured,daily_notification_limit,brief_enabled,remote_ai_enabled,free_only,reminder_health`. Contains aggregate counts and policy flags only; never contains conversations, memories, companion text, or reminder titles.
 
 `Activity`: `id,kind,summary,created_at,entity_id?` contains safe operational summaries, no raw prompts or secrets.
 

@@ -7,20 +7,23 @@ import android.os.Build
 import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.Role
@@ -31,9 +34,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.wingman.app.BuildConfig
+import io.wingman.app.R
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
 import io.wingman.app.background.ReminderNotifications
+import io.wingman.app.core.OpenRouterQuota
+import io.wingman.app.core.OpenRouterQuotaStatus
 import io.wingman.app.core.Settings
 import io.wingman.app.core.formatBriefMinutes
 import io.wingman.app.core.normalizeBriefLanguage
@@ -41,7 +47,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable fun SettingsScreen(state: WingmanState, vm: WingmanViewModel, onBack: () -> Unit) {
+@Composable fun SettingsScreen(
+    state: WingmanState,
+    vm: WingmanViewModel,
+    onBack: () -> Unit,
+    onReminderHealth: () -> Unit = {}
+) {
     val p = Wingman.palette
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
@@ -50,6 +61,7 @@ import java.time.ZoneId
     var identityOpen by remember { mutableStateOf(false) }
     var scheduleOpen by remember { mutableStateOf(false) }
     var disconnectPrompt by remember { mutableStateOf(false) }
+    var limitationsOpen by remember { mutableStateOf(false) }
     var notificationDenied by remember { mutableStateOf(false) }
     var consent by remember { mutableStateOf(false) }
     var protocol by rememberSaveable { mutableStateOf("open_router") }
@@ -64,176 +76,477 @@ import java.time.ZoneId
         notificationDenied = !allowed
         vm.updateSettings(settings.copy(proactiveEnabled = allowed))
     }
-    DisposableEffect(Unit) { onDispose { vm.resetProviderSetup() } }
-    LaunchedEffect(state.connected) { if (state.connected) { apiKey = ""; consent = false } }
+    DisposableEffect(Unit) {
+        onDispose {
+            apiKey = ""
+            vm.resetProviderSetup()
+        }
+    }
+    LaunchedEffect(state.connected) {
+        if (state.connected) {
+            apiKey = ""
+            consent = false
+        }
+    }
     LaunchedEffect(companion.version) { identityOpen = false }
     val setupLocked = state.discovering || state.busy
 
     Column(Modifier.fillMaxSize().imePadding()) {
-        Row(Modifier.fillMaxWidth().padding(start = Space.xs, end = Space.margin, top = Space.m, bottom = Space.xs),
-            verticalAlignment = Alignment.CenterVertically) {
-            GlyphButton(Glyphs.Back, "Back", onBack)
-            ScreenTitle("Settings", Modifier.padding(start = Space.xs))
+        Row(
+            Modifier.fillMaxWidth().padding(start = Space.xs, end = Space.margin, top = Space.m, bottom = Space.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            GlyphButton(Glyphs.Back, wingmanString(R.string.action_back), onBack)
+            ScreenTitle(wingmanString(R.string.settings_title), Modifier.padding(start = Space.xs))
         }
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.s, bottom = Space.xxl),
-            verticalArrangement = Arrangement.spacedBy(Space.m)) {
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.s, bottom = Space.xxl),
+            verticalArrangement = Arrangement.spacedBy(Space.m)
+        ) {
             item {
-                Row(Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.medium).padding(Space.l),
-                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
-                    PairMark(Modifier.padding(top = Space.xs).size(52.dp), if (state.connected && settings.remoteAiEnabled) Presence.Resting else Presence.Away)
+                Row(
+                    Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.medium).padding(Space.l),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(Space.l)
+                ) {
+                    PairMark(
+                        Modifier.padding(top = Space.xs).size(52.dp),
+                        if (state.connected && settings.remoteAiEnabled) Presence.Resting else Presence.Away
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(companion.name, style = MaterialTheme.typography.headlineSmall, color = p.ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            companion.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = p.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Fine(companion.personality, color = p.inkMuted)
-                        QuietAction("Edit companion", { identityOpen = true }, Modifier.offset(x = (-12).dp), enabled = !state.busy, color = p.sageInk)
+                        QuietAction(
+                            wingmanString(R.string.settings_edit_companion),
+                            { identityOpen = true },
+                            Modifier.offset(x = (-12).dp),
+                            enabled = !state.busy,
+                            color = p.sageInk
+                        )
                     }
                 }
             }
 
-            item { Group("AI provider") }
-            if (state.connectionLocked) item { Panel {
-                Text("The saved key needs reconnecting.", style = MaterialTheme.typography.titleMedium, color = p.ink)
-                Muted("Android couldn’t unlock the stored credential. Your companion and memories are unaffected.")
-                StoneAction("Reset saved connection", { disconnectPrompt = true }, enabled = !state.busy)
-            } }
-            if (state.connected) item {
-                Panel {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        StatusDot(p.sage)
-                        Text("Connected", style = MaterialTheme.typography.titleMedium, color = p.ink)
+            item { Group(wingmanString(R.string.settings_group_ai_provider)) }
+            if (state.connectionLocked) {
+                item {
+                    Panel {
+                        Text(wingmanString(R.string.settings_keystore_locked_title), style = MaterialTheme.typography.titleMedium, color = p.ink)
+                        Muted(wingmanString(R.string.settings_keystore_locked_body))
+                        StoneAction(wingmanString(R.string.settings_keystore_reset_action), { disconnectPrompt = true }, enabled = !state.busy)
                     }
-                    Text(state.connectionModel, style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"), color = p.inkMuted)
-                    Fine("Your key is encrypted with Android Keystore. Your companion, history and memory belong to Wingman, not the provider.")
-                    Hairline()
-                    SettingToggle("Cloud AI", "Send your messages, and relevant memories you allow, to this provider so it can reply.",
-                        settings.remoteAiEnabled, enabled = !state.busy && !state.sending) {
-                        vm.updateSettings(settings.copy(remoteAiEnabled = it))
+                }
+            }
+            if ((state.connected && state.connectionProtocol == "open_router") || (!state.connected && protocol == "open_router")) {
+                state.quotaStatus?.let { quota ->
+                    item { OpenRouterQuotaMeterPanel(quota) }
+                }
+            }
+            if (state.freeLimitReached) {
+                item {
+                    FreeLimitReachedPanel(
+                        busy = state.busy,
+                        onSwitchRung0 = vm::switchToRung0
+                    )
+                }
+            }
+            if (state.connected) {
+                item {
+                    Panel {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                            StatusDot(p.sage)
+                            Text(wingmanString(R.string.settings_connected_title), style = MaterialTheme.typography.titleMedium, color = p.ink)
+                        }
+                        Text(
+                            state.connectionModel,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+                            color = p.inkMuted
+                        )
+                        Fine(wingmanString(R.string.settings_connected_keystore_note))
+                        Hairline()
+                        SettingToggle(
+                            wingmanString(R.string.settings_cloud_ai_title),
+                            wingmanString(R.string.settings_cloud_ai_detail),
+                            settings.remoteAiEnabled,
+                            enabled = !state.busy && !state.sending
+                        ) {
+                            vm.updateSettings(settings.copy(remoteAiEnabled = it))
+                        }
+                        StoneAction(wingmanString(R.string.settings_disconnect_action), { disconnectPrompt = true }, enabled = !state.busy)
                     }
-                    StoneAction("Disconnect provider", { disconnectPrompt = true }, enabled = !state.busy)
                 }
             } else {
-                item { Muted("Bring your own API key. OpenRouter works today, and only models it lists at zero cost for both input and output can be used. A provider may still refuse a request.") }
+                item { Muted(wingmanString(R.string.settings_byok_intro)) }
                 item {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                        Choice("OpenRouter", protocol == "open_router", {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Space.s),
+                        verticalArrangement = Arrangement.spacedBy(Space.xs)
+                    ) {
+                        Choice(wingmanString(R.string.settings_protocol_openrouter), protocol == "open_router", {
                             protocol = "open_router"; endpoint = "https://openrouter.ai/api/v1"; apiKey = ""; vm.resetProviderSetup()
                         }, enabled = !setupLocked)
-                        Choice("Custom endpoint", protocol == "open_ai_compatible", {
+                        Choice(wingmanString(R.string.settings_protocol_custom), protocol == "open_ai_compatible", {
                             protocol = "open_ai_compatible"; endpoint = ""; apiKey = ""; vm.resetProviderSetup()
                         }, enabled = !setupLocked)
                     }
                 }
-                if (protocol == "open_ai_compatible") {
-                    item { Fine("A custom endpoint can list its models, but conversation stays blocked until Wingman can verify its pricing and data use.") }
-                    item { WingmanField(endpoint, { endpoint = it.take(2048); vm.resetProviderSetup() }, "HTTPS API base URL",
-                        placeholder = "https://provider.example/v1", singleLine = true, enabled = !setupLocked,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)) }
-                }
-                item { WingmanField(apiKey, { apiKey = it.take(16384); vm.resetProviderSetup() }, "API key",
-                    visualTransformation = PasswordVisualTransformation(), singleLine = true, enabled = !setupLocked,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)) }
-                item {
-                    Column {
-                        SettingToggle("I understand what is shared",
-                            "Checking sends this key to the address above. Once a model is connected, your messages and relevant memories you allow go to that provider and its model host. Review their terms.",
-                            consent, enabled = !setupLocked) { consent = it }
-                        if (protocol == "open_router") QuietAction("Create or manage an OpenRouter key",
-                            { uriHandler.openUri("https://openrouter.ai/settings/keys") }, Modifier.offset(x = (-12).dp), color = p.sageInk)
+                if (protocol == "open_router") {
+                    item {
+                        Panel {
+                            Text(
+                                wingmanString(R.string.settings_openrouter_guide_title),
+                                Modifier.semantics { heading() },
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.ink
+                            )
+                            OpenRouterStepRow("1", wingmanString(R.string.settings_openrouter_step1))
+                            OpenRouterStepRow("2", wingmanString(R.string.settings_openrouter_step2))
+                            OpenRouterStepRow("3", wingmanString(R.string.settings_openrouter_step3))
+                            StoneAction(
+                                wingmanString(R.string.settings_openrouter_open_keys),
+                                { uriHandler.openUri("https://openrouter.ai/settings/keys") },
+                                enabled = !setupLocked
+                            )
+                        }
+                    }
+                } else {
+                    item { Fine(wingmanString(R.string.settings_custom_endpoint_note)) }
+                    item {
+                        WingmanField(
+                            endpoint,
+                            { endpoint = it.take(2048); vm.resetProviderSetup() },
+                            wingmanString(R.string.settings_custom_endpoint_label),
+                            placeholder = wingmanString(R.string.settings_custom_endpoint_placeholder),
+                            singleLine = true,
+                            enabled = !setupLocked,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri)
+                        )
                     }
                 }
                 item {
-                    PrimaryAction(if (state.discovering) "Checking connection" else if (protocol == "open_router") "Validate key & discover models" else "Discover models",
-                        { vm.discover(protocol, endpoint, apiKey, consent) },
-                        enabled = consent && apiKey.isNotBlank() && endpoint.isNotBlank() && !state.busy, working = state.discovering, fill = true)
+                    WingmanField(
+                        apiKey,
+                        { apiKey = it.take(16384); vm.resetProviderSetup() },
+                        wingmanString(R.string.settings_api_key_label),
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        enabled = !setupLocked,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false)
+                    )
+                }
+                item {
+                    SettingToggle(
+                        wingmanString(R.string.settings_consent_title),
+                        wingmanString(R.string.settings_consent_detail),
+                        consent,
+                        enabled = !setupLocked
+                    ) { consent = it }
+                }
+                item {
+                    PrimaryAction(
+                        text = if (state.discovering) wingmanString(R.string.settings_checking_connection)
+                        else if (protocol == "open_router") wingmanString(R.string.settings_validate_openrouter)
+                        else wingmanString(R.string.settings_validate_custom),
+                        onClick = {
+                            val keyChars = apiKey.toCharArray()
+                            vm.discover(protocol, endpoint, keyChars, consent)
+                        },
+                        enabled = consent && apiKey.isNotBlank() && endpoint.isNotBlank() && !state.busy,
+                        working = state.discovering,
+                        fill = true
+                    )
+                }
+                state.recommendedModel?.let { recommended ->
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = p.sageWash,
+                            shape = MaterialTheme.shapes.medium,
+                            border = BorderStroke(1.dp, p.line)
+                        ) {
+                            Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                                Text(wingmanString(R.string.settings_recommended_label), style = MaterialTheme.typography.labelLarge, color = p.sageInk)
+                                Text(recommended.name, style = MaterialTheme.typography.titleMedium, color = p.ink)
+                                Fine(recommended.id)
+                                StoneAction(
+                                    wingmanString(R.string.settings_connect_recommended),
+                                    { vm.connect(recommended) },
+                                    enabled = !state.busy && consent
+                                )
+                            }
+                        }
+                    }
                 }
                 if (state.models.isNotEmpty()) {
                     val eligible = state.models.filter {
-                        it.price == "verified_zero" && it.text && it.streaming &&
+                        it.isEligibleZeroPrice() &&
                             (it.id.contains(modelSearch, true) || it.name.contains(modelSearch, true))
                     }
                     item {
                         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                            SectionLabel("Choose a model", Modifier.padding(top = Space.m))
-                            WingmanField(modelSearch, { modelSearch = it }, "Find a free model", singleLine = true, leading = Glyphs.Search)
-                            Fine("Only zero-price streaming text models are listed. Pricing is checked again before every reply.")
+                            SectionLabel(wingmanString(R.string.settings_choose_model), Modifier.padding(top = Space.m))
+                            WingmanField(
+                                modelSearch,
+                                { modelSearch = it },
+                                wingmanString(R.string.settings_find_model),
+                                singleLine = true,
+                                leading = Glyphs.Search
+                            )
+                            Fine(wingmanString(R.string.settings_zero_price_note))
                         }
                     }
-                    if (eligible.isEmpty()) item { Muted("No free model matches. Paid and unknown-price models are unavailable.") }
-                    if (eligible.isNotEmpty() && !consent) item { Fine("Turn on “I understand what is shared” to choose a model.", color = p.inkMuted) }
+                    if (eligible.isEmpty()) item { Muted(wingmanString(R.string.settings_no_free_models)) }
+                    if (eligible.isNotEmpty() && !consent) {
+                        item { Fine(wingmanString(R.string.settings_consent_before_pick), color = p.inkMuted) }
+                    }
                     items(eligible.take(30), key = { it.id }) { model ->
-                        Row(Modifier.fillMaxWidth().alpha(if (consent) 1f else .5f).background(p.raised, MaterialTheme.shapes.small)
-                            .clickable(enabled = !state.busy && consent, role = Role.Button) { vm.connect(model) }
-                            .padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            Modifier.fillMaxWidth().heightIn(min = Space.touch)
+                                .alpha(if (consent) 1f else .5f)
+                                .background(p.raised, MaterialTheme.shapes.small)
+                                .clickable(enabled = !state.busy && consent, role = Role.Button) { vm.connect(model) }
+                                .padding(horizontal = Space.l, vertical = Space.m),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Column(Modifier.weight(1f)) {
                                 Text(model.name, style = MaterialTheme.typography.titleMedium, color = p.ink)
                                 Fine(model.id)
                             }
-                            Text("Use this model", style = MaterialTheme.typography.labelMedium, color = p.sageInk)
+                            Text(wingmanString(R.string.settings_use_this_model), style = MaterialTheme.typography.labelMedium, color = p.sageInk)
                         }
                     }
-                    if (eligible.size > 30) item { Fine("Showing 30 matches. Search to find another.") }
+                    if (eligible.size > 30) item { Fine(wingmanString(R.string.settings_more_matches)) }
                 }
             }
-            item { Fine("Free-only by design: paid and unknown-price replies are blocked, and Wingman never switches provider on its own.") }
+            item { Fine(wingmanString(R.string.settings_free_only_footer)) }
 
-            item { Group("Memory and privacy") }
-            item { Panel {
-                SettingToggle("Use saved memories", "Include relevant memories in conversations while Cloud AI is on.",
-                    settings.memoryEnabled, enabled = !state.busy) { vm.updateSettings(settings.copy(memoryEnabled = it)) }
-                Fine("Memories marked Private are never included. Anything you type in chat still goes to your provider while Cloud AI is on.")
-                Hairline()
-                Fine("Your companion, conversations, memories and reminders live in this app’s private storage, protected by Android device encryption. The database itself isn’t separately encrypted, and device backup is off.")
-                StoneAction("Export my data", { exportLauncher.launch("wingman-export-" + LocalDate.now() + ".json") }, enabled = !state.busy)
-                Fine("The export is readable JSON containing private data. API keys are left out. To erase everything, clear the app’s storage in Android settings.")
-                QuietAction("Open Android app settings", {
-                    context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
-                }, Modifier.offset(x = (-12).dp), color = p.sageInk)
-            } }
+            item { Group(wingmanString(R.string.settings_group_memory_privacy)) }
+            item {
+                Panel {
+                    SettingToggle(
+                        wingmanString(R.string.settings_use_memories_title),
+                        wingmanString(R.string.settings_use_memories_detail),
+                        settings.memoryEnabled,
+                        enabled = !state.busy
+                    ) { vm.updateSettings(settings.copy(memoryEnabled = it)) }
+                    Fine(wingmanString(R.string.settings_private_memories_note))
+                    Hairline()
+                    Fine(wingmanString(R.string.settings_storage_note))
+                    StoneAction(
+                        wingmanString(R.string.settings_export_action),
+                        { exportLauncher.launch("wingman-export-" + LocalDate.now() + ".json") },
+                        enabled = !state.busy
+                    )
+                    Fine(wingmanString(R.string.settings_export_note))
+                    QuietAction(
+                        wingmanString(R.string.settings_open_android_settings),
+                        {
+                            context.startActivity(
+                                Intent(
+                                    AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null)
+                                )
+                            )
+                        },
+                        Modifier.offset(x = (-12).dp),
+                        color = p.sageInk
+                    )
+                }
+            }
 
-            item { Group("Reminders") }
-            item { Panel {
-                SettingToggle("Reminder notifications", "Alert you when a reminder you scheduled comes due. Quiet hours and your daily limit apply.",
-                    settings.proactiveEnabled, enabled = !state.busy) { enabled ->
-                    if (enabled && Build.VERSION.SDK_INT >= 33 && !ReminderNotifications.permitted(context)) {
-                        notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    } else vm.updateSettings(settings.copy(proactiveEnabled = enabled))
-                }
-                if (notificationDenied || (settings.proactiveEnabled && !ReminderNotifications.permitted(context))) {
-                    Fine("Android is blocking notifications for Wingman. Reminder results stay in Activity.", color = p.danger)
-                    QuietAction("Open Android notification settings", {
-                        context.startActivity(Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
-                            .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName))
-                    }, Modifier.offset(x = (-12).dp), color = p.sageInk)
-                }
-                Hairline()
-                Row(Modifier.fillMaxWidth().clickable(enabled = !state.busy, role = Role.Button) { scheduleOpen = true }.padding(vertical = Space.xs),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(if (settings.quietStart == settings.quietEnd) "Quiet hours off" else
-                            "Quiet " + hour(settings.quietStart) + "–" + hour(settings.quietEnd), style = MaterialTheme.typography.titleMedium, color = p.ink)
-                        Fine(settings.timezone + " · at most " + settings.dailyLimit + " a day")
+            item { Group(wingmanString(R.string.settings_group_reminders)) }
+            item {
+                Panel {
+                    SettingToggle(
+                        wingmanString(R.string.settings_reminders_title),
+                        wingmanString(R.string.settings_reminders_detail),
+                        settings.proactiveEnabled,
+                        enabled = !state.busy
+                    ) { enabled ->
+                        if (enabled && Build.VERSION.SDK_INT >= 33 && !ReminderNotifications.permitted(context)) {
+                            notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else vm.updateSettings(settings.copy(proactiveEnabled = enabled))
                     }
-                    Text("Adjust", style = MaterialTheme.typography.labelMedium, color = p.sageInk)
+                    if (notificationDenied || (settings.proactiveEnabled && !ReminderNotifications.permitted(context))) {
+                        Fine(wingmanString(R.string.settings_notifications_blocked), color = p.danger)
+                        QuietAction(
+                            wingmanString(R.string.settings_open_notification_settings),
+                            {
+                                context.startActivity(
+                                    Intent(AndroidSettings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                        .putExtra(AndroidSettings.EXTRA_APP_PACKAGE, context.packageName)
+                                )
+                            },
+                            Modifier.offset(x = (-12).dp),
+                            color = p.sageInk
+                        )
+                    }
+                    Hairline()
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = Space.touch)
+                            .clickable(enabled = !state.busy, role = Role.Button) { scheduleOpen = true }
+                            .padding(vertical = Space.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                if (settings.quietStart == settings.quietEnd) wingmanString(R.string.settings_quiet_hours_off)
+                                else wingmanString(R.string.settings_quiet_hours_range, hour(settings.quietStart), hour(settings.quietEnd)),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = p.ink
+                            )
+                            Fine(wingmanString(R.string.settings_timezone_cap, settings.timezone, settings.dailyLimit))
+                        }
+                        Text(wingmanString(R.string.action_adjust), style = MaterialTheme.typography.labelMedium, color = p.sageInk)
+                    }
+                    Hairline()
+                    QuietAction(
+                        wingmanString(R.string.settings_reminder_health_action),
+                        onReminderHealth,
+                        Modifier.offset(x = (-12).dp),
+                        enabled = !state.busy,
+                        color = p.sageInk
+                    )
                 }
-            } }
+            }
 
-            item { Group("Daily brief") }
+            item { Group(wingmanString(R.string.settings_group_daily_brief)) }
             item { DailyBriefSettingsPanel(settings, state.busy, vm::updateSettings) }
 
-            item { Group("What runs where") }
-            item { Fine("This build runs reminders on this phone. Cloud execution, sync, proactive research, connected apps, voice and attachments aren’t available yet.") }
+            item { Group(wingmanString(R.string.settings_group_known_limitations)) }
+            item {
+                Panel {
+                    Fine(wingmanString(R.string.settings_known_limitations_summary), color = p.ink)
+                    StoneAction(
+                        wingmanString(R.string.settings_view_known_limitations),
+                        { limitationsOpen = true },
+                        enabled = !state.busy
+                    )
+                }
+            }
             item { Fine("Wingman " + BuildConfig.VERSION_NAME, Modifier.padding(top = Space.l), color = p.inkMuted) }
         }
     }
-    if (identityOpen) CompanionEditor(companion.name, companion.personality, companion.instructions, state.busy, { identityOpen = false }) { name, personality, instructions ->
-        vm.createCompanion(name, personality, instructions)
+    if (identityOpen) {
+        CompanionEditor(companion.name, companion.personality, companion.instructions, state.busy, { identityOpen = false }) { name, personality, instructions ->
+            vm.createCompanion(name, personality, instructions)
+        }
     }
-    if (scheduleOpen) NotificationEditor(settings, { scheduleOpen = false }) { updated -> vm.updateSettings(updated); scheduleOpen = false }
-    if (disconnectPrompt) WingmanDialog("Disconnect this provider?", { disconnectPrompt = false },
-        confirm = { QuietAction("Disconnect", { vm.disconnect(); disconnectPrompt = false }, color = p.danger) },
-        dismiss = { QuietAction("Keep connected", { disconnectPrompt = false }) }) {
-        Text("Any reply in progress stops and the saved key is removed from this phone. Your companion, conversations and memories stay.",
-            style = MaterialTheme.typography.bodyMedium)
+    if (scheduleOpen) {
+        NotificationEditor(settings, { scheduleOpen = false }) { updated ->
+            vm.updateSettings(updated)
+            scheduleOpen = false
+        }
+    }
+    if (disconnectPrompt) {
+        WingmanDialog(
+            wingmanString(R.string.settings_disconnect_title),
+            { disconnectPrompt = false },
+            confirm = { QuietAction(wingmanString(R.string.settings_disconnect_confirm), { vm.disconnect(); disconnectPrompt = false }, color = p.danger) },
+            dismiss = { QuietAction(wingmanString(R.string.settings_disconnect_keep), { disconnectPrompt = false }) }
+        ) {
+            Text(wingmanString(R.string.settings_disconnect_body), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+    if (limitationsOpen) {
+        KnownLimitationsDialog { limitationsOpen = false }
+    }
+}
+
+@Composable private fun OpenRouterStepRow(number: String, text: String) {
+    val p = Wingman.palette
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.m),
+        verticalAlignment = Alignment.Top
+    ) {
+        Box(
+            Modifier.size(24.dp).clip(CircleShape).background(p.stone),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(number, style = MaterialTheme.typography.labelMedium, color = p.ink)
+        }
+        Fine(text, Modifier.weight(1f), color = p.ink)
+    }
+}
+
+@Composable internal fun OpenRouterQuotaMeterPanel(quota: OpenRouterQuotaStatus, modifier: Modifier = Modifier) {
+    val p = Wingman.palette
+    val progress = if (quota.limit <= 0) 1f else (quota.used.toFloat() / quota.limit.toFloat()).coerceIn(0f, 1f)
+    Panel(modifier) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(wingmanString(R.string.quota_title), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = p.ink)
+            Text(
+                wingmanString(R.string.quota_remaining_count, quota.remaining),
+                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                color = if (quota.isLimitReached) p.danger else p.sageInk
+            )
+        }
+        LinearProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.extraSmall),
+            color = if (quota.isLimitReached) p.danger else p.sageInk,
+            trackColor = p.stone
+        )
+        Fine(wingmanString(R.string.quota_usage_count, quota.used, quota.limit), color = p.ink)
+        Fine(wingmanString(R.string.quota_reset_note) + " · " + OpenRouterQuota.formatResetTimeIst(quota.nextResetEpochSeconds - 1))
+    }
+}
+
+@Composable internal fun FreeLimitReachedPanel(
+    busy: Boolean,
+    onSwitchRung0: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = Wingman.palette
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = p.dangerWash,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, p.line)
+    ) {
+        Column(Modifier.padding(Space.l), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            Text(wingmanString(R.string.free_limit_title), style = MaterialTheme.typography.titleMedium, color = p.ink)
+            Fine(wingmanString(R.string.free_limit_body), color = p.ink)
+            StoneAction(
+                text = wingmanString(R.string.free_limit_rung0_action),
+                onClick = onSwitchRung0,
+                enabled = !busy
+            )
+            Column(
+                Modifier.fillMaxWidth().background(p.raised, MaterialTheme.shapes.small).padding(Space.m),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(wingmanString(R.string.free_limit_rung1_label), style = MaterialTheme.typography.labelLarge, color = p.sageInk)
+                Fine(wingmanString(R.string.free_limit_rung1_detail), color = p.inkMuted)
+            }
+        }
+    }
+}
+
+@Composable private fun KnownLimitationsDialog(dismiss: () -> Unit) {
+    val p = Wingman.palette
+    WingmanDialog(
+        wingmanString(R.string.known_limitations_title),
+        dismiss,
+        confirm = { QuietAction(wingmanString(R.string.known_limitations_close), dismiss) }
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Text(wingmanString(R.string.known_limitations_intro), style = MaterialTheme.typography.bodyMedium, color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_ondevice), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_voice), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_spaces), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_encryption), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_cloud), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_reminders), color = p.ink)
+        }
     }
 }
 
@@ -250,14 +563,22 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
     var name by remember { mutableStateOf(initialName) }
     var personality by remember { mutableStateOf(initialPersonality) }
     var instructions by remember { mutableStateOf(initialInstructions) }
-    WingmanDialog("Your companion", { if (!busy) dismiss() },
-        confirm = { QuietAction(if (busy) "Saving…" else "Save", { save(name, personality, instructions) },
-            enabled = name.isNotBlank() && personality.isNotBlank() && !busy) },
-        dismiss = { QuietAction("Cancel", dismiss, enabled = !busy, color = Wingman.palette.inkMuted) }) {
+    WingmanDialog(
+        wingmanString(R.string.settings_companion_dialog_title),
+        { if (!busy) dismiss() },
+        confirm = {
+            QuietAction(
+                if (busy) wingmanString(R.string.action_saving) else wingmanString(R.string.action_save),
+                { save(name, personality, instructions) },
+                enabled = name.isNotBlank() && personality.isNotBlank() && !busy
+            )
+        },
+        dismiss = { QuietAction(wingmanString(R.string.action_cancel), dismiss, enabled = !busy, color = Wingman.palette.inkMuted) }
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            WingmanField(name, { name = it.take(80) }, "Name", singleLine = true)
-            WingmanField(personality, { personality = it.take(500) }, "Personality", minLines = 2)
-            WingmanField(instructions, { instructions = it.take(4000) }, "Permanent instructions", minLines = 3)
+            WingmanField(name, { name = it.take(80) }, wingmanString(R.string.settings_companion_name), singleLine = true)
+            WingmanField(personality, { personality = it.take(500) }, wingmanString(R.string.settings_companion_personality), minLines = 2)
+            WingmanField(instructions, { instructions = it.take(4000) }, wingmanString(R.string.settings_companion_instructions), minLines = 3)
         }
     }
 }
@@ -270,19 +591,26 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
     val valid = start.toIntOrNull() in 0..23 && end.toIntOrNull() in 0..23 &&
         limit.toIntOrNull() in 0..100 && timezone in ZoneId.getAvailableZoneIds()
     val number = KeyboardOptions(keyboardType = KeyboardType.Number)
-    WingmanDialog("Notification preferences", dismiss,
-        confirm = { QuietAction("Save", {
-            save(settings.copy(quietStart = start.toInt(), quietEnd = end.toInt(), dailyLimit = limit.toInt(), timezone = timezone))
-        }, enabled = valid) },
-        dismiss = { QuietAction("Cancel", dismiss, color = Wingman.palette.inkMuted) }) {
+    WingmanDialog(
+        wingmanString(R.string.settings_notif_dialog_title),
+        dismiss,
+        confirm = {
+            QuietAction(
+                wingmanString(R.string.action_save),
+                { save(settings.copy(quietStart = start.toInt(), quietEnd = end.toInt(), dailyLimit = limit.toInt(), timezone = timezone)) },
+                enabled = valid
+            )
+        },
+        dismiss = { QuietAction(wingmanString(R.string.action_cancel), dismiss, color = Wingman.palette.inkMuted) }
+    ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            Fine("Hours run from 0 to 23. Set start and end to the same hour to turn quiet hours off. Existing reminders keep the time zone they were made in.")
+            Fine(wingmanString(R.string.settings_notif_dialog_hint))
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                WingmanField(start, { start = it.filter(Char::isDigit).take(2) }, "Quiet from", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
-                WingmanField(end, { end = it.filter(Char::isDigit).take(2) }, "Until", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+                WingmanField(start, { start = it.filter(Char::isDigit).take(2) }, wingmanString(R.string.settings_quiet_from), Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+                WingmanField(end, { end = it.filter(Char::isDigit).take(2) }, wingmanString(R.string.settings_quiet_until), Modifier.weight(1f), singleLine = true, keyboardOptions = number)
             }
-            WingmanField(limit, { limit = it.filter(Char::isDigit).take(3) }, "Most notifications per day", singleLine = true, keyboardOptions = number)
-            WingmanField(timezone, { timezone = it }, "Time zone", singleLine = true, supporting = "IANA name, for example Asia/Kolkata")
+            WingmanField(limit, { limit = it.filter(Char::isDigit).take(3) }, wingmanString(R.string.settings_max_per_day), singleLine = true, keyboardOptions = number)
+            WingmanField(timezone, { timezone = it }, wingmanString(R.string.settings_timezone_label), singleLine = true, supporting = wingmanString(R.string.settings_timezone_supporting))
         }
     }
 }
@@ -298,8 +626,8 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
     val normalizedLanguage = normalizeBriefLanguage(settings.language)
     Panel {
         SettingToggle(
-            "Enable daily brief",
-            "Summarize today’s reminders, blocked alerts, paused tasks and completed work on this phone. Uses no AI or network.",
+            wingmanString(R.string.settings_enable_daily_brief),
+            wingmanString(R.string.settings_enable_daily_brief_detail),
             settings.briefEnabled,
             enabled = !busy
         ) { enabled ->
@@ -316,32 +644,32 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    "Brief time · " + formatBriefMinutes(settings.briefTimeMinutes),
+                    wingmanString(R.string.settings_brief_time_row, formatBriefMinutes(settings.briefTimeMinutes)),
                     style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                     color = p.ink
                 )
-                Fine(settings.timezone + " · once per local day, respecting quiet hours")
+                Fine(wingmanString(R.string.settings_brief_time_hint, settings.timezone))
             }
-            Text("Adjust", style = MaterialTheme.typography.labelMedium, color = p.sageInk)
+            Text(wingmanString(R.string.action_adjust), style = MaterialTheme.typography.labelMedium, color = p.sageInk)
         }
         Hairline()
         Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
-            Text("Brief language", style = MaterialTheme.typography.titleMedium, color = p.ink)
+            Text(wingmanString(R.string.settings_brief_language), style = MaterialTheme.typography.titleMedium, color = p.ink)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 verticalArrangement = Arrangement.spacedBy(Space.xs)
             ) {
-                Choice("English", normalizedLanguage == "en", {
+                Choice(wingmanString(R.string.lang_english), normalizedLanguage == "en", {
                     onUpdateSettings(settings.copy(language = "en"))
                 }, enabled = !busy)
-                Choice("हिन्दी", normalizedLanguage == "hi", {
+                Choice(wingmanString(R.string.lang_hindi), normalizedLanguage == "hi", {
                     onUpdateSettings(settings.copy(language = "hi"))
                 }, enabled = !busy)
-                Choice("Hinglish", normalizedLanguage == "hinglish", {
+                Choice(wingmanString(R.string.lang_hinglish), normalizedLanguage == "hinglish", {
                     onUpdateSettings(settings.copy(language = "hinglish"))
                 }, enabled = !busy)
             }
-            Fine("Used for daily brief headings and status labels. The brief card stays available on Companion even if notifications are off.")
+            Fine(wingmanString(R.string.settings_brief_language_note))
         }
     }
     if (briefTimeOpen) {
@@ -368,17 +696,17 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
     val selectedMinutes = if (valid) hour!! * 60 + minute!! else -1
     val presets = listOf(7 * 60 to "07:00", 8 * 60 to "08:00", 9 * 60 to "09:00", 20 * 60 to "20:00")
     WingmanDialog(
-        "Daily brief time",
+        wingmanString(R.string.settings_brief_dialog_title),
         dismiss,
         confirm = {
-            QuietAction("Save", { save(hour!! * 60 + minute!!) }, enabled = valid)
+            QuietAction(wingmanString(R.string.action_save), { save(hour!! * 60 + minute!!) }, enabled = valid)
         },
         dismiss = {
-            QuietAction("Cancel", dismiss, color = Wingman.palette.inkMuted)
+            QuietAction(wingmanString(R.string.action_cancel), dismiss, color = Wingman.palette.inkMuted)
         }
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-            Fine("Choose the local wall time for your daily brief in " + settings.timezone + ". If nothing is due, no brief is posted.")
+            Fine(wingmanString(R.string.settings_brief_dialog_hint, settings.timezone))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(Space.s),
                 verticalArrangement = Arrangement.spacedBy(Space.xs)
@@ -391,8 +719,8 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
-                WingmanField(hourText, { hourText = it.filter(Char::isDigit).take(2) }, "Hour (0–23)", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
-                WingmanField(minuteText, { minuteText = it.filter(Char::isDigit).take(2) }, "Minute (0–59)", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+                WingmanField(hourText, { hourText = it.filter(Char::isDigit).take(2) }, wingmanString(R.string.settings_brief_hour), Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+                WingmanField(minuteText, { minuteText = it.filter(Char::isDigit).take(2) }, wingmanString(R.string.settings_brief_minute), Modifier.weight(1f), singleLine = true, keyboardOptions = number)
             }
         }
     }

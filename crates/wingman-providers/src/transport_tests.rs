@@ -666,3 +666,156 @@ fn retry_after_is_bounded_and_http_dates_are_supported() {
     assert_eq!(retry_after("not-a-date"), None);
     assert_eq!(retry_after("Thu, 01 Jan 1970 00:00:00 GMT"), Some(0));
 }
+
+#[test]
+fn openrouter_free_model_auto_selection_requires_verified_zero_and_free_suffix() {
+    let models = vec![
+        ModelInfo {
+            id: "paid/big:free".into(),
+            name: "Mislabelled Paid".into(),
+            context_window: Some(128_000),
+            capabilities: Capabilities {
+                text: true,
+                streaming: true,
+                ..Default::default()
+            },
+            pricing: PricingStatus::NonZero,
+        },
+        ModelInfo {
+            id: "unknown/zero-lookalike:free".into(),
+            name: "Unknown Price".into(),
+            context_window: Some(128_000),
+            capabilities: Capabilities {
+                text: true,
+                streaming: true,
+                ..Default::default()
+            },
+            pricing: PricingStatus::Unknown,
+        },
+        ModelInfo {
+            id: "vendor/zero-no-suffix".into(),
+            name: "Zero No Suffix".into(),
+            context_window: Some(128_000),
+            capabilities: Capabilities {
+                text: true,
+                streaming: true,
+                ..Default::default()
+            },
+            pricing: PricingStatus::VerifiedZero,
+        },
+        ModelInfo {
+            id: "vendor/no-stream:free".into(),
+            name: "No Stream".into(),
+            context_window: Some(128_000),
+            capabilities: Capabilities {
+                text: true,
+                streaming: false,
+                ..Default::default()
+            },
+            pricing: PricingStatus::VerifiedZero,
+        },
+        ModelInfo {
+            id: "vendor/alpha:free".into(),
+            name: "Alpha Free".into(),
+            context_window: Some(32_768),
+            capabilities: Capabilities {
+                text: true,
+                streaming: true,
+                ..Default::default()
+            },
+            pricing: PricingStatus::VerifiedZero,
+        },
+        ModelInfo {
+            id: "vendor/beta:free".into(),
+            name: "Beta Free".into(),
+            context_window: Some(32_768),
+            capabilities: Capabilities {
+                text: true,
+                streaming: true,
+                ..Default::default()
+            },
+            pricing: PricingStatus::VerifiedZero,
+        },
+    ];
+    let selected = select_openrouter_free_model(&models).expect("eligible free model");
+    assert_eq!(selected.id, "vendor/alpha:free");
+    assert!(!is_eligible_openrouter_free_model(&models[0]));
+    assert!(!is_eligible_openrouter_free_model(&models[1]));
+    assert!(!is_eligible_openrouter_free_model(&models[2]));
+    assert!(!is_eligible_openrouter_free_model(&models[3]));
+}
+
+#[test]
+fn openrouter_daily_quota_tracks_fifty_per_day_and_resets_at_00_00_utc_05_30_ist() {
+    // 2026-12-08T23:59:59Z == 2026-12-09T05:29:59+05:30 (just before IST/UTC reset)
+    let before_reset = 1_796_774_399_i64;
+    let at_reset = before_reset + 1; // 2026-12-09T00:00:00Z == 05:30:00 IST
+    assert_eq!(
+        OpenRouterDailyQuota::next_reset_utc_seconds(before_reset),
+        at_reset
+    );
+    assert_eq!(
+        (at_reset + IST_UTC_OFFSET_SECONDS).rem_euclid(SECONDS_PER_DAY),
+        5 * 3_600 + 30 * 60
+    );
+
+    let mut quota = OpenRouterDailyQuota::new(before_reset);
+    assert_eq!(quota.remaining(before_reset), OPENROUTER_FREE_DAILY_LIMIT);
+    for _ in 0..OPENROUTER_FREE_DAILY_LIMIT {
+        quota.record_request(before_reset).unwrap();
+    }
+    assert!(quota.is_limit_reached(before_reset));
+    assert_eq!(quota.remaining(before_reset), 0);
+    let err = quota.record_request(before_reset).unwrap_err();
+    assert_eq!(err.code, ErrorCode::FreeLimitReached);
+    assert_eq!(err.chat_error_kind(), ChatErrorKind::FreeLimitReached);
+
+    // At 00:00 UTC / 05:30 IST, quota resets cleanly to 50 remaining.
+    assert!(!quota.is_limit_reached(at_reset));
+    assert_eq!(quota.remaining(at_reset), OPENROUTER_FREE_DAILY_LIMIT);
+    quota.record_request(at_reset).unwrap();
+    assert_eq!(quota.remaining(at_reset), OPENROUTER_FREE_DAILY_LIMIT - 1);
+}
+
+#[tokio::test]
+async fn chat_error_taxonomy_normalizes_errors_without_leaking_raw_provider_text() {
+    let daily_limit_reply = Reply::Http {
+        status: 429,
+        content_type: "application/json",
+        headers: vec![
+            ("x-ratelimit-limit", "50".into()),
+            ("x-ratelimit-remaining", "0".into()),
+        ],
+        chunks: vec![format!("{{\"raw\":\"{FIXTURE_KEY}\"}}").into_bytes()],
+    };
+    let server = Server::start(vec![daily_limit_reply]).await;
+    let gateway = Gateway::for_test(config(Protocol::OpenRouter, &server.endpoint), false);
+    let err = gateway
+        .discover_models(&Cancellation::new())
+        .await
+        .unwrap_err();
+    assert_eq!(err.code, ErrorCode::FreeLimitReached);
+    assert_eq!(err.chat_error_kind(), ChatErrorKind::FreeLimitReached);
+    assert!(!serde_json::to_string(&err).unwrap().contains(FIXTURE_KEY));
+
+    assert_eq!(
+        ProviderError::new(ErrorCode::RateLimited).chat_error_kind(),
+        ChatErrorKind::RateLimited
+    );
+    assert_eq!(
+        ProviderError::new(ErrorCode::ConsentRequired).chat_error_kind(),
+        ChatErrorKind::ConsentNeeded
+    );
+    assert_eq!(
+        ProviderError::new(ErrorCode::Cancelled).chat_error_kind(),
+        ChatErrorKind::Cancelled
+    );
+    assert_eq!(
+        ProviderError::new(ErrorCode::UnverifiedPricing).chat_error_kind(),
+        ChatErrorKind::RouteUnavailable
+    );
+    assert_eq!(
+        ProviderError::new(ErrorCode::Network).chat_error_kind(),
+        ChatErrorKind::RouteUnavailable
+    );
+}

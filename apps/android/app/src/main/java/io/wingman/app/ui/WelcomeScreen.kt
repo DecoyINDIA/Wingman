@@ -20,70 +20,259 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import io.wingman.app.R
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
-
-/** Ways a companion can talk. The stored personality is the sentence, so it stays editable later. */
-internal val Temperaments = listOf(
-    "Calm and practical" to "Calm, thoughtful and practical. Gets to the point and keeps things in proportion.",
-    "Warm and encouraging" to "Warm and encouraging. Notices progress and is kind about setbacks.",
-    "Brief and direct" to "Brief and direct. Short answers first, detail only when asked.",
-    "Curious and playful" to "Curious and playful. Asks good questions and enjoys an idea."
-)
+import io.wingman.app.core.normalizeBriefLanguage
 
 @Composable fun WelcomeScreen(state: WingmanState, vm: WingmanViewModel) {
+    WelcomeScreenContent(
+        state = state,
+        onSelectLanguage = vm::setOnboardingLanguage,
+        onCreateCompanion = { name, personality, instructions, language, selfTest, openAiSetupAfter ->
+            vm.createCompanion(
+                name = name,
+                personality = personality,
+                instructions = instructions,
+                language = language,
+                scheduleSelfTestReminder = selfTest,
+                openAiSetupAfter = openAiSetupAfter
+            )
+        }
+    )
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun WelcomeScreenContent(
+    state: WingmanState,
+    onSelectLanguage: (String) -> Unit,
+    onCreateCompanion: (
+        name: String,
+        personality: String,
+        instructions: String,
+        language: String,
+        selfTestReminder: Boolean,
+        openAiSetupAfter: Boolean
+    ) -> Unit
+) {
     val p = Wingman.palette
+    val selectedLang = normalizeBriefLanguage(state.onboardingLanguage)
     var name by rememberSaveable { mutableStateOf("") }
     var temperament by rememberSaveable { mutableIntStateOf(0) }
     var ownWords by rememberSaveable { mutableStateOf("") }
     var instructionsOpen by rememberSaveable { mutableStateOf(false) }
     var instructions by rememberSaveable { mutableStateOf("") }
-    val custom = temperament == Temperaments.size
-    val personality = if (custom) ownWords.trim() else Temperaments[temperament].second
-    val ready = name.isNotBlank() && personality.isNotBlank() && !state.busy
+    var ageConfirmed by rememberSaveable { mutableStateOf(false) }
+    var selfTestReminder by rememberSaveable { mutableStateOf(false) }
+    var showAlternatePrivacy by rememberSaveable { mutableStateOf(false) }
 
-    LazyColumn(Modifier.fillMaxSize().imePadding(),
+    val temperaments = listOf(
+        wingmanString(R.string.onboarding_temperament_calm_title) to wingmanString(R.string.onboarding_temperament_calm_sentence),
+        wingmanString(R.string.onboarding_temperament_warm_title) to wingmanString(R.string.onboarding_temperament_warm_sentence),
+        wingmanString(R.string.onboarding_temperament_brief_title) to wingmanString(R.string.onboarding_temperament_brief_sentence),
+        wingmanString(R.string.onboarding_temperament_curious_title) to wingmanString(R.string.onboarding_temperament_curious_sentence)
+    )
+    val custom = temperament == temperaments.size
+    val personality = if (custom) ownWords.trim() else temperaments[temperament].second
+    val ready = ageConfirmed && name.isNotBlank() && personality.isNotBlank() && !state.busy
+
+    LazyColumn(
+        Modifier.fillMaxSize().imePadding(),
         contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.xxl, bottom = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.l)) {
+        verticalArrangement = Arrangement.spacedBy(Space.l)
+    ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(Space.l)) {
-                PairMark(Modifier.size(64.dp), description = "Wingman")
-                Text("Who will be at your side?", Modifier.semantics { heading() },
-                    style = MaterialTheme.typography.displaySmall, color = p.ink)
-                Muted("Give your companion a name and choose how it talks with you. What you share stays on this phone until you connect an AI provider.")
+                PairMark(Modifier.size(64.dp), description = wingmanString(R.string.app_name))
+                Text(
+                    wingmanString(R.string.onboarding_title),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.displaySmall,
+                    color = p.ink
+                )
+                Muted(wingmanString(R.string.onboarding_subtitle))
             }
         }
-        item { Spacer(Modifier.height(Space.xs)) }
+
         item {
-            WingmanField(name, { name = it.take(80) }, "Your companion’s name", singleLine = true,
-                placeholder = "For example, Finch",
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done))
+            Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                SectionLabel(wingmanString(R.string.onboarding_language_label))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.s),
+                    verticalArrangement = Arrangement.spacedBy(Space.xs)
+                ) {
+                    Choice(wingmanString(R.string.lang_english), selectedLang == "en", {
+                        showAlternatePrivacy = false
+                        onSelectLanguage("en")
+                    }, enabled = !state.busy)
+                    Choice(wingmanString(R.string.lang_hindi), selectedLang == "hi", {
+                        showAlternatePrivacy = false
+                        onSelectLanguage("hi")
+                    }, enabled = !state.busy)
+                    Choice(wingmanString(R.string.lang_hinglish), selectedLang == "hinglish", {
+                        showAlternatePrivacy = false
+                        onSelectLanguage("hinglish")
+                    }, enabled = !state.busy)
+                }
+                Fine(wingmanString(R.string.onboarding_language_hint))
+            }
         }
-        item { SectionLabel("How should it talk with you?", Modifier.padding(top = Space.s)) }
+
         item {
-            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                (Temperaments.map { it.first } + "In my own words").forEachIndexed { index, label ->
-                    TemperamentRow(label, if (index < Temperaments.size) Temperaments[index].second.substringAfter(". ") else
-                        "Describe its personality yourself.", temperament == index) { temperament = index }
+            Panel {
+                Text(
+                    wingmanString(R.string.onboarding_privacy_heading),
+                    Modifier.semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.ink
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(wingmanString(R.string.onboarding_privacy_stays_title), style = MaterialTheme.typography.labelLarge, color = p.sageInk)
+                    Fine(wingmanString(R.string.onboarding_privacy_stays_body), color = p.ink)
+                }
+                Hairline()
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(wingmanString(R.string.onboarding_privacy_leaves_title), style = MaterialTheme.typography.labelLarge, color = p.sageInk)
+                    Fine(wingmanString(R.string.onboarding_privacy_leaves_body), color = p.ink)
+                }
+                val alternateLanguage = if (state.uiLanguage == "hi") "en" else "hi"
+                QuietAction(
+                    wingmanString(R.string.onboarding_privacy_toggle_other),
+                    { showAlternatePrivacy = !showAlternatePrivacy },
+                    Modifier.offset(x = (-12).dp),
+                    color = p.sageInk
+                )
+                AnimatedVisibility(showAlternatePrivacy) {
+                    ProvideWingmanLanguage(alternateLanguage) {
+                        Column(
+                            Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.small).padding(Space.m),
+                            verticalArrangement = Arrangement.spacedBy(Space.xs)
+                        ) {
+                            Text(wingmanString(R.string.onboarding_privacy_heading), style = MaterialTheme.typography.labelLarge, color = p.ink)
+                            Fine(wingmanString(R.string.onboarding_privacy_stays_title) + ": " + wingmanString(R.string.onboarding_privacy_stays_body), color = p.ink)
+                            Fine(wingmanString(R.string.onboarding_privacy_leaves_title) + ": " + wingmanString(R.string.onboarding_privacy_leaves_body), color = p.ink)
+                        }
+                    }
                 }
             }
         }
+
         item {
-            AnimatedVisibility(custom) {
-                WingmanField(ownWords, { ownWords = it.take(500) }, "Its personality, in your words", minLines = 2, maxLines = 4,
-                    placeholder = "Patient, a little dry, good at plans")
+            Panel {
+                WingmanCheckboxRow(
+                    title = wingmanString(R.string.onboarding_age_title),
+                    detail = wingmanString(R.string.onboarding_age_detail),
+                    checked = ageConfirmed,
+                    onCheckedChange = { ageConfirmed = it },
+                    enabled = !state.busy
+                )
             }
         }
+
         item {
-            if (!instructionsOpen) QuietAction("Add standing instructions", { instructionsOpen = true }, Modifier.offset(x = (-12).dp), color = p.sageInk)
-            else WingmanField(instructions, { instructions = it.take(4000) }, "Permanent instructions", minLines = 3, maxLines = 6,
-                supporting = "Optional. For example: call me Sam; use metric units.")
+            WingmanField(
+                name,
+                { name = it.take(80) },
+                wingmanString(R.string.onboarding_name_label),
+                singleLine = true,
+                placeholder = wingmanString(R.string.onboarding_name_placeholder),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done)
+            )
         }
+
+        item { SectionLabel(wingmanString(R.string.onboarding_temperament_label), Modifier.padding(top = Space.s)) }
+        item {
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                (temperaments.map { it.first } + wingmanString(R.string.onboarding_temperament_custom_title)).forEachIndexed { index, label ->
+                    TemperamentRow(
+                        label = label,
+                        detail = if (index < temperaments.size) temperaments[index].second.substringAfter(". ")
+                        else wingmanString(R.string.onboarding_temperament_custom_detail),
+                        selected = temperament == index
+                    ) { temperament = index }
+                }
+            }
+        }
+
+        item {
+            AnimatedVisibility(custom) {
+                WingmanField(
+                    ownWords,
+                    { ownWords = it.take(500) },
+                    wingmanString(R.string.onboarding_personality_label),
+                    minLines = 2,
+                    maxLines = 4,
+                    placeholder = wingmanString(R.string.onboarding_personality_placeholder)
+                )
+            }
+        }
+
+        item {
+            if (!instructionsOpen) QuietAction(
+                wingmanString(R.string.onboarding_instructions_add),
+                { instructionsOpen = true },
+                Modifier.offset(x = (-12).dp),
+                color = p.sageInk
+            )
+            else WingmanField(
+                instructions,
+                { instructions = it.take(4000) },
+                wingmanString(R.string.onboarding_instructions_label),
+                minLines = 3,
+                maxLines = 6,
+                supporting = wingmanString(R.string.onboarding_instructions_supporting)
+            )
+        }
+
+        item {
+            WingmanCheckboxRow(
+                title = wingmanString(R.string.onboarding_selftest_title),
+                detail = wingmanString(R.string.onboarding_selftest_detail),
+                checked = selfTestReminder,
+                onCheckedChange = { selfTestReminder = it },
+                enabled = !state.busy
+            )
+        }
+
         item {
             Column(Modifier.padding(top = Space.s), verticalArrangement = Arrangement.spacedBy(Space.m)) {
-                PrimaryAction(if (state.busy) "Creating companion…" else "Create my companion",
-                    { vm.createCompanion(name, personality, instructions) }, enabled = ready, working = state.busy, fill = true)
-                Fine("No account needed. You can rename it, change how it talks, or connect your own AI key at any time in Settings.")
+                PrimaryAction(
+                    text = if (state.busy) wingmanString(R.string.onboarding_cta_creating)
+                    else wingmanString(R.string.onboarding_cta_start_without_ai),
+                    onClick = {
+                        onCreateCompanion(
+                            name,
+                            personality,
+                            instructions,
+                            selectedLang,
+                            selfTestReminder,
+                            false
+                        )
+                    },
+                    enabled = ready,
+                    working = state.busy,
+                    fill = true
+                )
+                QuietAction(
+                    text = wingmanString(R.string.onboarding_cta_add_free_ai),
+                    onClick = {
+                        onCreateCompanion(
+                            name,
+                            personality,
+                            instructions,
+                            selectedLang,
+                            selfTestReminder,
+                            true
+                        )
+                    },
+                    modifier = Modifier.offset(x = (-12).dp),
+                    enabled = ready,
+                    color = p.sageInk
+                )
+                if (!ageConfirmed || name.isBlank()) {
+                    Fine(wingmanString(R.string.onboarding_age_required_hint), color = p.inkMuted)
+                }
+                Fine(wingmanString(R.string.onboarding_footer_note))
             }
         }
     }
@@ -91,14 +280,19 @@ internal val Temperaments = listOf(
 
 @Composable private fun TemperamentRow(label: String, detail: String, selected: Boolean, onSelect: () -> Unit) {
     val p = Wingman.palette
-    Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
-        .background(if (selected) p.stone else p.canvas, MaterialTheme.shapes.small)
-        .border(1.dp, if (selected) p.stone else p.line, MaterialTheme.shapes.small)
-        .selectable(selected, role = Role.RadioButton, onClick = onSelect)
-        .padding(horizontal = Space.l, vertical = Space.m),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.m)) {
-        Box(Modifier.size(18.dp).border(1.5.dp, if (selected) p.sageInk else p.inkFaint, androidx.compose.foundation.shape.CircleShape),
-            contentAlignment = Alignment.Center) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 60.dp)
+            .background(if (selected) p.stone else p.canvas, MaterialTheme.shapes.small)
+            .border(1.dp, if (selected) p.stone else p.line, MaterialTheme.shapes.small)
+            .selectable(selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(horizontal = Space.l, vertical = Space.m),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Space.m)
+    ) {
+        Box(
+            Modifier.size(18.dp).border(1.5.dp, if (selected) p.sageInk else p.inkFaint, androidx.compose.foundation.shape.CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
             if (selected) StatusDot(p.sageInk, size = 9.dp)
         }
         Column(Modifier.weight(1f)) {

@@ -384,7 +384,7 @@ fn collect_notifications(
            AND json_extract(t.body, '$.action') != 'brief'
            AND (
              (n.eligible = 1 AND n.acknowledged_at IS NULL)
-             OR (n.delivery_outcome = 'permission_denied' AND (?2 IS NULL OR COALESCE(n.acknowledged_at, n.created_at) > ?2))
+             OR (n.delivery_outcome IN ('permission_denied', 'blocked') AND (?2 IS NULL OR COALESCE(n.acknowledged_at, n.created_at) > ?2))
              OR (n.eligible = 0 AND n.reason IN ('quiet_hours', 'daily_limit', 'paused') AND (?2 IS NULL OR n.created_at > ?2))
            )
          ORDER BY n.created_at ASC, n.id ASC
@@ -575,7 +575,7 @@ fn notification_status_label(
     reason: &str,
     outcome: Option<&str>,
 ) -> &'static str {
-    if outcome == Some("permission_denied") {
+    if matches!(outcome, Some("permission_denied" | "blocked")) {
         return match lang {
             BriefLanguage::English => "blocked: notification permission denied",
             BriefLanguage::Hindi => "रुका हुआ: नोटिफिकेशन अनुमति नहीं है",

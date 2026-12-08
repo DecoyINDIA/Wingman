@@ -29,7 +29,8 @@ class BoundaryContractTest {
         assertTrue(request.getBoolean("confirmed"))
     }
     @Test fun forwardIncompatibleSnapshotIsNotSilentlyInterpreted() {
-        assertThrows(WingmanException::class.java) { Snapshot.from(JSONObject("""{"schema_version":2}""")) }
+        assertThrows(WingmanException::class.java) { Snapshot.from(JSONObject("""{"schema_version":3}""")) }
+        assertThrows(WingmanException::class.java) { Snapshot.from(JSONObject("""{"schema_version":1}""")) }
     }
     @Test fun legacySettingsJsonDefaultsBriefFieldsAndLanguage() {
         val parsed = Settings.from(JSONObject("""{
@@ -102,5 +103,47 @@ class BoundaryContractTest {
         assertEquals("hinglish", normalizeBriefLanguage("hinglish"))
         assertEquals("hinglish", normalizeBriefLanguage("hi-Latn"))
         assertEquals("en", normalizeBriefLanguage("unknown"))
+    }
+    @Test fun reminderHealthAndDiagnosticsParseCleanly() {
+        val healthJson = JSONObject("""{
+            "active_reminder_count": 2,
+            "pending_notification_count": 1,
+            "posted_count": 5,
+            "blocked_count": 1,
+            "suppressed_count": 3,
+            "last_blocked_reason": "channel_blocked",
+            "lateness_sample_count": 5,
+            "within_2m_count": 4,
+            "within_15m_count": 1,
+            "over_15m_count": 0,
+            "last_lateness_seconds": 18,
+            "max_lateness_seconds": 210,
+            "avg_lateness_seconds": 60
+        }""")
+        val health = ReminderHealthSummary.from(healthJson)
+        assertEquals(2L, health.activeReminderCount)
+        assertEquals(5L, health.postedCount)
+        assertEquals(1L, health.blockedCount)
+        assertEquals("channel_blocked", health.lastBlockedReason)
+        assertEquals(18L, health.lastLatenessSeconds)
+
+        val diagJson = JSONObject("""{
+            "schema_version": 2,
+            "core_version": "0.1.0-dev.1",
+            "memory_count": 12,
+            "conversation_count": 3,
+            "proactive_enabled": true,
+            "quiet_hours_configured": true,
+            "daily_notification_limit": 5,
+            "brief_enabled": true,
+            "remote_ai_enabled": false,
+            "free_only": true,
+            "reminder_health": $healthJson
+        }""")
+        val diag = RedactedDiagnosticsSummary.from(diagJson)
+        assertEquals(2, diag.schemaVersion)
+        assertEquals(12L, diag.memoryCount)
+        assertEquals(5, diag.dailyNotificationLimit)
+        assertEquals(210L, diag.reminderHealth.maxLatenessSeconds)
     }
 }

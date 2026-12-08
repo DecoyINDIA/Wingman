@@ -20,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -30,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.wingman.app.R
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
 import io.wingman.app.core.ChatMessage
@@ -43,7 +43,7 @@ import java.time.LocalTime
         verticalAlignment = Alignment.CenterVertically) {
         ScreenTitle(title, Modifier.weight(1f))
         trailing()
-        GlyphButton(Glyphs.Settings, "Settings", onSettings)
+        GlyphButton(Glyphs.Settings, wingmanString(R.string.action_settings), onSettings)
     }
 }
 
@@ -58,7 +58,7 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
     val companion = state.snapshot?.companion ?: return
     val draft by vm.composer.collectAsStateWithLifecycle()
     var historyOpen by remember { mutableStateOf(false) }
-    val ready = state.connected && state.snapshot.settings.remoteAiEnabled
+    val ready = state.connected && state.snapshot.settings.remoteAiEnabled && !state.freeLimitReached
     val canSend = ready && draft.isNotBlank() && !state.busy && !state.sending
     val presence = when { state.sending -> Presence.Attending; ready -> Presence.Resting; else -> Presence.Away }
     val inConversation = state.messages.isNotEmpty() || state.sending
@@ -72,15 +72,30 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                 Text(companion.name, style = MaterialTheme.typography.titleLarge, color = p.ink, maxLines = 1,
                     overflow = TextOverflow.Ellipsis, modifier = Modifier.semantics { heading() })
                 Fine(when {
-                    state.sending -> "Writing a reply…"
-                    ready -> "Ready · " + modelLabel(state.connectionModel)
-                    state.connected -> "Cloud AI is off"
-                    else -> "On this phone only"
-                }, color = if (state.sending) p.sageInk else p.inkMuted)
+                    state.sending -> wingmanString(R.string.companion_status_writing)
+                    state.freeLimitReached -> wingmanString(R.string.free_limit_title)
+                    ready -> wingmanString(R.string.companion_status_ready, modelLabel(state.connectionModel))
+                    state.connected -> wingmanString(R.string.companion_status_cloud_off)
+                    else -> wingmanString(R.string.companion_status_phone_only)
+                }, color = if (state.sending) p.sageInk else if (state.freeLimitReached) p.danger else p.inkMuted)
             }
-            GlyphButton(Glyphs.History, "Conversation history", { historyOpen = true }, enabled = !state.sending)
-            if (inConversation) GlyphButton(Glyphs.Add, "New conversation", vm::newConversation, enabled = !state.busy && !state.sending)
-            GlyphButton(Glyphs.Settings, "Settings", onSettings)
+            GlyphButton(Glyphs.History, wingmanString(R.string.companion_history_cd), { historyOpen = true }, enabled = !state.sending)
+            if (inConversation) GlyphButton(Glyphs.Add, wingmanString(R.string.companion_new_conversation_cd), vm::newConversation, enabled = !state.busy && !state.sending)
+            GlyphButton(Glyphs.Settings, wingmanString(R.string.action_settings), onSettings)
+        }
+        if (state.connectionLocked) {
+            Panel(Modifier.padding(horizontal = Space.margin, vertical = Space.xs)) {
+                Text(wingmanString(R.string.settings_keystore_locked_title), style = MaterialTheme.typography.titleMedium, color = p.ink)
+                Fine(wingmanString(R.string.settings_keystore_locked_body), color = p.inkMuted)
+                StoneAction(wingmanString(R.string.action_settings), onSettings, enabled = !state.busy)
+            }
+        }
+        if (state.freeLimitReached) {
+            FreeLimitReachedPanel(
+                busy = state.busy,
+                onSwitchRung0 = vm::switchToRung0,
+                modifier = Modifier.padding(horizontal = Space.margin, vertical = Space.xs)
+            )
         }
         if (inConversation) Transcript(state, vm, companion.name, Modifier.weight(1f))
         else Today(state, ready, onSettings, onReminders, onMemory, { vm.openConversation(it) }, vm::acknowledgeBrief, Modifier.weight(1f))
@@ -91,9 +106,9 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
         dragHandle = { BottomSheetDefaults.DragHandle(color = p.line) }) {
         LazyColumn(contentPadding = PaddingValues(start = Space.margin, end = Space.margin, bottom = Space.xl),
             verticalArrangement = Arrangement.spacedBy(Space.xs)) {
-            item { Text("Conversations", Modifier.padding(bottom = Space.s).semantics { heading() },
+            item { Text(wingmanString(R.string.companion_conversations_title), Modifier.padding(bottom = Space.s).semantics { heading() },
                 style = MaterialTheme.typography.headlineMedium, color = p.ink) }
-            if (state.snapshot.conversations.isEmpty()) item { Muted("No conversations yet.") }
+            if (state.snapshot.conversations.isEmpty()) item { Muted(wingmanString(R.string.companion_no_conversations)) }
             items(state.snapshot.conversations, key = { it.id }) { conversation ->
                 val current = conversation.id == state.conversationId
                 Row(Modifier.fillMaxWidth().heightIn(min = 60.dp)
@@ -105,7 +120,7 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                             maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Fine(formatMoment(conversation.updatedAt))
                     }
-                    if (current) Fine("Open", color = p.sageInk)
+                    if (current) Fine(wingmanString(R.string.companion_conversation_open), color = p.sageInk)
                 }
             }
         }
@@ -119,85 +134,102 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
 ) {
     val p = Wingman.palette
     val snapshot = state.snapshot ?: return
-    val greeting = when (LocalTime.now().hour) { in 5..11 -> "Good morning."; in 12..16 -> "Good afternoon."; in 17..21 -> "Good evening."; else -> "Still up?" }
+    val greeting = when (LocalTime.now().hour) {
+        in 5..11 -> wingmanString(R.string.companion_greeting_morning)
+        in 12..16 -> wingmanString(R.string.companion_greeting_afternoon)
+        in 17..21 -> wingmanString(R.string.companion_greeting_evening)
+        else -> wingmanString(R.string.companion_greeting_late)
+    }
     val upcoming = state.tasks.filter { it.action != "brief" && it.state in listOf("scheduled", "pending", "retrying", "running") }
         .sortedBy { it.nextRunAt ?: Long.MAX_VALUE }.take(3)
     val last = snapshot.conversations.firstOrNull()
     // Anchored to the composer: the greeting is the companion's opening line, so it sits
     // where the conversation will continue. Context (what's coming, what's kept) stacks above it.
-    // A plain scrolling column (a handful of rows) that opens at its end, so the greeting and its
-    // one action stay in view above the composer even on a short screen; context scrolls up.
     BoxWithConstraints(modifier.fillMaxWidth()) {
-    val viewport = maxHeight
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true).heightIn(min = viewport)
-        .padding(start = Space.margin, end = Space.margin, top = Space.l, bottom = Space.xl),
-        verticalArrangement = Arrangement.spacedBy(Space.m, Alignment.Bottom)) {
-        run {
-            val memories = snapshot.memoryCount
-            val reminders = state.activeReminderCount
-            FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                Icon(Glyphs.Lock, null, Modifier.size(16.dp), tint = p.inkMuted)
-                Fine("Kept on this phone:")
-                Text(plural(memories, "memory", "memories"), Modifier.heightIn(min = Space.touch).clickable(role = Role.Button, onClick = onMemory)
-                    .wrapContentHeight().padding(horizontal = Space.xs), style = MaterialTheme.typography.labelMedium, color = p.ink)
-                Fine("·")
-                Text(plural(reminders, "reminder", "reminders"), Modifier.heightIn(min = Space.touch).clickable(role = Role.Button, onClick = onReminders)
-                    .wrapContentHeight().padding(horizontal = Space.xs), style = MaterialTheme.typography.labelMedium, color = p.ink)
-            }
-        }
-        if (upcoming.isNotEmpty()) {
-            run { SectionLabel("Coming up", Modifier.padding(top = Space.m)) { QuietAction("All reminders", onReminders) } }
-            upcoming.forEach { task ->
-                Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onReminders).padding(vertical = Space.xs),
-                    verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
-                    TimeStamp(task.nextRunAt, task.timezone, Modifier.width(timeColumn()))
-                    Text(task.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = p.ink)
-                }
-            }
-        }
-        last?.let { conversation ->
-            run { SectionLabel("Pick up where you left off", Modifier.padding(top = Space.m)) }
+        val viewport = maxHeight
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true).heightIn(min = viewport)
+            .padding(start = Space.margin, end = Space.margin, top = Space.l, bottom = Space.xl),
+            verticalArrangement = Arrangement.spacedBy(Space.m, Alignment.Bottom)) {
             run {
-                Row(Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.small)
-                    .clickable(role = Role.Button) { onConversation(conversation.id) }
-                    .padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(conversation.title, style = MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Fine(formatMoment(conversation.updatedAt))
-                    }
-                    Icon(Glyphs.Forward, null, Modifier.size(20.dp), tint = p.inkMuted)
+                val memories = snapshot.memoryCount
+                val reminders = state.activeReminderCount
+                FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    Icon(Glyphs.Lock, null, Modifier.size(16.dp), tint = p.inkMuted)
+                    Fine(wingmanString(R.string.companion_kept_on_phone))
+                    Text(
+                        if (memories == 1) wingmanString(R.string.companion_memory_one, memories)
+                        else wingmanString(R.string.companion_memory_many, memories),
+                        Modifier.heightIn(min = Space.touch).clickable(role = Role.Button, onClick = onMemory)
+                            .wrapContentHeight().padding(horizontal = Space.xs),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = p.ink
+                    )
+                    Fine("·")
+                    Text(
+                        if (reminders == 1) wingmanString(R.string.companion_reminder_one, reminders)
+                        else wingmanString(R.string.companion_reminder_many, reminders),
+                        Modifier.heightIn(min = Space.touch).clickable(role = Role.Button, onClick = onReminders)
+                            .wrapContentHeight().padding(horizontal = Space.xs),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = p.ink
+                    )
                 }
             }
-        }
-        state.activeBrief?.let { brief ->
-            DailyBriefCard(
-                brief = brief,
-                timezone = snapshot.settings.timezone,
-                busy = state.busy,
-                onAcknowledge = onAcknowledgeBrief,
-                modifier = Modifier.padding(top = Space.m)
-            )
-        }
-        run {
-            Column(Modifier.padding(top = Space.section), verticalArrangement = Arrangement.spacedBy(Space.s)) {
-                Text(greeting, Modifier.semantics { heading() }, style = CompanionVoice.copy(fontSize = 30.sp, lineHeight = 38.sp), color = p.ink)
-                Text(when {
-                    ready -> "What’s on your mind?"
-                    state.connected -> "Cloud AI is off, so I can’t reply right now. Memory and reminders still work here."
-                    else -> "I can already keep memories and reminders on this phone. To talk, connect an AI provider."
-                }, style = CompanionVoice, color = p.inkMuted)
+            if (upcoming.isNotEmpty()) {
+                run { SectionLabel(wingmanString(R.string.companion_coming_up), Modifier.padding(top = Space.m)) { QuietAction(wingmanString(R.string.companion_all_reminders), onReminders) } }
+                upcoming.forEach { task ->
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onReminders).padding(vertical = Space.xs),
+                        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
+                        TimeStamp(task.nextRunAt, task.timezone, Modifier.width(timeColumn()))
+                        Text(task.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = p.ink)
+                    }
+                }
+            }
+            last?.let { conversation ->
+                run { SectionLabel(wingmanString(R.string.companion_pick_up), Modifier.padding(top = Space.m)) }
+                run {
+                    Row(Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button) { onConversation(conversation.id) }
+                        .padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(conversation.title, style = MaterialTheme.typography.titleMedium, color = p.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Fine(formatMoment(conversation.updatedAt))
+                        }
+                        Icon(Glyphs.Forward, null, Modifier.size(20.dp), tint = p.inkMuted)
+                    }
+                }
+            }
+            state.activeBrief?.let { brief ->
+                DailyBriefCard(
+                    brief = brief,
+                    timezone = snapshot.settings.timezone,
+                    busy = state.busy,
+                    onAcknowledge = onAcknowledgeBrief,
+                    modifier = Modifier.padding(top = Space.m)
+                )
+            }
+            run {
+                Column(Modifier.padding(top = Space.section), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+                    Text(greeting, Modifier.semantics { heading() }, style = CompanionVoice.copy(fontSize = 30.sp, lineHeight = 38.sp), color = p.ink)
+                    Text(when {
+                        ready -> wingmanString(R.string.companion_prompt_ready)
+                        state.connected -> wingmanString(R.string.companion_prompt_cloud_off)
+                        else -> wingmanString(R.string.companion_prompt_no_provider)
+                    }, style = CompanionVoice, color = p.inkMuted)
+                }
+            }
+            if (!ready) run {
+                PrimaryAction(
+                    if (state.connected) wingmanString(R.string.companion_action_turn_on_cloud)
+                    else wingmanString(R.string.companion_action_connect_provider),
+                    onSettings,
+                    Modifier.padding(top = Space.s)
+                )
             }
         }
-        if (!ready) run {
-            PrimaryAction(if (state.connected) "Turn on Cloud AI" else "Connect a provider", onSettings, Modifier.padding(top = Space.s))
-        }
-    }
     }
 }
-
-internal fun plural(count: Long, one: String, many: String) = "$count " + if (count == 1L) one else many
-internal fun plural(count: Int, one: String, many: String) = plural(count.toLong(), one, many)
 
 @Composable internal fun DailyBriefCard(
     brief: DailyBrief,
@@ -242,12 +274,12 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
                 horizontalArrangement = Arrangement.spacedBy(Space.s)
             ) {
                 Fine(
-                    "Composed on this phone · no network",
+                    wingmanString(R.string.companion_brief_footer),
                     modifier = Modifier.weight(1f),
                     color = p.inkMuted
                 )
                 StoneAction(
-                    text = "Dismiss brief",
+                    text = wingmanString(R.string.companion_brief_dismiss),
                     onClick = { onAcknowledge(brief.runId) },
                     enabled = !busy
                 )
@@ -267,7 +299,7 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
                 if (state.streamingText.isEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
                         PairMark(Modifier.size(22.dp), Presence.Attending)
-                        Fine("Waiting for your provider…", Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                        Fine(wingmanString(R.string.companion_waiting_provider), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     }
                 } else SelectionContainer {
                     Text(state.streamingText, style = CompanionVoice, color = p.ink)
@@ -279,7 +311,7 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
         }
         if (state.messages.size >= 50) item(key = "earlier") {
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                QuietAction("Load earlier messages", vm::olderMessages, enabled = !state.busy && !state.sending, color = p.inkMuted)
+                QuietAction(wingmanString(R.string.companion_load_earlier), vm::olderMessages, enabled = !state.busy && !state.sending, color = p.inkMuted)
             }
         }
     }
@@ -297,14 +329,17 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
                     .padding(horizontal = Space.l, vertical = Space.m), style = MaterialTheme.typography.bodyLarge, color = p.ink)
             }
         } else {
-            // The companion speaks in its own typeface, unboxed, at reading width.
             SelectionContainer {
-                Text(message.content.ifBlank { "No response was saved." }, style = CompanionVoice, color = p.ink)
+                Text(message.content.ifBlank { wingmanString(R.string.companion_no_response_saved) }, style = CompanionVoice, color = p.ink)
             }
         }
         if (message.status != "complete") Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusDot(p.danger, size = 6.dp)
-            Fine(when (message.status) { "interrupted" -> "Response interrupted"; "failed" -> "Response failed"; else -> "Response unfinished" }, color = p.danger)
+            Fine(when (message.status) {
+                "interrupted" -> wingmanString(R.string.companion_status_interrupted)
+                "failed" -> wingmanString(R.string.companion_status_failed)
+                else -> wingmanString(R.string.companion_status_unfinished)
+            }, color = p.danger)
         }
     }
 }
@@ -317,7 +352,13 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
     Row(Modifier.fillMaxWidth().background(p.canvas).padding(start = Space.m, end = Space.m, top = Space.xs, bottom = Space.m),
         verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(Space.s)) {
         TextField(draft, { onDraft(it.take(32_000)) }, Modifier.weight(1f).heightIn(min = 52.dp), enabled = ready || sending || draft.isNotEmpty(),
-            placeholder = { Text(when { ready -> "Message $companion"; connected -> "Turn on Cloud AI to talk"; else -> "Connect a provider to talk" }, maxLines = 1) },
+            placeholder = {
+                Text(when {
+                    ready -> wingmanString(R.string.companion_composer_message, companion)
+                    connected -> wingmanString(R.string.companion_composer_cloud_off)
+                    else -> wingmanString(R.string.companion_composer_connect)
+                }, maxLines = 1)
+            },
             maxLines = 6, textStyle = MaterialTheme.typography.bodyLarge,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { if (canSend) send() }),
@@ -327,7 +368,9 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
             shape = RoundedCornerShape(16.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = p.action, contentColor = p.onAction,
                 disabledContainerColor = p.stone, disabledContentColor = p.inkFaint)) {
-            Icon(if (sending) Glyphs.Stop else Glyphs.Send, if (sending) "Stop response" else "Send message", Modifier.size(22.dp))
+            Icon(if (sending) Glyphs.Stop else Glyphs.Send,
+                if (sending) wingmanString(R.string.companion_stop_cd) else wingmanString(R.string.companion_send_cd),
+                Modifier.size(22.dp))
         }
     }
 }
@@ -336,7 +379,7 @@ internal fun plural(count: Int, one: String, many: String) = plural(count.toLong
 @Composable fun TimeStamp(seconds: Long?, zone: String, modifier: Modifier = Modifier) {
     val p = Wingman.palette
     Column(modifier) {
-        if (seconds == null) { Fine("No time"); return@Column }
+        if (seconds == null) { Fine(wingmanString(R.string.companion_no_time)); return@Column }
         val moment = java.time.Instant.ofEpochSecond(seconds).atZone(zoneOrDevice(zone))
         Text(java.time.format.DateTimeFormatter.ofPattern("h:mm a").format(moment),
             style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"), color = p.ink)
@@ -351,11 +394,12 @@ internal fun zoneOrDevice(zone: String): java.time.ZoneId =
 /** Time column that grows with the user's font scale, so "10:30 AM" never wraps. */
 @Composable internal fun timeColumn(base: Int = 76) = (base * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)).dp
 
-internal fun dayLabel(date: java.time.LocalDate): String {
+@Composable internal fun dayLabel(date: java.time.LocalDate): String {
     val today = java.time.LocalDate.now()
     return when (date) {
-        today -> "Today"; today.plusDays(1) -> "Tomorrow"; today.minusDays(1) -> "Yesterday"
+        today -> wingmanString(R.string.companion_day_today)
+        today.plusDays(1) -> wingmanString(R.string.companion_day_tomorrow)
+        today.minusDays(1) -> wingmanString(R.string.companion_day_yesterday)
         else -> java.time.format.DateTimeFormatter.ofPattern(if (date.year == today.year) "EEE d MMM" else "d MMM yyyy").format(date)
     }
 }
-

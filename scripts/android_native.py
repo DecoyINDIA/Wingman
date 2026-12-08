@@ -132,7 +132,12 @@ def source_path_check(path: Path, recipe: dict) -> None:
     for root in roots:
         # '/' is not a distinguishable source prefix (standalone SDK/NDK installs
         # must never turn this guard into a scan for every slash in a library).
-        if root.rstrip("/") and (root.rstrip("/") + "/").encode() in data:
+        stripped = root.rstrip("/\\")
+        if not stripped:
+            continue
+        # Match native (e.g. Windows backslash) and POSIX spellings of the root.
+        spellings = {stripped, stripped.replace("\\", "/")}
+        if any((s + sep).encode() in data for s in spellings for sep in ("/", "\\")):
             raise SystemExit("Native artifact contains a host-specific source/toolchain root: " + str(path))
 
 

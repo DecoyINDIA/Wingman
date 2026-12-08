@@ -1,0 +1,65 @@
+name: Nightly fuzz soak
+# Separate from PR CI: never required by pull requests. The deterministic fuzz
+# smoke tests and the upgrade matrix already run in ci.yml on every PR.
+on:
+  schedule:
+    - cron: '17 21 * * *'
+  workflow_dispatch:
+    inputs:
+      seconds_per_target:
+        description: 'Fuzz seconds per target (10-900)'
+        required: false
+        default: '300'
+permissions:
+  contents: read
+concurrency:
+  group: wingman-fuzz-soak
+  cancel-in-progress: false
+jobs:
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    env:
+      SECONDS_PER_TARGET: ${{ github.event.inputs.seconds_per_target || '300' }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable source, toolchain pinned below
+        with:
+          toolchain: nightly
+      - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
+        with:
+          workspaces: fuzz
+      - name: Install cargo-fuzz
+        run: cargo install cargo-fuzz --version 0.13.1 --locked
+      - name: Run bounded fuzz soak
+        working-directory: fuzz
+        run: |
+          set -u
+          case "$SECONDS_PER_TARGET" in ''|*[!0-9]*) echo "invalid duration" >&2; exit 2;; esac
+          if [ "$SECONDS_PER_TARGET" -lt 10 ] || [ "$SECONDS_PER_TARGET" -gt 900 ]; then
+            echo "seconds_per_target must be 10-900" >&2; exit 2
+          fi
+          mkdir -p ../artifacts/fuzz
+          status=0
+          for target in fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive; do
+            start=$(date +%s)
+            if cargo +nightly fuzz run "$target" -- -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 \
+                > "../artifacts/fuzz/$target.log" 2>&1; then result=pass; else result=fail; status=1; fi
+            end=$(date +%s)
+            printf '%s\t%s\t%ss\n' "$target" "$result" "$((end - start))" >> ../artifacts/fuzz/summary.tsv
+          done
+          cat ../artifacts/fuzz/summary.tsv
+          exit "$status"
+      - name: Collect crash reproducers
+        if: always()
+        run: |
+          mkdir -p artifacts/fuzz/crashes
+          if [ -d fuzz/artifacts ]; then cp -r fuzz/artifacts/. artifacts/fuzz/crashes/; fi
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: wingman-fuzz-soak-${{ github.run_id }}
+          path: artifacts/fuzz/
+          if-no-files-found: warn

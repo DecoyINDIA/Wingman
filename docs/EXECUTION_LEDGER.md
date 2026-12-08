@@ -108,3 +108,37 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 
 - Removed the decorative rings behind the Home logo in light mode. Independent source review confirmed the condition is scoped to the decorative canvas. Windows JDK 21 and SDK 36 passed `gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug -PskipNativeBuild=true -Pandroid.aapt2FromMavenOverride=C:/Android/build-tools/36.0.0/aapt2.exe -x :app:verifyNative` in 50 seconds with four unit tests. Both packaged Rust library hashes match the previously verified provenance. APK SHA-256 `acb31235d21a5bd7f077b14b929fe681b9c00d1814748b7e443199cdf92bb923`.
 - Installed the APK on the API 34 emulator and ran `adb -s emulator-5554 shell am instrument -w -r -e class io.wingman.app.ui.CompanionJourneyTest io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner`. The light-mode journey passed in 43.44 seconds. Its Home screenshot `artifacts/brand-api34/light-logo-highlight-removed.png` was inspected and compared with the previous capture. The sampled ring area now has one background color.
+
+## 2026-12-08 — Quiet Intelligence redesign (Android UI)
+
+- **Implemented** on branch `SJ/recursing-engelbart-a253ed`:
+  - a full Compose UI and brand redesign. The design system is in [design/DESIGN.md](design/DESIGN.md) and the review record is in [reviews/QUIET_INTELLIGENCE_REDESIGN.md](reviews/QUIET_INTELLIGENCE_REDESIGN.md).
+  - The violet kit and PNG marks are replaced by vector "pair" marks.
+  - The tabs are now Companion, Memory, Reminders and Activity, and Settings is a pushed screen.
+  - `WingmanViewModel`, core, FFI and Rust code are unchanged, so Rust checks were not rerun.
+- Environment: Windows 11, Microsoft JDK 21.0.11, Android SDK 36 with the local AAPT2 override.
+- `gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest -PskipNativeBuild=true -Pandroid.aapt2FromMavenOverride=C:/Android/build-tools/36.0.0/aapt2.exe -x :app:verifyNative` passed.
+  - 4 JVM tests passed.
+  - Lint had 0 errors. The remaining warnings are pre-existing dependency and target-version notices.
+  - This change fixed four new lint warnings: launcher icons merged into `mipmap-anydpi` with monochrome, `LocalWindowInfo` instead of `Configuration.screenWidthDp`, and the unused drawable removed.
+  - Debug APK SHA-256: `08c64b0319e6566786598e06ad69defc56e3e5bfa5f8412ed54db45f79bd250c`.
+- **Limitation:** the native libraries were reused from an earlier CI artifact and not rebuilt.
+  - Packaged hashes: arm64 `7851d728…37f6` and x86-64 `8d99752e…7c`.
+  - `verifyNative` was skipped. Commit `6194f3c` later changed `Cargo.lock` (sha2), so these libraries may not match current Rust source byte for byte.
+  - This build is a UI test build, not a release candidate.
+- **Tested** on emulator `sh_test`, API 34 x86-64 (`UE1A.230829.050`), with:
+  - `python scripts/test-installed-android.py --artifact-dir apps/android/app/build/outputs/apk --output artifacts/redesign-instrumentation --serial emulator-5554`. Light mode: 8 foundation tests (including `ReminderBrandTest`), the full `CompanionJourneyTest` and the cleared first-launch check all passed.
+  - The same command with `cmd uimode night yes` and output `artifacts/redesign-instrumentation-dark`. Dark mode: all passed.
+  - The journey and first-launch anchors were updated for the new copy: "Who will be at your side?", the Reminders and Companion tabs, the "Conversation history" control and the Activity description.
+- Contrast was computed from the palette hex values. All text pairs are at least 4.5:1, with the figures in DESIGN.md. The light and dark captures were inspected visually.
+- **Independent review:** a Claude Sonnet agent (a different model from the author) reviewed the diff statically with the screenshots and logs. Its verdict was approve with fixes, with no behavioural regression. All its major findings were fixed before the final test run listed above. This is not owner approval.
+- **Not verified:**
+  - font scale above 1.0
+  - tablet or rail layout
+  - TalkBack
+  - the conversation transcript and streaming with a live provider, because no credentials were supplied
+  - Attending motion on screen
+  - physical devices
+  - themed monochrome icon rendering
+- Mobbin was unavailable because the connector was not authenticated.
+- No release, tag or signing change was made.

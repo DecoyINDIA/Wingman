@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="240" height="240">
+  <title>Wingman: the pair</title>
+  <!-- Master for the Wingman mark. Your stone (graphite) and the companion's (sage) at its shoulder.
+       Android sources: res/drawable/ic_launcher_foreground.xml (and -night, monochrome), res/drawable/ic_notification.xml,
+       ui/Components.kt PairMark (StoneOne path + rotated 5.2x8 ellipse at 19.2,14.8). Keep all of them in step with this file. -->
+  <path fill="#242628" d="M9.4,4.2C13.6,4.2 16.2,7.3 16.2,11.6C16.2,16.2 13.4,19.8 9.2,19.8C5.2,19.8 2.6,16.8 2.6,12.6C2.6,7.8 5.4,4.2 9.4,4.2Z"/>
+  <ellipse fill="#829A91" cx="0" cy="0" rx="2.6" ry="4" transform="translate(19.2 14.8) rotate(12)"/>
+</svg>

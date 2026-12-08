@@ -28,5 +28,48 @@
     "Physical Android performance and battery evidence",
     "Official owner-controlled signing identity and publisher/license/privacy inputs",
     "Remaining P0/P1 scope and independent production security review"
-  ]
+  ],
+  "post_g1_delta": {
+    "baseline_commit": "e70fc79e1f9601578f6c17a4fa45c9700c3455a7",
+    "commits": [
+      {
+        "commit": "faaf32efcb7b0a4d2651ae143bb5c36d2553c01a",
+        "subject": "Reconstruct Wingman Android around companion presence (#2)",
+        "ci_run": 46223480567,
+        "conclusion": "success",
+        "confirmation": "gh run view headSha/conclusion matched in I1"
+      },
+      {
+        "commit": "da7fe6b08075892735c6b98d507012cbbf82c1db",
+        "subject": "Apply shaded Wingman brand kit",
+        "ci_run": 46226037294,
+        "conclusion": "success",
+        "confirmation": "gh run view headSha/conclusion matched in I1"
+      },
+      {
+        "commit": "be40ede0c93e501a11be5d77fe654226f8ef8b54",
+        "subject": "Document planned permission-based messaging replies",
+        "ci_run": 46660281884,
+        "conclusion": "failure",
+        "confirmation": "gh run view headSha/conclusion matched in I1",
+        "failed_jobs": [
+          "rust",
+          "android-runtime (36)"
+        ]
+      },
+      {
+        "commit": "6194f3ce95f0d3fb9e30d14b77fe6163859050f7",
+        "subject": "Fix main CI: replace yanked sha2 0.11.2 and wait for posted notification in ReminderBrandTest (#3)",
+        "ci_run": 46797465273,
+        "conclusion": "success",
+        "confirmation": "gh run view headSha/conclusion matched in I1"
+      }
+    ],
+    "review": {
+      "status": "pending",
+      "blocked_by": "B06",
+      "report": "docs/reviews/POST_G1_DELTA_REVIEW.md"
+    },
+    "note": "G1 independent acceptance covers e70fc79 only; these commits are not independently reviewed; only a B06 review may move source_commit."
+  }
 }

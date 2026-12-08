@@ -59,7 +59,7 @@ Declarations below are verbatim Cargo metadata. `OR` alternatives are not a choi
 | `axum` | 0.8.9 | MIT |
 | `tokio-postgres` | 0.7.18 | MIT OR Apache-2.0 |
 | `serde` | 1.0.229 | MIT OR Apache-2.0 |
-| `serde_json` | 1.0.154 | MIT OR Apache-2.0 |
+| `serde_json` | 1.0.157 | MIT OR Apache-2.0 |
 | `subtle` | 2.6.1 | BSD-3-Clause |
 | `jni` | 0.21.1 | MIT/Apache-2.0 |
 

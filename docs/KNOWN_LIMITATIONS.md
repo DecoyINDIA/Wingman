@@ -29,6 +29,9 @@ The code is a functional development foundation, not the finalized WINGMAN-MASTE
 - Host microbenchmarks and emulator correctness do not establish physical-device startup, FPS, RAM or battery budgets. Representative devices remain unavailable.
 - Distribution license, publisher/privacy/security contact, store declarations and signing identity are owner decisions. Public visibility is not an open-source license. Dependency notice completeness needs its own review.
 
+- Windows-only portability gaps found during I1 (local runs, not CI evidence): `cargo clippy --locked --workspace --all-targets -- -D warnings` fails with `unreachable pattern` at `services/api/src/store.rs:102` because the `#[cfg(unix)]` arm is compiled out; `test_android_native.test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_cargo_inventory.test_license_evidence_hashes_real_text_and_rejects_path_escape` fail with `core.autocrlf=true`. All three reproduce before I1 and Linux CI run `46797465273` is green.
+- `releases/evidence_map.json` makes CI fail when files covered by a `Tested` entry change without new evidence. Such a pull request must demote the entry to `Planned` (or cite its own CI run after merge). Linux digest parity is inferred from a git-blob check and is not yet observed on CI.
+
 ## External inputs still needed
 
 Two terms-eligible provider accounts/keys with explicit free/paid classification; official signing identity in a protected environment; distribution license and publisher/privacy contact; approved deployment/TLS/database/secret infrastructure and FCM/OAuth registrations when implemented; representative low/mid Android devices. These inputs do not replace the unfinished implementation above.

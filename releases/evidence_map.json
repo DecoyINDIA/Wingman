@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "id": "rust-workspace-tests",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin are unchanged since the CI run that built, audited and tested them at 0e77491.",
+      "globs": [
+        "crates/**",
+        "services/**",
+        "tests/independent/**",
+        "Cargo.toml",
+        "Cargo.lock",
+        "rust-toolchain.toml"
+      ],
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 47829852947,
+        "commit": "0e774913b59ade15c7b441b02e133db5fc679dac"
+      },
+      "covered_digest": "4d8c222753d054ccb2b0516ab713b4be6f1501970f16ca27862aeea9a6f8141f"
+    },
+    {
+      "id": "android-app-ci",
+      "claim": "Android app sources are unchanged since the CI run that built and tested them at 6194f3c.",
+      "globs": [
+        "apps/android/**"
+      ],
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 46797465273,
+        "commit": "6194f3ce95f0d3fb9e30d14b77fe6163859050f7"
+      },
+      "covered_digest": "c5e57492fdde0ac18f6b49503739d8e0bf0f4fac2930e0d1a22f375e77d2d946"
+    },
+    {
+      "id": "g1-foundation",
+      "claim": "G1 independent acceptance covers commit e70fc79 only (releases/gates.json source_commit); later commits are listed in releases/gates.json post_g1_delta, pending B06 review, so no Independently verified status is claimed for current files.",
+      "globs": [
+        "crates/**",
+        "services/**",
+        "apps/android/**"
+      ],
+      "status": "Planned",
+      "evidence": {},
+      "covered_digest": null
+    }
+  ]
+}

@@ -13,6 +13,30 @@ L1_EXPECTED = {("G2", None), ("G3", None), ("G4", None), ("G5", None), ("G6", No
                ("G9", None), ("G11", None), ("S06", None), ("S07", None), ("S10", None), ("S11", None),
                ("S16", "cloud"), ("S17", "cloud"), ("S19", "restore"), ("S21", None), ("S22", None)}
 
+# Explicit spec: exact evidence for EVERY never-deferrable item (not derived from the JSON).
+NEVER_EVIDENCE = {
+    "G0": {"independent_review"},
+    "G1": {"independent_review"},
+    "G10": {"independent_review", "device_performance", "security_review"},
+    "S01": {"end_to_end"},
+    "S02": {"end_to_end"},
+    "S03": {"live_providers"},
+    "S04": {"live_providers"},
+    "S05": {"end_to_end"},
+    "S08": {"end_to_end"},
+    "S09": {"end_to_end"},
+    "S12": {"end_to_end"},
+    "S13": {"security_review"},
+    "S14": {"security_review"},
+    "S15": {"end_to_end"},
+    "S16": {"end_to_end"},
+    "S17": {"end_to_end"},
+    "S18": {"end_to_end"},
+    "S19": {"end_to_end"},
+    "S20": {"end_to_end"},
+    "S23": {"independent_review"},
+}
+
 
 def allowance_items(table, scope):
     return {(e["item"], e.get("part")) for e in table["deferrals"] if scope in e["scopes"]}
@@ -128,19 +152,21 @@ class ScopeTableTests(unittest.TestCase):
             self.assertEqual(set(required[scope]), five, scope)
         self.assertEqual(set(required["U5"]), five | {"battery"})
 
-    def test_item_evidence_is_pinned_for_safety_critical_items(self):
-        items = real_table()["items"]
-        self.assertEqual(set(items["S13"]["evidence"]), {"security_review"})
-        self.assertEqual(set(items["S14"]["evidence"]), {"security_review"})
-        self.assertEqual(set(items["S23"]["evidence"]), {"independent_review"})
-        self.assertEqual(set(items["G10"]["evidence"]), {"independent_review", "device_performance", "security_review"})
-        self.assertEqual(set(items["S09"]["evidence"]), {"end_to_end"})
-        self.assertEqual(set(items["S20"]["evidence"]), {"end_to_end"})
-        self.assertEqual(set(items["S18"]["evidence"]), {"end_to_end"})
-        self.assertEqual(set(items["S03"]["evidence"]), {"live_providers"})
-        self.assertEqual(set(items["S22"]["evidence"]), {"battery"})
-        for item in real_table()["never_deferrable"]:
-            self.assertTrue(items[item]["evidence"], item)
+    def test_item_evidence_is_pinned_for_every_never_deferrable_item(self):
+        table = real_table()
+        self.assertEqual(set(table["never_deferrable"]), set(NEVER_EVIDENCE))
+        for item, expected in NEVER_EVIDENCE.items():
+            actual = table["items"][item]["evidence"]
+            self.assertEqual(len(actual), len(set(actual)), item)
+            self.assertEqual(set(actual), expected, item)
+
+    def test_bad_required_evidence_types_raise_value_error(self):
+        for scope in ("L1", "1.0", "R3"):
+            for bad in (5, None, "end_to_end", [1], [], ["end_to_end", "end_to_end"], ["bogus"]):
+                table = real_table()
+                table["required_evidence"][scope] = bad
+                with self.assertRaises(ValueError, msg=(scope, bad)):
+                    contract.validate_scope_table(table)
 
     def test_full_scope_must_require_all_seven_categories(self):
         for scope in ("1.0", "R3"):

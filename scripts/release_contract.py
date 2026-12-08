@@ -46,12 +46,12 @@ def validate_scope_table(table) -> dict:
     required = table.get("required_evidence")
     if not isinstance(required, dict) or set(required) != set(SCOPE_ORDER) | {"1.0"}:
         bad("required evidence scopes")
-    for scope in FULL_SCOPES:
-        if sorted(required[scope]) != sorted(EVIDENCE):
-            bad("a full scope must require all evidence categories: " + scope)
     for scope, categories in required.items():
         if not _is_str_list(categories) or not categories or len(set(categories)) != len(categories) or not set(categories) <= EVIDENCE:
             bad("required evidence for " + scope)
+    for scope in FULL_SCOPES:
+        if sorted(required[scope]) != sorted(EVIDENCE):
+            bad("a full scope must require all evidence categories: " + scope)
     items = table.get("items")
     if not isinstance(items, dict) or set(items) != set(ITEM_IDS):
         bad("item set")

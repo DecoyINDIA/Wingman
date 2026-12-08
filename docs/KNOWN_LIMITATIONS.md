@@ -1,6 +1,6 @@
 # Known limitations and release blockers
 
-The code is a functional development foundation, not the finalized WINGMAN-MASTER-001 product. G0 plan approval and independent implementation tests are separate. No missing requirement is silently waived. MASTER_PLAN v2 (2026-12-08) records one explicit scope reduction: the planned 1.0 India release is device-only. Cloud execution and sync (G6; scenarios S10 and S11, and the cloud halves of S16 and S17) move to release R3. The 1.0 known-limitations page must say so.
+The code is a functional development foundation, not the finalized WINGMAN-MASTER-001 product. G0 plan approval and independent implementation tests are separate. No missing requirement is silently waived. MASTER_PLAN v2 (2026-12-08) records one explicit scope reduction: the planned 1.0 India release is device-only. Cloud execution and sync (G6; scenarios S10 and S11, and the cloud halves of S16 and S17) move to release R3. The 1.0 known-limitations page must say so. MASTER_PLAN v2.1 (D27–D33) adds two more disclosures: the L1 launch is smaller than 1.0 and the in-app known-limitations page lists what arrives in updates U1–U5; and there is no physical-device test lab, so device performance, battery and OEM reminder delivery are verified on emulators (and Firebase Test Lab where available) only. Each user's real reminder delivery is shown on their own Reminder health page and is never claimed as a fleet-wide figure.
 
 ## Implemented scope and gaps
 

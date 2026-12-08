@@ -22,10 +22,12 @@ No calendar promise substitutes for evidence. G0 design approval authorizes impl
 MASTER_PLAN v2 is the single plan, and its decision log governs sequencing and scope. Gate definitions above are unchanged except as follows:
 
 - **G2 second connection.** The on-device LiteRT-LM route (ADR-007) is the second independent connection. Scenario 3 is met by OpenRouter free. The Gemini free tier is excluded by its terms (D04, D05). No paid route is built for 1.0 (D06).
-- **Three releases** (D09):
-  - **R1 closed beta**;
-  - **1.0 India public**, which is G11 at 1.0 scope;
+- **Releases** (D27, v2.1; replaces D09's R1 closed beta):
+  - **L1 public launch on Play India**, about W+10, a smaller first release with no beta of our own;
+  - **updates U1–U5**, about monthly; **1.0 complete** (G11 at 1.0 scope) is reached at U5;
   - **R3 full mandate**.
+- **G2 closes at U1**, when the on-device route ships. L1 runs on rungs 0 and 2.
+- **Device evidence without a device lab** (D28, D29). G10's "real device targets" are measured where possible on Firebase Test Lab's free quota or the owner's phone; otherwise they stay targets, and the emulator matrix plus the in-app Reminder health page carry release decisions. Staged rollouts and Play vitals catch field failures (D33).
 - **1.0 scope exceptions.** 1.0 needs every release scenario except S10 and S11, and except the cloud halves of S16 and S17. Those four belong to G6 and move to R3 (D08). This is an explicit, recorded scope decision under maintenance rule 5 of DOT_PARITY, not a silent deferral. The app and KNOWN_LIMITATIONS must state it.
 - **Audience.** 1.0 targets adults in India: English, Hindi, Hinglish, budget phones, 18+ only (D01, D02).
 
@@ -64,7 +66,7 @@ The list below is the original G0 ordering, kept for history. The current order 
 - research on shared material;
 - approvals that do not block other work, plus a forbidden action class.
 
-MASTER_PLAN v2 section 4 places each item in R1, 1.0 or R3. The deterministic brief v0 (E1) starts now (D14).
+MASTER_PLAN v2.1 section 4 places each item in L1, an update U1–U5, or R3. The deterministic brief v0 (E1) starts now (D14).
 
 ## All 23 release scenarios
 

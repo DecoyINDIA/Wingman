@@ -216,3 +216,20 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
   - no implementation;
   - no independent review of this plan yet; the next increment's reviewer should also review the plan;
   - no CI run recorded for this commit.
+
+## 2026-12-08 — MASTER_PLAN v2.1: launch fast without test phones or a beta
+
+- **Owner directive (chat, 2026-12-08):** there are no test phones; the 16-week testing period is too long; "we will just make this product and check for any bugs, and make the code fixes… then just let it run"; little time or resources.
+- **Scope of this change:** planning documents only. No product code, schema, dependency, test or evidence-map status changed. Base commit `a5a0f61`.
+- **Research (2026-12-08, web search; no accounts or devices used):**
+  - Google Play help, "Overview of testing requirements" (support.google.com/googleplay/android-developer/answer/14151465): personal developer accounts created after 2023-11-13 need a closed test with at least 12 testers opted in for 14 continuous days before applying for production access. Secondary sources report organization accounts are exempt. `Verified` for the rule; the exemption is `Inferred` and must be re-checked when the account is created.
+  - Firebase Test Lab quotas page (firebase.google.com/docs/test-lab/usage-quotas-pricing): the Spark (no-cost) plan includes a small daily quota of physical-device and virtual-device runs (search snippets say 5 physical and 10 virtual runs a day). `Unverified` until confirmed in the console (B13).
+- **Decisions:** D27–D34. D09 is superseded by D27 (L1 public launch about W+10, monthly updates U1–U5 to 1.0 complete). D15 is superseded by D29 (Reminder health page and emulator reminder suite instead of a 14-day phone soak). New: D28 device evidence without a lab, D30 user-sent redacted problem reports, D31 Play closed test run in parallel from about W+4, D32 smaller launch scope, D33 staged rollouts, D34 unchanged safety and review rules.
+  - **Explicit staging:** L1 ships a subset of 1.0 under DOT_PARITY maintenance rule 5; "1.0 complete" keeps v2's acceptance (all scenarios except S10, S11 and the cloud halves of S16 and S17). No DP row or scenario is dropped. G2 now closes at U1.
+- **Documents changed:** `MASTER_PLAN.md` (v2.1: header, constraints, D09/D15 superseded markers, D27–D34, sections 4, 5.1, M2, M3, M7, M9, M11–M14, 5.3, 6, 7, 9, 10), ROADMAP release section, PRODUCT releases, KNOWN_LIMITATIONS disclosure, ADR-007 evidence notes, INDIA_FREE_AI superseded note.
+- **Local checks** on Windows 11 with Python 3.14.5. These are not CI evidence.
+  - `python -m unittest tests.release.test_planning_tables`: 19 tests OK.
+  - `python scripts/evidence_map.py --check --strict`: 3 entries, 0 stale.
+  - `python -m unittest discover -s tests/release -p "test_*.py"`: 54 tests, the same 2 known Windows-only failures as the v2 entry.
+  - `python scripts/check-source.py`: passed.
+- **Not done:** no implementation, no CI run for this commit, and no independent review of v2 or v2.1 yet.

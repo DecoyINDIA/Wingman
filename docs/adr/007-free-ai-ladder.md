@@ -43,7 +43,7 @@ Intelligence comes from a ladder. **Every rung below the top must work when the 
   - `finishLocalTurn`: stores the final text with status `complete`, `interrupted` or `failed`.
   - Batched `appendLocalDelta` calls, for crash-safe partial text.
 - **Model download.** Optional, Wi-Fi by default, and resumable. Pinned SHA-256 per model file. Stored in app-private no-backup storage. The model can be deleted from Settings.
-- **Eligibility is measured, not assumed.** The plan's M3 bake-off records peak memory, tokens per second, time to first token and Hinglish journey quality on 4, 6 and 8 GB budget phones from the top-five vendors. The app offers the download only on devices above the measured floor, and reads available memory at run time before loading.
+- **Eligibility is measured, not assumed.** The plan's M3 bake-off records peak memory, tokens per second, time to first token and Hinglish journey quality on 4, 6 and 8 GB budget phones from the top-five vendors. *(MASTER_PLAN v2.1, D28: measured on Firebase Test Lab devices within the free quota and the owner's phone if any, with emulator RAM profiles for memory limits. Without a physical measurement, rung 1 ships opt-in with the run-time memory check.)* The app offers the download only on devices above the measured floor, and reads available memory at run time before loading.
 - **Model choice is decided by the M3 bake-off.** Candidates: a Gemma E2B-class model and a Qwen-class model of 1.5–4 B parameters. Criteria, in order:
   1. Hinglish and Hindi journey success;
   2. peak memory on 4–6 GB phones;
@@ -68,7 +68,7 @@ Intelligence comes from a ladder. **Every rung below the top must work when the 
 - **G2.** Its second live connection becomes the on-device route. Scenario 3 (a free API connected) is met with OpenRouter free. ROADMAP records this.
 - **G2 evidence:**
   - The owner's own free OpenRouter account supplies the live receipts, at no charge. Keys are never given to agents or CI.
-  - On-device receipts come from the owner's phone and tester phones.
+  - On-device receipts come from Firebase Test Lab, the owner's phone or an emulator, and name where they ran (MASTER_PLAN v2.1, D28).
 - **New engineering in Rust:** the sensitive-pattern detector, with property tests and a canary test showing no detected pattern reaches a mock remote request.
 - **New engineering in Kotlin:** the local-turn FFI operations, the model manager, and LiteRT-LM streaming with cancellation, with JVM and installed tests.
 - **Android performance budgets** (M13) add a model-loaded state: memory, battery during a 20-turn session, and thermal throttling.
@@ -76,6 +76,6 @@ Intelligence comes from a ladder. **Every rung below the top must work when the 
 ## Revisit
 
 - OpenRouter changes its free limits or data policy (recheck R02 at each milestone).
-- No on-device model meets the Hinglish bar on 6 GB phones. Then rung 1 is limited to 8 GB phones and rung 0 carries the beta.
+- No on-device model meets the Hinglish bar on 6 GB phones. Then rung 1 is limited to 8 GB phones, or stays off, and rungs 0 and 2 carry the product (MASTER_PLAN v2.1 kill criterion 4).
 - A provider publishes a free, consumer-eligible API that allows personal data.
 - The owner later funds paid inference. That needs a new ADR, a reservation design and a billing authority.

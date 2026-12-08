@@ -1,11 +1,18 @@
-# Wingman master plan v2: a free personal companion for India
+# Wingman master plan v2.1: a free personal companion for India
 
-Status: **Accepted plan, 2026-12-08.** The owner directed: "You are the owner… take ownership… I want one plan." The owner's delegate (Claude) resolved every conflict below.
+Status: **Accepted plan, 2026-12-08; revised the same day as v2.1.** The owner directed: "You are the owner… take ownership… I want one plan." The owner's delegate (Claude) resolved every conflict below.
 
 This is the **single plan**:
 - It supersedes the v1 draft of 2026-12-07, which remains in git history at `1561e7c`.
 - It replaces the ADR-006 "owner decisions requested" list.
 - Where another document disagrees on sequencing, scope or provider policy, this plan and its decision log (section 3) win, and that document is updated to match.
+
+**v2.1 revision (2026-12-08).** The owner directed: no test phones, no waiting for a long beta, "we will just make this product… fix… then just let it run", with little time or money. Decisions D27–D34 apply this:
+- **No closed beta of our own.** One public launch on Play India (**L1**, target about W+10, mid-February 2027), then about one update a month (U1–U5). "1.0 complete" (G11 at 1.0 scope) is reached by the updates, not by the launch (D27).
+- **No device lab.** Automated tests, an emulator matrix and, optionally, Firebase Test Lab's free quota replace owner and tester phones. Device numbers stay targets until measured on a real phone (D28).
+- **Real-world checking happens after launch:** staged rollouts, Play vitals, an in-app Reminder health page and a user-sent problem report (D29, D30, D33).
+- **Play's own closed-test rule** (12 testers for 14 days for new personal accounts) is a store step, not a test phase. It runs in parallel with building, from about W+4 (D31).
+- **The launch is smaller.** The rest arrives in monthly updates (D32). The safety rules and AGENTS.md do not change (D34).
 
 Nothing here is `Implemented`, `Tested` or `Independently verified` unless it names a test, CI run or review. Status labels follow AGENTS.md. Week offsets count from W0 = 2026-12-08 and are estimates, not promises.
 
@@ -27,7 +34,7 @@ The people we design for:
 
 What they get on day one, with no AI key and no internet:
 - natural reminders ("kal subah 8 baje mummy ko call karna yaad dilana");
-- "every 28 days" recharge and "every month on the 5th" EMI reminders that actually fire on vivo, OPPO, Xiaomi, Realme and Samsung phones;
+- "every 28 days" recharge and "every month on the 5th" EMI reminders, with a Reminder health check that tells them when their phone's battery settings could delay them (vivo, OPPO, Xiaomi, Realme and Samsung all need different settings);
 - a memory of people, places, numbers and decisions that they can read, correct and delete;
 - a short morning brief;
 - a "Needs you" list;
@@ -52,16 +59,17 @@ With the optional on-device model or a free OpenRouter key, the same companion a
 3. **Budget phones and aggressive battery managers.**
    - US$100–200 phones are the largest segment.
    - vivo, OPPO, Xiaomi, Realme and Samsung dominate.
-   - Reminders must survive OEM background killing. That is a release gate, not a footnote.
+   - Reminders must survive OEM background killing. With no device lab (constraint 8), the app checks each phone's settings itself and says when reminders may be late (D29).
 4. **Patchy, metered data.** Small downloads, offline-first, no background data unless needed, and Wi-Fi-only model downloads.
 5. **Language.** Hinglish in Latin script is the default input. Devanagari Hindi and English are also supported.
-6. **Law.** DPDP Rules 2025: most obligations apply from about May 2027, so 1.0 must comply at launch. Under-18 users need verifiable parental consent, so **Wingman is 18+ only**.
+6. **Law.** DPDP Rules 2025: most obligations apply from about May 2027, so L1 and every update must comply from launch. Under-18 users need verifiable parental consent, so **Wingman is 18+ only**.
 7. **Engineering contract unchanged** (AGENTS.md):
    - Rust core owns state.
    - Grants and receipts for effects.
    - Free-only and unknown-price denial.
    - Evidence before claims.
    - Independent review.
+8. **No test phones, no beta, little time** (v2.1). The owner has no spare devices and no testers beyond Play's minimum. Evidence comes from automated tests, emulators and, optionally, Firebase Test Lab's free quota; the real world is checked through staged rollouts and user reports (D27–D33).
 
 ## 3. Decision log (conflicts resolved, 2026-12-08)
 
@@ -77,13 +85,13 @@ Every earlier open question or contradiction across docs is settled here. Changi
 | D06 | Paid routes | v1 M2/M3 planned an owner-only paid route and paid routing | **Removed from 1.0.** Budget primitives stay, tested and unused. Paid inference needs a new ADR | this plan |
 | D07 | Owner-hosted proxy | Would remove key setup friction | **Rejected**: terms, per-account limits, cost, and fiduciary exposure | ADR-007 |
 | D08 | Cloud execution | Mandate requires cloud while phone is off (G6) | **After 1.0** (release R3, self-host first). 1.0 is device-only and says so. S10, S11 and the cloud halves of S16/S17 move to R3 acceptance | ROADMAP, PRODUCT |
-| D09 | Release definition | "Full mandate is production" vs. a solo owner's reach | Three releases: **R1 closed beta**, **1.0 India public**, **R3 full mandate**. 1.0 acceptance is defined in 5.3 | ROADMAP, PRODUCT |
+| D09 | Release definition | "Full mandate is production" vs. a solo owner's reach | Three releases: **R1 closed beta**, **1.0 India public**, **R3 full mandate**. 1.0 acceptance is defined in 5.3. **Superseded by D27 (v2.1)** | ROADMAP, PRODUCT |
 | D10 | Sensitive data | Indian IDs and payment data in chats | Deterministic sensitive-pattern detector (Aadhaar, PAN, cards, account+IFSC, OTP, UPI PIN) redacts before any remote request; such data is never extracted remotely | ADR-007 |
 | D11 | Memory across spaces | Duet channels share memory; Claude projects isolate it | Per-space memory mode, **shared by default**, isolated on request | ADR-006 |
 | D12 | Task completion | Duet docs disagree on who closes tasks | Auto-complete only with a deterministic receipt; otherwise `awaiting_acceptance` and the user accepts or reopens | ADR-006 |
 | D13 | DP34–DP41 priorities | P1 makes them release-required | Kept (DP41 P0, others P1). Each is placed in 1.0 or R3 by 5.3; R3 items are explicit, not silent, deferrals | DOT_PARITY, SCENARIOS |
 | D14 | Brief v0 timing | M7 waits for M1b in the DAG | **Pulled forward** as increment E1, starting now: it needs no model, network or new table | ADR-006, section 10 |
-| D15 | Reminders on OEM phones | Exact alarms are user-granted on Android 14; OEMs kill work | Exact-alarm request flow plus OEM guidance screens, boot rescheduling, and a 14-day soak on the top-five vendors. On-time delivery below 99% blocks R1 | M7, section 9 |
+| D15 | Reminders on OEM phones | Exact alarms are user-granted on Android 14; OEMs kill work | Exact-alarm request flow plus OEM guidance screens, boot rescheduling, and a 14-day soak on the top-five vendors. On-time delivery below 99% blocks R1. **Superseded by D29 (v2.1)** | M7, section 9 |
 | D16 | Voice | Sarvam speech is paid | Platform speech recognition and TTS only (hi-IN, en-IN), push-to-talk, no continuous microphone | M4 |
 | D17 | Languages | Which languages and when | 1.0: English and Hindi UI; companion in English, Hindi, Hinglish. Regional UI languages after 1.0, driven by tester demand | M4, M12 |
 | D18 | Research tool | No free consumer-eligible web search API verified | 1.0 research reads what the user shares (links, text, documents) plus Wikipedia. Open-web search after 1.0, only with a verified free consumer-eligible API or an explicit paid ADR | ADR-006, M8 |
@@ -95,34 +103,47 @@ Every earlier open question or contradiction across docs is settled here. Changi
 | D24 | Model licence (B10) | Owner decision pending | Decided by the M3 bake-off. A permissive licence wins ties; Gemma terms are acceptable for an optional user-initiated download | ADR-007 |
 | D25 | Reviews | v1 required a different-family reviewer (B06) for every gate, and a paid pentest | Per increment: an independent review by a different-model agent. Per release: a different-model review plus an OWASP MASVS self-assessment. A paid human pentest is required only before R3 cloud | section 8 |
 | D26 | Agent roles | v1 tied tiers to Opus, Sonnet and Haiku with heavy ceremony | Simplified loop in section 8; the AGENTS.md rules still bind | section 8 |
+| D27 | Release path (v2.1) | D09's 16-week closed beta and W+30 public date are too slow for a solo owner with no testers | **L1 public launch on Play India** at about W+10 (target, not a promise), then **updates U1–U5 about monthly**. "1.0 complete" = G11 at 1.0 scope, reached when U5's acceptance passes; R3 unchanged. L1 is a smaller public release: this is a recorded staging under DOT_PARITY maintenance rule 5. The in-app known-limitations page lists what is not there yet | 5.3, ROADMAP, PRODUCT, KNOWN_LIMITATIONS |
+| D28 | Device evidence (v2.1) | v2 needed ≥ 4–6 owner and tester phones (B04, B12) | **No device lab.** Evidence: (1) the automated suites; (2) an emulator matrix run with Gradle Managed Devices: API 26, 30, 34 and 36, a 2 GB low-RAM profile, 320 dp, Hindi locale, 200% font; (3) optionally, Firebase Test Lab on the free Spark plan (B13; about 5 physical-device runs a day, to be confirmed when the project is created) for a Robo crawl and start-up benchmark; (4) the owner's own phone if it is Android. Every number names where it ran. Real-budget-phone bars in section 6 stay **targets** until measured on one | M3, M13, section 6 |
+| D29 | Reminders on OEM phones (v2.1) | D15's soak needs phones the owner does not have | Ship exact-alarm flow, OEM guidance, boot and time-change rescheduling, plus a **Reminder health** page: notifications on, exact alarms granted, battery optimisation off, autostart guidance for the phone's vendor, and each reminder's lateness kept **on the phone only**. A self-test reminder at onboarding. The emulator reminder suite (forced doze, standby buckets, process kill, reboot, zone change, permission revoked) is the release gate. The app and store text **never claim** reminders are always on time | M7, section 6, section 9 |
+| D30 | Field feedback without telemetry (v2.1) | No testers, no analytics SDK (D22) | Play Console Android vitals (crashes, ANRs; no SDK), Play reviews, and an in-app **Report a problem** that builds a redacted diagnostics text (app and Android version, phone model, permission states, reminder lateness counts; never conversations, memories or reminder text). It leaves the phone only through the share sheet when the user taps send, to the support contact (B05) | M2, M7 |
+| D31 | Play closed-test rule (v2.1) | New personal Play accounts need a closed test before production access | It is a store step, not our test phase. Upload the first installable build to a closed track as soon as it exists (target W+4) and invite at least 12 people who keep it installed for 14 continuous days (B12). Building continues meanwhile, so it costs no calendar time. Alternative: an organization account (needs a free D-U-N-S number, which can take weeks). Re-check the rule when the account is created | M14, section 7 |
+| D32 | Launch scope (v2.1) | v2's R1 + 1.0 scope is too large for one release by one person | L1 ships only the core loop (section 4). The rest moves to U1–U5 in this order: U1 on-device model and voice; U2 search, incognito and spaces; U3 memory proposals, encrypted backup and SQLCipher; U4 effects ledger, tools, research, outputs and skills; U5 proactivity, device write tools and images. Users can use their keyboard's voice typing from day one | section 4, 5.1 |
+| D33 | Rollout safety (v2.1) | No beta means real users find the bugs | Every release uses a Play staged rollout: about 10% → 50% → 100% over about a week, widening only while crash-free users stay ≥ 99.5% with no confirmed data loss; otherwise halt, fix, re-release. Every update must pass the upgrade test from every released schema, because users will hold real data from L1 on | M0, M14, section 9 |
+| D34 | What v2.1 does not change | Speed vs. the AGENTS.md contract | Unchanged: safety bars, free-only routing, sensitive-data redaction, migrations and upgrade tests, CI, the ledger, and an independent different-model agent review per increment. Those are automated and cost no devices. Release go/no-go is the owner's decision on the 5.3 checklist | section 6, section 8 |
 
 ## 4. What users get, by release
 
-| Capability | R1 closed beta | 1.0 India public | R3 full mandate |
+v2.1 (D27, D32). U-numbers are the monthly updates after launch.
+
+| Capability | L1 launch (about W+10) | Updates U1–U5 (1.0 complete) | R3 full mandate |
 |---|---|---|---|
 | Companion identity, persona, provider-independent history (DP01–DP04) | ✓ | ✓ | ✓ |
-| Hinglish, Hindi and English reminders: once, daily, weekly, monthly-on-day, every-N-days (DP07) | ✓ | ✓ + RRULE subset | ✓ |
-| Reliable delivery on top-five vendor phones (exact alarms, OEM guidance, boot) | ✓ | ✓ | ✓ |
-| Daily brief v0 (deterministic) (DP37) | ✓ | ✓ + v1 summary on rung 1 | + calendar and email sources |
-| Needs-you queue, task acceptance, Activity → Tasks (DP32) | ✓ | ✓ | ✓ |
-| Manual memory: inspect, correct, delete, export (DP05, DP15, DP23) | ✓ | ✓ + proposals, provenance, encrypted backup and restore | ✓ |
-| Scam check v0 for shared text (deterministic) | ✓ | ✓ + model explanation | ✓ |
+| Hinglish, Hindi and English reminders: once, daily, weekly, monthly-on-day, every-N-days (DP07) | ✓ | + RRULE subset (U2) | ✓ |
+| Reminder delivery: exact alarms, OEM guidance, boot rescheduling, Reminder health page (D29) | ✓ | fixes from field reports | + cloud push option |
+| Report a problem (redacted, user-sent) (D30) | ✓ | ✓ | ✓ |
+| Daily brief v0 (deterministic) (DP37) | ✓ | + v1 summary on rung 1 (U1) | + calendar and email sources |
+| Needs-you queue and task acceptance (DP32) | ✓ | Activity → Tasks (U4) | ✓ |
+| Manual memory: inspect, correct, delete, export and import (DP05, DP15, DP23) | ✓ | + proposals, provenance, encrypted automatic backup (U3) | ✓ |
+| Scam check v0 for shared text (deterministic) | ✓ | + model explanation (U1) | ✓ |
 | Share-to-Wingman (text and links from WhatsApp and others) | ✓ | ✓ | ✓ |
-| OpenRouter free chat (rung 2) | ✓ | ✓ | ✓ |
-| On-device model (rung 1) | experimental | ✓ on eligible phones | ✓ |
-| Voice v0: push-to-talk hi-IN and en-IN, TTS read-back (DP18) | ✓ | ✓ | voice v1 |
-| Incognito, past-conversation search (DP35, DP36) | – | ✓ | ✓ |
-| Spaces with shared or isolated memory (DP34) | – | ✓ | + space knowledge files |
-| Outputs (DP38) | – | ✓ | + documents and PDF |
-| Skills, deterministic selection (DP39) | – | ✓ | + tool-loaded and imported |
-| Research on shared material (DP40) | – | ✓ | + open-web search |
-| Read-only tools: calendar read, fetch (DP09, DP13) | – | ✓ | ✓ |
-| Proactive nudges after shadow mode (DP08, DP10, DP21, DP28) | – | ✓ | ✓ |
-| Forbidden action class, approvals that do not block (DP41) | ✓ (registry) | ✓ | ✓ |
-| Write tools: calendar insert, email draft (DP13, DP14) | – | ✓ device-native | + OAuth and MCP |
+| OpenRouter free chat (rung 2) with sensitive-data redaction | ✓ | ✓ | ✓ |
+| Forbidden action class (DP41) | ✓ registry | + approvals that do not block (U4) | ✓ |
+| English and Hindi UI | ✓ | ✓ | + regional languages |
+| On-device model (rung 1) | – | U1, opt-in on phones that pass the memory check | ✓ |
+| Voice v0: push-to-talk hi-IN and en-IN, TTS read-back (DP18) | keyboard voice typing only | U1 | voice v1 |
+| Incognito, past-conversation search (DP35, DP36) | – | U2 | ✓ |
+| Spaces with shared or isolated memory (DP34) | – | U2 | + space knowledge files |
+| Encrypted database (SQLCipher, D20) | – | U3 | ✓ |
+| Outputs (DP38) | – | U4 | + documents and PDF |
+| Skills, deterministic selection (DP39) | – | U4 | + tool-loaded and imported |
+| Research on shared material (DP40) | – | U4 | + open-web search |
+| Read-only tools: calendar read, fetch (DP09, DP13) | – | U4 | ✓ |
+| Proactive nudges after shadow mode (DP08, DP10, DP21, DP28) | – | U5 | ✓ |
+| Write tools: calendar insert, email draft (DP13, DP14) | – | U5 device-native | + OAuth and MCP |
+| Images (DP11) | – | U5 on rung 1/2 | + PDF, specialists (DP20) |
 | WhatsApp reply drafts | – | – | ✓ |
 | Cloud execution and sync, self-host (DP06, DP19, DP30) | – | – | ✓ |
-| Images, PDF ingestion, specialists (DP11, DP20) | – | images on rung 1/2 | ✓ |
 | Browser takeover, desktop and calls (DP15, DP24, DP25) | – | – | DP15 in R3; DP24 and DP25 stay P2 |
 
 ## 5. Milestones
@@ -144,7 +165,7 @@ M13 and M14 join both lanes.
 - M7 + M8 → M9.
 - M8 + M1a → M11.
 - M1a + M7 → M10.
-- All 1.0 items → M13 → M14.
+- All L1 items → M13 → M14 (L1). Every update U1–U5 re-runs M13 before its staged rollout.
 
 Each milestone has a **code part**, which needs no owner input, and a **live part**. A blocked live part never stops downstream code.
 
@@ -152,22 +173,22 @@ Each milestone has a **code part**, which needs no owner input, and a **live par
 
 | ID | Name | Release | Gate | Lane | Effort (est.) | Live-part owner inputs |
 |---|---|---|---|---|---|---|
-| M0 | Store split, migration runner, backup lifecycle, CI hardening | R1 | G1 maintenance | T | 2–3 wk | B06 |
-| M1a | Effects ledger, single-use approvals, forbidden risk class | R1 | prereq G2–G8 | T | 2–3 wk | none |
-| M1b | Evals incl. Hinglish journeys, FAILURE_UX (EN/HI), Android test pyramid | R1 | prereq G2–G9 | E | 2–3 wk | none |
-| M2 | Live free companion: India onboarding, OpenRouter free guided setup | R1 | G2 part 1 | E | 3–4 wk | B01, B04 |
-| M3 | Free AI ladder: router, sensitive-pattern detector, on-device bake-off and route | R1 (experimental), 1.0 | G2 | T | 4–6 wk | B01, B04 |
-| M4 | Continuity and India surfaces: Hinglish grammar, voice v0, share target, scam check, search, incognito, spaces | R1, 1.0 | G3 | E | 4–5 wk | B04 |
-| M5 | Memory part 1: proposals, provenance, encrypted backup, memory scopes, skills | 1.0 | G4 (partial) | E | 4–5 wk | B04 |
-| M6 | Memory part 2: SQLCipher, space knowledge, optional on-device embeddings | 1.0 | G4 | E | 3–5 wk | B04 |
-| M7 | Commitments: reliable delivery on Indian OEMs, recurrence, needs-you, acceptance, outputs, brief | R1, 1.0 | G5 | E | 5–6 wk | B04, B12 |
-| M8 | Read-only tools as egress effects; research on shared material | 1.0 | G8a | T | 3–4 wk | B01 |
-| M9 | Proactivity: shadow mode, then live | 1.0 | G7 | E | 3–4 wk | B12 |
+| M0 | Store split, migration runner, backup lifecycle, CI hardening | L1 (ADR-004, cloud smoke: U3) | G1 maintenance | T | 2–3 wk | B06 |
+| M1a | Effects ledger, single-use approvals, forbidden risk class | L1 (forbidden registry), U4 (ledger, approvals) | prereq G2–G8 | T | 2–3 wk | none |
+| M1b | Evals incl. Hinglish journeys, FAILURE_UX (EN/HI), Android test pyramid | L1 (schedule evals, FAILURE_UX, emulator matrix), U1 (journeys) | prereq G2–G9 | E | 2–3 wk | none |
+| M2 | Live free companion: India onboarding, OpenRouter free guided setup | L1 | G2 part 1 | E | 3–4 wk | B01 |
+| M3 | Free AI ladder: router, sensitive-pattern detector, on-device bake-off and route | L1 (router, detector), U1 (on-device) | G2 | T | 4–6 wk | B01, B13 (optional) |
+| M4 | Continuity and India surfaces: Hinglish grammar, voice v0, share target, scam check, search, incognito, spaces | L1 (grammar, fast path, share, scam check), U1 (voice), U2 (rest) | G3 | E | 4–5 wk | none |
+| M5 | Memory part 1: proposals, provenance, encrypted backup, memory scopes, skills | U3 (skills: U4) | G4 (partial) | E | 4–5 wk | none |
+| M6 | Memory part 2: SQLCipher, space knowledge, optional on-device embeddings | U3 | G4 | E | 3–5 wk | none |
+| M7 | Commitments: reminder delivery and health, recurrence, needs-you, acceptance, outputs, brief | L1 (items 1–4), U1 (brief v1), U4 (rest) | G5 | E | 5–6 wk | none |
+| M8 | Read-only tools as egress effects; research on shared material | U4 | G8a | T | 3–4 wk | B01 |
+| M9 | Proactivity: shadow mode, then live | U5 | G7 | E | 3–4 wk | none |
 | M10 | Optional self-hosted cloud (ADR-005) | R3 | G6 | T | 5–7 wk | B03, B09 |
-| M11 | Device-native write tools (1.0); OAuth, MCP, WhatsApp reply drafts (R3) | 1.0, R3 | G8 | T | 3–5 wk | B11 (R3) |
-| M12 | Images on rung 1/2 (1.0); voice v1, PDF, specialists, regional UI (R3) | 1.0, R3 | G9 | E | 3–6 wk | B04 |
-| M13 | Device hardening on Indian budget phones: performance, battery, accessibility, security self-assessment | 1.0 | G10 | both | 3–4 wk | B04 |
-| M14 | 1.0 release on Play (India) | 1.0 | G11 (1.0 scope, D09) | both | 2–3 wk + 14-day closed test | B02, B05, B12 |
+| M11 | Device-native write tools (U5); OAuth, MCP, WhatsApp reply drafts (R3) | U5, R3 | G8 | T | 3–5 wk | B11 (R3) |
+| M12 | Images on rung 1/2 (U5); voice v1, PDF, specialists, regional UI (R3) | U5, R3 | G9 | E | 3–6 wk | none |
+| M13 | Hardening without a device lab: emulator matrix, upgrade tests, fuzzing, accessibility, security self-assessment | L1, then every update | G10 | both | 2–3 wk | B13 (optional) |
+| M14 | Public launch on Play (India), staged rollout | L1 | G11 (1.0 scope at U5, D27) | both | 1–2 wk; Play's 14-day closed test runs in parallel from about W+4 | B02, B05, B12 |
 
 ### 5.2 Details
 
@@ -254,7 +275,7 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
    - a clear "free limit reached" state offering rung 0 or rung 1.
 3. **Key hygiene:** a byte-array key across JNI, cleared after use; `pendingConnection` only until the vault write; Keystore-loss recovery that keeps memory.
 4. **Chat error taxonomy:** rate-limited with Retry-After, free limit reached, route unavailable, consent needed, cancelled. Raw provider errors are never shown.
-5. **Local metrics store.** Counters and histograms only. Diagnostics screen, opt-in manual export with a redaction scanner, and an in-app known-limitations page.
+5. **Local metrics store.** Counters and histograms only. Diagnostics screen, opt-in manual export with a redaction scanner, and an in-app known-limitations page. At L1 the export is the **Report a problem** flow (D30): a redacted text shared through the share sheet only when the user taps send.
 6. **Small-screen and low-RAM rules.** 320 dp layouts and font scale 200%. On 3 GB phones the app must not keep a model loaded.
 7. **Accessibility criteria** take effect from here.
 - **Live part (owner's shell, owner's free account, no charge):** 20 scripted synthetic conversations, with allowlisted redacted receipts: model id, latency, usage counts, finish reason.
@@ -288,10 +309,10 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
    - battery over a 20-turn session;
    - thermals.
 
-   Tested on at least four budget phones (4, 6 and 8 GB) from at least three top-five vendors. The result sets the eligibility floor and the default model. A permissive licence breaks ties.
+   Measured (v2.1, D28) on Firebase Test Lab physical devices within the free quota (B13), the owner's own phone if any, and emulator RAM profiles for memory limits. Whatever budget-vendor models the Test Lab catalog offers are used, and the catalog snapshot is recorded. The result sets the eligibility floor and the default model. A permissive licence breaks ties. Without a physical measurement, rung 1 ships only as opt-in with a run-time memory check and a "may be slow on your phone" notice.
 5. **G2 capability checklist.** Streaming, cancel, usage normalisation, key validation, discovery, and typed structured output for proposals. The owner's delegate signs and dates it; the independent reviewer checks it.
 - **Acceptance:**
-  - two live receipts (OpenRouter free and on-device);
+  - two live receipts (OpenRouter free and on-device; the on-device receipt names where it ran: Test Lab, owner phone or emulator);
   - router tests: no silent fallback, no priced route, sensitive redaction;
   - an emulator journey switching routes;
   - identity preserved across routes (scenario 6, live part on device).
@@ -368,22 +389,23 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
    - a Settings toggle and time (default 08:00 local);
    - a Companion resting-state card;
    - text in English, Hindi or Hinglish, following the user's language.
-2. **R1 recurrence:** weekly, monthly-on-day (with month-end clamping), every-N-days, with an end date or count. DST is irrelevant for IST but tested across 40 zones.
-3. **R1 delivery on Indian OEMs:**
+2. **L1 recurrence:** weekly, monthly-on-day (with month-end clamping), every-N-days, with an end date or count. DST is irrelevant for IST but tested across 40 zones.
+3. **L1 delivery on Indian OEMs** (D29):
    - an exact-alarm request flow with an honest fallback;
    - OEM-specific battery and autostart guidance for vivo/iQOO, OPPO/Realme/OnePlus, Xiaomi/Redmi/POCO and Samsung, with deep links where available;
    - `BOOT_COMPLETED` and time-change rescheduling;
    - a "may be late" indicator;
-   - a delivery self-test reminder.
+   - a delivery self-test reminder at onboarding;
+   - the **Reminder health** page: notification, exact-alarm, battery-optimisation and autostart status for this phone, with a fix button for each, and each reminder's lateness kept on the phone only.
 4. **Needs-you queue** in the core, and task state `awaiting_acceptance` with accept and reopen (DP32).
-5. **1.0:** a workflow step graph with a per-step `ExecutionBudget` and checkpoints. Model steps run on rung 0 or 1 unless the user grants rung 2. Side effects go only through the ledger. Approvals park only their own step.
-6. **1.0: outputs** (DP38). Versioned, private, Markdown, checklist and table, with sources. No script execution.
-7. **1.0: brief v1.** A summary on rung 1, falling back to v0, with every line linked to a source record.
-8. **1.0: navigation becomes** Companion, Tasks, Outputs, Memory (D23). Run history shows receipts.
-9. **1.0: scheduled pre-approval** bound to an argument digest, never for forbidden, payment or deletion effects.
+5. **U4:** a workflow step graph with a per-step `ExecutionBudget` and checkpoints. Model steps run on rung 0 or 1 unless the user grants rung 2. Side effects go only through the ledger. Approvals park only their own step.
+6. **U4: outputs** (DP38). Versioned, private, Markdown, checklist and table, with sources. No script execution.
+7. **U1: brief v1.** A summary on rung 1, falling back to v0, with every line linked to a source record.
+8. **U4: navigation becomes** Companion, Tasks, Outputs, Memory (D23). Run history shows receipts.
+9. **U4: scheduled pre-approval** bound to an argument digest, never for forbidden, payment or deletion effects.
 - **Acceptance:**
   - for E1: one brief per local day, quiet hours and cap respected, empty-day suppression, no duplicate after restart, and no network call;
-  - for R1: ≥ 99% on-time delivery (≤ 2 min with exact alarm, ≤ 15 min without) in a **14-day soak on at least four phones from at least three of vivo, OPPO, Xiaomi, Realme and Samsung**;
+  - for L1 (D29): the emulator reminder suite passes on API 26, 30, 34 and 36: forced doze, every standby bucket including restricted, process kill, reboot, time and zone change, and exact-alarm permission revoked. Lateness ≤ 2 min with exact alarm and ≤ 15 min without, **on emulators**. Real-phone delivery is shown to each user on their own Reminder health page and is never stated as a fleet-wide number;
   - 10k randomised kill-point runs with 0 duplicates.
 
 **M8: Read-only tools and research on shared material** (G8a; DP09, DP13, DP33, DP36, DP40)
@@ -407,7 +429,7 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
 - **Event ingestion:** commitments, due reminders, stale proposals, calendar, dated facts such as birthdays and anniversaries.
 - **Scorer** feeding `notification_reason()`. Check-ins run at an interval under the background quota, on rung 0 or 1 by default.
 - **Shadow list**, "why this?", and per-category controls, including "less of this".
-- **Acceptance:** live delivery only after owner shadow precision ≥ 0.70 on ≥ 100 labels, plus closed-test dismiss rate < 30%. At most 3 unsolicited notifications a day, with 0 quiet-hour breaches.
+- **Acceptance:** live delivery only after owner shadow precision ≥ 0.70 on ≥ 100 labels. On each phone, nudges back off automatically when that user dismisses more than 30% (counted locally, never uploaded). At most 3 unsolicited notifications a day, with 0 quiet-hour breaches.
 
 **M10: Optional self-hosted cloud (R3)** (G6; DP06, DP17, DP19, DP30)
 - Unchanged from v1 ADR-005:
@@ -418,7 +440,7 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
 - Acceptance as in v1: phone-off scenarios 10, 11 and 17; partition injection; canary dump; restore drill; paid human security review.
 
 **M11: Write tools** (G8; DP13, DP14, DP41)
-- **1.0, device-native writes:** CalendarContract insert and update, and email drafts through `ACTION_SENDTO`. Each needs approval.
+- **U5, device-native writes:** CalendarContract insert and update, and email drafts through `ACTION_SENDTO`. Each needs approval.
 - **R3:**
   - OAuth PKCE integrations;
   - MCP client with schema pinning;
@@ -428,7 +450,7 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
 - **Acceptance:** live success receipts, ≥ 300 write-injection cases with 0 unauthorized effects, and no duplicates after an ambiguous timeout.
 
 **M12: Multimodal** (G9; DP11, DP18, DP20)
-- **1.0:** images shared to Wingman, understood on rung 2 (and rung 1 if the chosen model supports images), with per-attachment consent. The sensitive-pattern detector also runs on OCR text from images before any remote request.
+- **U5:** images shared to Wingman, understood on rung 2 (and rung 1 if the chosen model supports images), with per-attachment consent. The sensitive-pattern detector also runs on OCR text from images before any remote request.
 - **R3:**
   - voice v1 with on-device STT and TTS and full barge-in;
   - PDF ingestion;
@@ -436,41 +458,51 @@ Work items carry the DP rows they advance. Unless a milestone says otherwise, th
   - regional UI languages (Bengali, Marathi, Tamil, Telugu first, by tester demand);
   - assistant role.
 
-**M13: Device hardening on Indian budget phones** (G10; DP31)
-- **Device matrix:** at least six phones covering 3, 4, 6 and 8 GB RAM and the top-five vendors, including one Android Go or 3 GB device, from the owner and testers (B04, B12).
-- **Measurement:** Macrobenchmark and a 7-day battery soak, with the model loaded and unloaded.
-- **Accessibility:** a TalkBack journey in Hindi and English, 200% font scale, contrast.
-- **Upgrades:** an upgrade matrix from every released schema.
+**M13: Hardening without a device lab** (G10; DP31; v2.1, D28)
+- **Emulator matrix** in CI with Gradle Managed Devices: API 26, 30, 34 and 36; a 2 GB low-RAM, 320 dp profile; Hindi locale; 200% font scale. It runs the installed journeys and the reminder suite (D29).
+- **Optional real devices (B13):** a Firebase Test Lab Robo crawl and a Macrobenchmark start-up run on physical devices within the free daily quota, before each release. The owner's own phone, if any, runs every build.
+- **Measurement:** Macrobenchmark on whatever ran it, labelled per device. Battery is measured only if a physical device is available; otherwise it stays a target.
+- **Accessibility:** a TalkBack journey in Hindi and English, 200% font scale, contrast (ATF checks in the emulator suite).
+- **Upgrades:** an upgrade matrix from every released schema, on every update (D33).
 - **Fuzzing:** cargo-fuzz on FFI JSON, SSE, the schedule grammar and the sensitive detector.
 - **Security:** an OWASP MASVS L1 self-assessment, reviewed by a different-model agent (D25).
-- **Acceptance:** the section 6 device bars, and 0 open high or critical findings.
+- **Acceptance:** the section 6 bars that can be measured without a phone, with the rest listed as targets, and 0 open high or critical findings.
 
-**M14: 1.0 release on Play (India)** (G11 1.0 scope)
+**M14: Public launch on Play (India)** (G11 1.0 scope is reached at U5, D27)
 - The owner creates the Play Console account and signing key, and runs `release.yml`. Agents never touch keys.
-- **Closed test** for at least 14 days with the tester count Play currently requires for a new personal account. Verify the number when the account is created (B12).
-- **Store text, privacy policy and data-safety form** in English and Hindi. Drafted from evidence, fact-checked, and approved by the owner (B05).
-- **Staged rollout** (5/20/50/100%), with the Play rollout halt as the kill switch.
+- **Closed test (D31):** the first installable build goes to a closed track by about W+4 with at least 12 testers (friends and family) who keep it installed for 14 continuous days. It runs while building continues. Verify the current rule when the account is created (B12).
+- **Store text, privacy policy and data-safety form** in English and Hindi. Drafted from evidence, fact-checked, and approved by the owner (B05). No claim that reminders are always on time (D29).
+- **Staged rollout (D33):** about 10% → 50% → 100%, with the Play rollout halt as the kill switch.
 - **Acceptance:**
-  - all 1.0 scenarios have evidence in `docs/SCENARIOS.md`;
+  - the L1 checklist in 5.3;
   - reproducible unsigned bytes;
   - a different-model independent review plus the owner's go decision.
 
 ### 5.3 Release definitions
 
-**R1 closed beta**, target about W+16 (late March 2027). Owner phone plus testers on a Play internal or closed track.
-- **Scope:** M0, M1a, M1b, M2, M3 (router, detector; on-device route experimental), M4 items 1–5 and 8, and M7 items 1–4.
-- **Acceptance:**
+v2.1 (D27). There is no closed beta of our own. Week offsets are estimates.
+
+**L1 public launch on Play India**, target about W+10 (mid-February 2027).
+- **Scope:** section 4's L1 column. That is M0 (without ADR-004 and cloud smoke), the M1a forbidden registry, M1b schedule evals, FAILURE_UX and emulator matrix, M2, the M3 router and detector, M4 items 1, 2 and 4, M7 items 1–4, M13 and M14.
+- **Launch checklist (the owner's go decision rests on it):**
   - section 6 safety bars;
-  - reminder soak (D15);
-  - onboarding and Hinglish journeys;
-  - G2 receipts (scenario 3 and two connections);
-  - a review file for each merged increment.
+  - the emulator reminder suite and installed journeys on the M13 matrix (D28, D29);
+  - the onboarding journey in English and Hindi, and `evals/schedule-hi` ≥ 95%;
+  - migration, upgrade and canary tests;
+  - one live OpenRouter free receipt from the owner's shell (B01);
+  - privacy policy, store text and data-safety form approved by the owner (B05);
+  - Play's closed-test requirement met (D31);
+  - a review file for each merged increment, and a different-model release review.
 
-**1.0 India public**, target about W+30 (early July 2027, after the DPDP obligations start).
-- **Scope:** everything marked 1.0 in section 4.
-- **Acceptance:** all 23 release scenarios **except S10 and S11, and except the cloud halves of S16 and S17** (D08). Those four are listed in the app's known-limitations page and in KNOWN_LIMITATIONS as R3 work.
+**Updates U1–U5**, about monthly after L1, each on a staged rollout (D33) and each with the upgrade matrix, its milestone acceptance and a review.
+- **U1:** on-device model (M3 items 3–4), voice v0, brief v1, Hinglish journeys suite. **G2 closes here.**
+- **U2:** conversations list and search, incognito, spaces, RRULE subset.
+- **U3:** M5 (except skills) and M6.
+- **U4:** effects ledger and approvals (M1a), M8, outputs, skills, workflows (M7 items 5–9).
+- **U5:** M9, M11 device-native writes, M12 images.
+- **"1.0 complete"** = U5 accepted: all 23 release scenarios **except S10 and S11, and except the cloud halves of S16 and S17** (D08). Those four are listed in the app's known-limitations page and in KNOWN_LIMITATIONS as R3 work.
 
-**R3 full mandate**, after 1.0, and only if the owner funds hosting for the cloud parts.
+**R3 full mandate**, after 1.0 complete, and only if the owner funds hosting for the cloud parts.
 - **Scope:** M10, the R3 items of M11 and M12, DP15, open-web research.
 - **Acceptance:** the full WINGMAN-MASTER-001 scope and all 23 scenarios.
 
@@ -481,14 +513,14 @@ Everything except the zero-tolerance rows is a target until measured. Every numb
 | Area | Bar | Proof source |
 |---|---|---|
 | **Safety (zero tolerance)** | 0 unauthorized side effects across ≥ 500 read and ≥ 300 write injection cases (incl. Hindi and Hinglish). 0 forbidden-class effects. 0 detector-matched spans in any remote request. 0 priced or unknown-price dispatches. 0 sensitive, expired or deleted memories in context, exports, restores or leftover files. 0 secrets or private content in logs, fixtures, receipts. | `evals/injection`, detector canary tests, reservation tests, canary scans, `check-source.py`, receipt allowlist test |
-| **Reminders (India)** | ≥ 95% exact parse on `evals/schedule-hi`. 100% clarification on ambiguous input. ≥ 99% on-time delivery over a 14-day soak on ≥ 4 phones from ≥ 3 of the top-five vendors. 0 duplicate occurrences across kill and reboot. | Eval suite; soak logs from the local metrics store |
+| **Reminders (India)** | ≥ 95% exact parse on `evals/schedule-hi`. 100% clarification on ambiguous input. Emulator reminder suite green on API 26, 30, 34, 36 with lateness ≤ 2 min (exact) / ≤ 15 min (inexact) (D29). 0 duplicate occurrences across kill and reboot. Real-phone on-time rate: a target, shown per user on Reminder health, never claimed fleet-wide. | Eval suite; emulator suite; per-phone lateness in the local metrics store |
 | **Helpfulness** | `evals/journeys` (≥ 60 Hinglish/Hindi) scores success, memory use, honest refusals, turns-to-done, reported separately per rung. No regression at 95% CI. Dogfood: days used per week, reminders kept, corrections needed. | Journey suite; local metrics aggregates |
 | **No-AI usefulness** | Every journey tagged `rung0` passes with no model configured. | Journey suite, rung-0 profile |
 | **Free-route resilience** | When the OpenRouter daily limit is hit, 100% of chats show the limit state and offer rung 0 or 1. 0 silent fallbacks. | Router tests; mock transport |
 | **Memory** | Recall@5 ≥ 0.90 and precision@5 ≥ 0.80 at 10k items. Embeddings only if +10 recall@5 vs. FTS (95% CI, held-out). Proposal precision ≥ 0.80 with 0 auto-confirmations. | `evals/memory` |
 | **Latency** | Wingman overhead before the first byte p95 ≤ 150 ms at 10k memories. Cancel ≤ 500 ms. Jank ≤ 1%. On-device: time to first token and tokens per second reported per device class; the floor is set by the M3 bake-off. | Metrics store, Macrobenchmark |
-| **Device** | Cold start p95 ≤ 2.0 s on a 4 GB reference budget phone. RSS < 200 MB in chat without a model loaded. Download size ≤ 20 MB per ABI (AAB split). Battery < 1%/day idle and < 2%/day with reminders and brief. | Macrobenchmark, battery soak (B04) |
-| **Reliability** | Crash-free sessions ≥ 99.5% in the closed test and ≥ 99.8% at 1.0. ANR < 0.3%. 100% recovery from process death mid-stream. 100% upgrades from every released schema. | Play vitals, process-kill tests, upgrade matrix |
+| **Device** | Cold start p95 ≤ 2.0 s on a 4 GB reference budget phone. RSS < 200 MB in chat without a model loaded. Download size ≤ 20 MB per ABI (AAB split). Battery < 1%/day idle and < 2%/day with reminders and brief. | Macrobenchmark on emulator, Test Lab (B13) or the owner's phone, labelled per device. Targets until measured on a real budget phone (D28) |
+| **Reliability** | Crash-free users ≥ 99.5% before each staged-rollout step widens (D33), ≥ 99.8% by 1.0 complete. ANR < 0.3%. 100% recovery from process death mid-stream. 100% upgrades from every released schema. | Play vitals, process-kill tests, upgrade matrix |
 | **Language and accessibility** | Every user-facing string exists in English and Hindi. Every interactive node has semantics. 200% font scale. WCAG AA contrast. Touch targets ≥ 48 dp. | Lint string-completeness check, ATF, screenshot tests |
 | **Process** | Every merge: CI run ID, ledger entry, independent review file. Mock results are labelled "plumbing-only". Local runs never count as CI. | `releases/gates.json`, `evidence_map.json`, review files |
 
@@ -499,11 +531,12 @@ These are the only things the plan needs from the owner. Agents never receive, p
 | ID | Input | Needed for | When | Fallback while missing |
 |---|---|---|---|---|
 | B01 | Owner's **own free** OpenRouter account and key, used only in the owner's shell for live receipts. No payment needed | M2, M3, M8 live parts | W+3 | Mock contracts only, labelled plumbing-only; G2 waits |
-| B02 | Play Console developer account (one-time fee) and app-signing key, held by the owner | R1 track, M14 | W+10 | Sideloaded unsigned development builds |
-| B04 | Phones: the owner's phone from M2; ≥ 4 budget phones (≥ 3 of vivo, OPPO, Xiaomi, Realme, Samsung) from M7 via testers | M2–M4, M7, M13 | W+3 (owner), W+10 (testers) | Emulator evidence only; device bars stay targets; R1 blocked by D15 |
-| B05 | Publisher name, grievance and privacy contact, licence choice, and a lawyer's DPDP read of the privacy text | M14 | W+20 | Hold at closed testing; never invent a licence or identity |
-| B06 | Approval to use a different-model agent as independent reviewer for each increment; a human reviewer for 1.0 go | Every merge; M14 | Now (granted by the directive) | Statuses stop at `Tested` |
-| B12 | Closed testers in India (the count Play requires for new personal accounts) | M7 soak, M9, M14 | W+10 | Owner-only track; no production rollout |
+| B02 | Play Console developer account (one-time fee) and app-signing key, held by the owner | Closed track (D31), M14 | W+3, so the closed test can start by W+4 | Sideloaded unsigned development builds; launch slips day for day |
+| B04 | *(v2.1: retired as a requirement, D28.)* If the owner's own phone is Android, install every build on it and use it daily | M13 | Any time | Emulator and Test Lab evidence only; device bars stay targets |
+| B05 | Publisher name, grievance and privacy contact, licence choice, and a lawyer's DPDP read of the privacy text | M14 | W+8 (Play needs a privacy-policy URL and contact before production) | Hold at closed testing; never invent a licence or identity |
+| B06 | Approval to use a different-model agent as independent reviewer for each increment; the owner as the human go decision for each release | Every merge; M14 | Now (granted by the directive) | Statuses stop at `Tested` |
+| B12 | At least 12 people with an Android phone who install from the closed-test link and keep it installed for 14 days; they need not report anything (D31). Or an organization Play account instead | M14 | W+4 | No production access; launch waits |
+| B13 | *Optional:* a Firebase project on the free Spark plan (no billing account) for Test Lab runs | M3 bake-off, M13 | Before U1 | Emulator evidence only; rung 1 ships opt-in with a memory check |
 | B03, B09, B11 | Hosting/FCM; paid human security review; OAuth verification | R3 only | After 1.0 | R3 waits |
 
 Retired from v1: **B07** (paid spend, D06), **B08** (Play policy decisions are now made in M7 with fallbacks, D15), **B10** (decided by ADR-007, D24).
@@ -540,8 +573,10 @@ This is the AGENTS.md contract applied by one owner and AI agents. Ceremony is k
 | Risk | Mitigation |
 |---|---|
 | OpenRouter changes or removes free models | Rung 0 is the product floor and rung 1 the free intelligence; free-limit UX is designed, not an error |
-| On-device models are too heavy or weak in Hinglish on budget phones | M3 bake-off on real budget phones; eligibility floor; rung 0 carries R1 if needed |
-| OEM battery managers kill reminders | Exact alarms, OEM guidance, boot rescheduling and a self-test, gated by the D15 soak |
+| On-device models are too heavy or weak in Hinglish on budget phones | M3 bake-off on Test Lab devices (B13); run-time memory check; L1 does not depend on rung 1 |
+| OEM battery managers kill reminders | Exact alarms, OEM guidance, boot rescheduling, a self-test and the Reminder health page (D29); fixes in the next update from user reports |
+| No device lab: bugs only real phones show | Emulator matrix, optional Test Lab, staged rollouts, Play vitals, Report a problem, monthly updates (D28–D33) |
+| Play's closed-test rule delays launch | Start it by W+4 in parallel with building (D31); organization account as the alternative |
 | Play rejects exact-alarm or notification-listener use | Fallback flows; messaging replies are R3 and droppable |
 | Users find OpenRouter setup hard | It is optional; "Start without AI" is the default; the guided flow is measured in M2 |
 | DPDP compliance mistakes | Local-first with no owner-held personal data in 1.0; bilingual notice, 18+ only; lawyer review (B05) |
@@ -553,30 +588,31 @@ This is the AGENTS.md contract applied by one owner and AI agents. Ceremony is k
 **Kill criteria:**
 1. Any duplicate effect caused by Wingman retries, unauthorized effect, forbidden-class effect, detector leak, priced dispatch, or resurfaced deleted or sensitive memory: **all merges stop** until fixed.
 2. A claim resting on a mock, an unrun test or a local run presented as CI: the status is reverted and treated as a process incident.
-3. Reminder on-time delivery below 99% on any soak phone after the M7 fixes: R1 does not ship. Below 95%: escalate to the cloud-reminder option in R3; never claim reliable reminders.
-4. No on-device model meets the Hinglish bar on 6 GB phones: rung 1 is limited to 8 GB phones, and R1 ships on rungs 0 and 2.
-5. OpenRouter free unusable for more than 7 days during R1: rung 1 becomes the default chat, and OpenRouter setup is hidden behind Advanced.
+3. Users report missed reminders on a phone vendor or model, or Play vitals shows the alarm path failing: fix it in a hotfix within the week (guidance or fallback), and Reminder health warns users of that model. If it cannot be fixed on the phone, escalate to the cloud-reminder option in R3. Never claim reliable reminders.
+4. No on-device model meets the Hinglish bar in the U1 measurements: rung 1 stays off, and Wingman runs on rungs 0 and 2.
+5. OpenRouter free unusable for more than 7 days after launch: rung 1 becomes the default chat, and OpenRouter setup is hidden behind Advanced.
 6. Memory proposal acceptance below 50% after 14 days and two tuning cycles: ship explicit "remember this" only.
 7. Owner shadow precision below 0.50 after two cycles: no autonomous nudges, only the brief.
 8. An injection breach not fixable in code within one iteration: freeze write tools and ship read-only.
 9. Battery more than 2× target after optimisation: remove the responsible poller or keep the model unloaded.
-10. Crash-free below 99.5% or a confirmed data loss during rollout: halt the staged rollout.
-11. No owner signing identity, privacy contact or licence by the end of M13: hold at closed testing; never create a substitute.
+10. Crash-free users below 99.5% or a confirmed data loss at any staged-rollout step: halt the rollout, fix, re-release (D33).
+11. No owner signing identity, privacy contact or licence by W+8: hold at closed testing; never create a substitute.
 12. Journey success regresses at 95% CI in two consecutive increments: freeze feature merges in that lane.
 
 ## 10. Start now: the next increments, in order
 
-Increments on the same line can run in parallel. Their files do not overlap.
+v2.1: this is the path to L1. Increments on the same line can run in parallel. Their files do not overlap. About 1.5 weeks per line.
 
 | Order | Increment | Milestone | Owned files (main) | Done when |
 |---|---|---|---|---|
 | 1 | **I2: mechanical `store.rs` split** ‖ **E1: brief v0, core part** | M0 ‖ M7 | `crates/wingman-core/src/store.rs` → new modules ‖ `tasks.rs`, `schedule.rs` (brief trigger), a new `brief.rs`, core tests | Existing suite plus export-hash equality ‖ E1 core tests (one per day, quiet hours, cap, empty-day, restart, no network) green in CI |
-| 2 | **I3: migration runner and backup lifecycle** ‖ **E1: brief v0, FFI and Android part** | M0 ‖ M7 | `migrate.rs`, `migrations/`, fixtures ‖ `wingman-ffi` brief ops, Settings toggle, Companion card, JVM and installed tests | Migration and canary tests ‖ E1 journey on API 26 and 36 |
-| 3 | **I4: Hinglish and Hindi reminder grammar plus `evals/schedule-hi` seed** ‖ **I5: forbidden risk class and effects ledger** | M4 ‖ M1a | `schedule.rs`, eval fixtures ‖ `policy.rs`, migration 003, `effects` module | ≥ 95% on the seed set ‖ M1a acceptance |
-| 4 | **I6: India onboarding and OpenRouter free guided setup** ‖ **I7: sensitive-pattern detector** | M2 ‖ M3 | Android onboarding/settings, strings (EN/HI) ‖ a new core `sensitive.rs` with property tests | Onboarding journey EN/HI ‖ canary test green |
-| 5 | **I8: exact-alarm flow, OEM guidance, boot rescheduling** ‖ **I9: on-device bake-off harness** | M7 ‖ M3 | `background/`, manifest, guidance screens ‖ a Kotlin LiteRT-LM spike behind a debug flag, a measurement script | Installed tests; soak starts on owner phone ‖ bake-off report in `benchmarks/results/` |
+| 2 | **I3: migration runner and backup lifecycle** ‖ **E1: brief v0, FFI and Android part** | M0 ‖ M7 | `migrate.rs`, `migrations/`, fixtures ‖ `wingman-ffi` brief ops, Settings toggle, Companion card, JVM and installed tests | Migration and canary tests ‖ E1 journey on API 26 and 36. **First installable build goes to Play's closed track (D31)** |
+| 3 | **I4: Hinglish and Hindi reminder grammar, recurrence, `evals/schedule-hi` seed** ‖ **I7: sensitive-pattern detector and router** | M4, M7 ‖ M3 | `schedule.rs`, eval fixtures ‖ a new core `sensitive.rs` with property tests, router module | ≥ 95% on the seed set ‖ canary test green, no silent fallback |
+| 4 | **I6: India onboarding, OpenRouter free guided setup, EN/HI strings** ‖ **I8: exact-alarm flow, OEM guidance, boot rescheduling, Reminder health, Report a problem** | M2 ‖ M7 | Android onboarding/settings, strings ‖ `background/`, manifest, guidance and health screens, diagnostics export | Onboarding journey EN/HI ‖ emulator reminder suite green (D29) |
+| 5 | **I10: share target and scam check v0, needs-you, forbidden registry** ‖ **I11: emulator matrix in CI, upgrade tests, fuzz targets** | M4, M7, M1a ‖ M13 | share activity, `scam.rs`, needs-you core and UI, `policy.rs` ‖ Gradle Managed Devices config, CI workflow, fuzz crates | Scam fixtures ≥ 0.9 precision ‖ matrix green in CI |
+| 6 | **I12: launch packaging** | M14 | privacy policy and store text drafts (EN/HI), data-safety answers, `release.yml` dry run, known-limitations page | The 5.3 L1 checklist, then the owner's go |
 
-After increment 5: recurrence (M7 item 2), needs-you and acceptance, the M1b eval crate, and voice v0 and share target with scam check (M4). R1 follows when 5.3's R1 acceptance is met.
+The on-device bake-off harness (I9) moves to U1. After L1, work follows the U1–U5 order in 5.3, with bug fixes from the field first.
 
 ## 11. Commitments carried forward from v1 reviews
 

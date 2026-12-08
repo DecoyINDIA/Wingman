@@ -58,7 +58,7 @@ Pages were read through a fetching agent, or through search-result excerpts wher
 - Exact alarms need a user grant on Android 14 (R09). Reminder delivery therefore needs:
   - an exact-alarm permission flow;
   - OEM-specific guidance screens;
-  - a soak test on those brands before any release.
+  - a soak test on those brands before any release. *(Superseded by MASTER_PLAN v2.1 D29: the owner has no test phones, so the emulator reminder suite gates releases and each phone's Reminder health page reports real delivery.)*
 
 ### 5. Law and age
 

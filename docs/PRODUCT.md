@@ -18,8 +18,8 @@ Wingman must be useful with **no AI at all**: reminders, memory, brief, search a
 
 Releases:
 
-- **R1 closed beta.**
-- **1.0 India public.** Device-only, with a recorded scope decision.
+- **L1 public launch on Play India** (MASTER_PLAN v2.1, D27): the core loop only, with no closed beta of our own.
+- **Updates U1–U5**, about monthly, reaching **1.0 complete**: device-only, with a recorded scope decision.
 - **R3 full mandate,** adding cloud execution and sync.
 
 1.0 is free with no ads and no analytics SDK. Revenue would need a new ADR. Section 4 of MASTER_PLAN v2 lists what ships in each release.

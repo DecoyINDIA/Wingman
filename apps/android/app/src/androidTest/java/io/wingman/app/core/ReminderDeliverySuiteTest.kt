@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.Intent
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -11,8 +12,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTouchInput
-import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.work.WorkManager
@@ -218,26 +217,23 @@ class ReminderDeliverySuiteTest {
             }
         }
 
-        // performScrollToNode scrolls at LazyColumn item granularity. The three device-status rows live in
-        // one tall Panel item, so a row can be composed yet clipped below the fold on short or low-density
-        // screens. Nudge the list until the target is actually on screen; the assertion stays strict.
+        // performScrollToNode scrolls the LazyColumn to the matched node. "Blocked" appears twice when the
+        // Delivery panel is composed (Notifications row status and the blocked-count label), so each status
+        // matcher is scoped to the row whose title is its sibling; every assertion stays strict and unique.
         val scrollTo: (SemanticsMatcher) -> Unit = { matcher ->
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
-            var attempts = 0
-            while (attempts < 6 && runCatching { compose.onNode(matcher).assertIsDisplayed() }.isFailure) {
-                compose.onNode(hasScrollToNodeAction()).performTouchInput {
-                    swipeUp(startY = bottom * 0.8f, endY = bottom * 0.5f)
-                }
-                attempts++
-            }
         }
+        fun rowStatus(status: String, title: String) = hasText(status) and hasAnySibling(hasText(title))
         compose.onNodeWithText("Reminder health").assertIsDisplayed()
-        scrollTo(hasText("Blocked"))
-        compose.onNodeWithText("Blocked").assertIsDisplayed()
-        scrollTo(hasText("May be late"))
-        compose.onNodeWithText("May be late").assertIsDisplayed()
-        scrollTo(hasText("Restricted"))
-        compose.onNodeWithText("Restricted").assertIsDisplayed()
+        val blocked = rowStatus("Blocked", "Notifications")
+        scrollTo(blocked)
+        compose.onNode(blocked).assertIsDisplayed()
+        val late = rowStatus("May be late", "Exact alarms")
+        scrollTo(late)
+        compose.onNode(late).assertIsDisplayed()
+        val restricted = rowStatus("Restricted", "Battery optimization")
+        scrollTo(restricted)
+        compose.onNode(restricted).assertIsDisplayed()
         val reportButton = hasText("Report a problem") and hasClickAction()
         scrollTo(reportButton)
         compose.onNode(reportButton).performClick()

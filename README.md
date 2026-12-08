@@ -17,6 +17,10 @@ Wingman is a native Android personal AI companion in active development. Kotlin/
 - Single-user Axum/PostgreSQL reminder API and worker with a hashed owner bearer token, durable jobs, crash fencing, idempotency, result cursors and tombstones. It has real PostgreSQL/process tests; per-workflow credentials, Android cloud sync, FCM, remote inference and connected tools are not implemented.
 - CI for Rust, Android, PostgreSQL contracts, dependency advisories, native packaging and emulator correctness. Production publication is blocked until all release evidence and owner signing inputs exist.
 
+### Design
+
+The interface follows the Quiet Intelligence design system: [design system](docs/design/DESIGN.md), the mark master [wingman-mark.svg](docs/design/wingman-mark.svg), and the [redesign review record](docs/reviews/QUIET_INTELLIGENCE_REDESIGN.md). The tabs are Companion, Memory, Reminders and Activity; Settings opens from any tab.
+
 ### Build and test
 
 Rust stable is pinned by `rust-toolchain.toml`; use the committed lockfile.

@@ -1,6 +1,6 @@
 # Release scenarios and DOT_PARITY milestone mapping
 
-Status: **Planned mapping; no scenario or DP row is advanced by I1.** This file only maps the 23 release scenarios (ROADMAP) and the 33 DOT_PARITY rows to the milestones of MASTER_PLAN section 5. It records no implementation, test or verification evidence. Scenario names, gates, artifacts, capabilities and priorities are copied from `docs/ROADMAP.md` and `docs/DOT_PARITY.md` and are checked for drift by `tests/release/test_planning_tables.py`.
+Status: **Planned mapping; no scenario or DP row is advanced by I1.** This file only maps the 23 release scenarios (ROADMAP) and the 41 DOT_PARITY rows (DP34–DP41 added 2026-12-08 with ADR-006) to the milestones of MASTER_PLAN section 5. It records no implementation, test or verification evidence. Scenario names, gates, artifacts, capabilities and priorities are copied from `docs/ROADMAP.md` and `docs/DOT_PARITY.md` and are checked for drift by `tests/release/test_planning_tables.py`.
 
 Milestone rule: a gate maps to milestones G1 -> M0, G2 -> M2/M3, G3 -> M4, G4 -> M5/M6, G5 -> M7, G6 -> M10, G7 -> M9, G8 -> M8/M11 (G8a = M8), G9 -> M12, G10 -> M13, G11 -> M14. A scenario with several gates lists every milestone. Only P2 DP rows may be deferred, each with a reason; mandatory (P0/P1) scope is never deferred.
 
@@ -65,7 +65,15 @@ Milestone rule: a gate maps to milestones G1 -> M0, G2 -> M2/M3, G3 -> M4, G4 ->
 | DP27 | Semantic retrieval internals | P0 | M6 |  |
 | DP28 | Deterministic quiet hours and quotas | P0 | M9 |  |
 | DP29 | Free-only budgets | P0 | M2, M3 |  |
-| DP30 | Self-hosting and local inference | P1 | M10 |  |
+| DP30 | Self-hosting and local inference | P1 | M3, M10 |  |
 | DP31 | Performance and battery targets | P0 | M13 |  |
 | DP32 | Quiet task/output separation | P1 | M7 |  |
 | DP33 | Agent security boundaries | P0 | M8, M12 |  |
+| DP34 | Topic spaces with scoped memory | P1 | M4, M5, M6 |  |
+| DP35 | Incognito conversations | P1 | M4, M5 |  |
+| DP36 | Past-conversation search | P1 | M4, M8 |  |
+| DP37 | Daily brief | P1 | M7, M8, M9, M11 |  |
+| DP38 | Versioned outputs | P1 | M7, M8, M12 |  |
+| DP39 | On-demand skills | P1 | M5, M8, M11 |  |
+| DP40 | Multi-step research reports | P1 | M7, M8, M10 |  |
+| DP41 | Non-blocking approvals and refused actions | P0 | M1a, M7, M8, M11 |  |

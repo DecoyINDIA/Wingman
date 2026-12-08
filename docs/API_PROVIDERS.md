@@ -22,6 +22,19 @@ No provider owns companion identity, conversation persistence, memories, task st
 | Ollama/self-hosted LAN model | Device-only local endpoint policy | Planned | Current public gateway rejects HTTP/private addresses; do not bypass this guard to imply support |
 | On-device models | Local model runtime | Planned | Device RAM, model license, installation size, quality and battery require separate validation |
 
+### Provider decisions for 1.0 (ADR-007, 2026-12-08)
+
+| Route | Decision | Reason |
+| --- | --- | --- |
+| OpenRouter `:free` | Enabled (rung 2) | Verified zero price; data collection denied; 50 requests a day per user account |
+| On-device model (LiteRT-LM) | Planned rung 1 and G2's second connection | No account and no per-request cost; licence and eligibility decided by the M3 bake-off |
+| Gemini free tier | Excluded | Current terms (effective 2026-03-23) prohibit personal information on unpaid services and say the API is "not for consumer use" |
+| Groq, Mistral, Cerebras, Hugging Face, Sarvam | Excluded from free-only mode | Consumer-use clause, no free API, a trial only, or paid after credit (`research/INDIA_FREE_AI.md`) |
+| Cloudflare Workers AI | Candidate, off the release path | Eligibility unresolved; impractical setup for mass users |
+| Any paid route | Not built for 1.0 | MASTER_PLAN D06 |
+
+Before any remote request, the core's sensitive-pattern detector redacts Aadhaar, PAN, card, account+IFSC, OTP and UPI PIN data (MASTER_PLAN D10).
+
 ### Provider eligibility is separate from protocol compatibility
 
 The [Gemini additional terms](https://ai.google.dev/gemini-api/terms) describe professional/business use and restrictions on personal, confidential, or sensitive information in unpaid services. Wingman's consumer-companion generation route is therefore disabled pending an applicable eligibility decision. A user's data-sharing checkbox cannot waive a provider's terms. Discovery can inspect metadata without transmitting conversation content.

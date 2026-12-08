@@ -6,11 +6,29 @@ Document: WINGMAN-MASTER-001 implementation baseline · 2026-11-28 · owner mand
 
 Wingman is an Android personal companion that owns identity, context, tasks, permissions and history independently of its AI provider. The complete release includes transparent memory, bounded proactive assistance and authorized cloud execution while the phone is offline. This document specifies required behavior; it does not claim that all behavior exists. Current evidence lives in `EXECUTION_LEDGER.md`, `DOT_PARITY.md` and `RELEASE.md`.
 
+## Audience and release staging (MASTER_PLAN v2, 2026-12-08)
+
+The first audience is **adults in India**:
+
+- **Age:** 18 and over only. Onboarding asks for an age declaration, and there is no under-18 mode in 1.0.
+- **Language:** English, Hindi and Hinglish.
+- **Devices:** mostly budget Android phones on metered data.
+
+Wingman must be useful with **no AI at all**: reminders, memory, brief, search and scam check. It adds free intelligence through an optional on-device model, and optionally through the user's own free OpenRouter key (ADR-007). Wingman never pays for a user's AI, runs a shared key, or hosts user content in 1.0.
+
+Releases:
+
+- **R1 closed beta.**
+- **1.0 India public.** Device-only, with a recorded scope decision.
+- **R3 full mandate,** adding cloud execution and sync.
+
+1.0 is free with no ads and no analytics SDK. Revenue would need a new ADR. Section 4 of MASTER_PLAN v2 lists what ships in each release.
+
 ## Experience and scope
 
 Start with a name, communication style and a provider connection. Local usage needs no Wingman account. Explain whether a request leaves the device before first transmission. Keep chat available while background work runs; show durable progress, interruption, errors and decisions the user needs to make. A response must not say a task is completed unless its required results have been verified.
 
-The primary tabs are Companion, Memory, Reminders and Activity. Companion joins the home view and the conversation. Settings is a pushed screen, not a tab. Knowledge, integrations, AI configuration and privacy live in contextual destinations or settings rather than a wall of dashboards. Native light/dark styling, accessible text scaling, touch targets, meaningful motion and screen-reader semantics are required. The visual system is Quiet Intelligence (`design/DESIGN.md`): Warm Porcelain and Deep Graphite surfaces, Poppins for the interface and a serif voice for the companion. Muted Sage is reserved for the companion's presence. The identifying element is the original "pair" mark. Architecture must not prescribe ten top-level tabs.
+The primary tabs are Companion, Memory, Reminders and Activity until M7. They then become Companion, Tasks, Outputs and Memory, and Activity becomes the history inside Tasks (MASTER_PLAN D23, ADR-006). Companion joins the home view and the conversation. Settings is a pushed screen, not a tab. Knowledge, integrations, AI configuration and privacy live in contextual destinations or settings rather than a wall of dashboards. Native light/dark styling, accessible text scaling, touch targets, meaningful motion and screen-reader semantics are required. The visual system is Quiet Intelligence (`design/DESIGN.md`): Warm Porcelain and Deep Graphite surfaces, Poppins for the interface and a serif voice for the companion. Muted Sage is reserved for the companion's presence. The identifying element is the original "pair" mark. Architecture must not prescribe ten top-level tabs.
 
 ## Functional acceptance groups
 
@@ -52,4 +70,4 @@ Confirmed personal facts cannot be silently overwritten by model inference. Show
 
 ## Release contract
 
-The full mandate is the production scope. Intermediate builds are development artifacts, not a reduced definition of production. Optional provider breadth and specialist support can be clearly staged, but none of the 23 release scenarios can be waived by marking a screen complete. `ROADMAP.md` maps all gates. No fabricated parity, pricing, deployment or performance claim is acceptable.
+The full mandate is the R3 scope. 1.0 India is a recorded reduction: cloud execution and sync, scenarios S10 and S11, and the cloud halves of S16 and S17 move to R3 (MASTER_PLAN D08–D09). It is disclosed in the app and in KNOWN_LIMITATIONS. Intermediate builds are development artifacts, not a reduced definition of production. Optional provider breadth and specialist support can be clearly staged, but none of the 23 release scenarios can be waived by marking a screen complete. `ROADMAP.md` maps all gates. No fabricated parity, pricing, deployment or performance claim is acceptable.

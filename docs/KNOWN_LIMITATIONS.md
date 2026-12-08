@@ -1,6 +1,6 @@
 # Known limitations and release blockers
 
-The code is a functional development foundation, not the finalized WINGMAN-MASTER-001 product. G0 plan approval and independent implementation tests are separate. No missing requirement is silently waived.
+The code is a functional development foundation, not the finalized WINGMAN-MASTER-001 product. G0 plan approval and independent implementation tests are separate. No missing requirement is silently waived. MASTER_PLAN v2 (2026-12-08) records one explicit scope reduction: the planned 1.0 India release is device-only. Cloud execution and sync (G6; scenarios S10 and S11, and the cloud halves of S16 and S17) move to release R3. The 1.0 known-limitations page must say so.
 
 ## Implemented scope and gaps
 

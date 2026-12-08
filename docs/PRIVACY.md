@@ -35,6 +35,15 @@ The repository includes a separate single-user reminder API and worker. A caller
 
 A deployment operator is responsible for TLS, secret handling, host/database access controls, backups, retention and incident response. The current Docker configuration is a development/self-hosting starting point, not a managed privacy service. Do not enable multi-user hosting by sharing a single-owner token.
 
+## Planned for 1.0 India (MASTER_PLAN v2; not implemented)
+
+- **Age:** 18+ only, through an age declaration at onboarding. Under DPDP Rules 2025, minors need verifiable parental consent, which 1.0 does not offer.
+- **Privacy notice** in English and Hindi before first use, itemising what stays on the phone and what leaves it, and naming the grievance contact (owner input B05).
+- **No owner-held personal data.** 1.0 is device-only with no Wingman account. The owner receives no user content. The privacy text still needs a lawyer's DPDP review before 1.0.
+- **Sensitive-pattern detector.** Aadhaar, PAN, card, bank account+IFSC, OTP and UPI PIN data are redacted from any remote AI request and never extracted remotely into memory.
+- **On-device model downloads** come from the model host over Wi-Fi when the user starts them. They are pinned by SHA-256 and stored privately.
+- **Cloud features (R3)** would make a hosted operator a data fiduciary. They need their own DPDP review before launch.
+
 ## Diagnostics
 
 Provider errors are normalized locally. Keys, raw prompts and provider response bodies are not intentionally written to diagnostic logs or activity summaries. Host/emulator verification uses synthetic data. Crash-report upload and a telemetry backend are not configured. Review diagnostic files before sharing because the operating system or an added integration can change their contents.

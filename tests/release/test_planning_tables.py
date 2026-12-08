@@ -15,6 +15,7 @@ DP_HEADING = "DOT_PARITY DP -> milestone"
 SCEN_COLUMNS = ["ID", "Scenario", "Gate", "Milestone", "Required artifact", "Deferral reason"]
 DP_COLUMNS = ["ID", "Capability", "Priority", "Milestone", "Deferral reason"]
 MILESTONE_RE = re.compile(r"^M(0|1a|1b|[2-9]|1[0-4])$")
+DP_COUNT = 41  # DP01-DP33 (I1) plus DP34-DP41 (ADR-006, 2026-12-08)
 FORBIDDEN_STATUS_RE = re.compile(r"\b(Implemented|Tested|Independently verified)\b", re.I)
 
 
@@ -221,18 +222,18 @@ class RealDocuments(unittest.TestCase):
 
     def test_source_shapes(self):
         self.assertEqual(sorted(self.roadmap), expected_ids("S", 23))
-        self.assertEqual(sorted(self.capabilities), expected_ids("DP", 33))
-        self.assertEqual(sorted(self.priorities), expected_ids("DP", 33))
+        self.assertEqual(sorted(self.capabilities), expected_ids("DP", DP_COUNT))
+        self.assertEqual(sorted(self.priorities), expected_ids("DP", DP_COUNT))
         self.assertEqual(len(self.known), 16)
 
     def test_a_ids_match_sources(self):
         self.assertEqual([r["ID"] for r in self.scen], expected_ids("S", 23))
         self.assertEqual([r["ID"] for r in self.scen], sorted(self.roadmap))
-        self.assertEqual([r["ID"] for r in self.dp], expected_ids("DP", 33))
+        self.assertEqual([r["ID"] for r in self.dp], expected_ids("DP", DP_COUNT))
         self.assertEqual([r["ID"] for r in self.dp], sorted(self.priorities))
 
     def test_structure_has_no_errors(self):
-        self.assertEqual(validate(self.md, self.known, expected_ids("S", 23), expected_ids("DP", 33)), [])
+        self.assertEqual(validate(self.md, self.known, expected_ids("S", 23), expected_ids("DP", DP_COUNT)), [])
 
     def test_d_no_drift_from_sources(self):
         self.assertEqual(check_sources(self.md, self.roadmap, self.capabilities, self.priorities), [])
@@ -258,7 +259,7 @@ class RealDocuments(unittest.TestCase):
     def test_parser_tolerates_crlf(self):
         crlf = self.md.replace("\r\n", "\n").replace("\n", "\r\n")
         self.assertEqual(parse_planning_doc(crlf), parse_planning_doc(self.md))
-        self.assertEqual(validate(crlf, self.known, expected_ids("S", 23), expected_ids("DP", 33)), [])
+        self.assertEqual(validate(crlf, self.known, expected_ids("S", 23), expected_ids("DP", DP_COUNT)), [])
 
 
 class FailurePaths(unittest.TestCase):

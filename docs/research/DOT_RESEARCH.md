@@ -10,7 +10,7 @@ Reference evidence and Wingman delivery are separate axes. `Verified` means a ci
 
 ## Source register
 
-All sources were accessed on 2026-11-28. Undated pages are living documentation; recheck before claiming present-day parity. Do not infer an original publication date from a crawler timestamp.
+All sources were accessed on 2026-11-28, except C02–C12, which were accessed on 2026-12-08 (C01 was re-read then). Undated pages are living documentation; recheck before claiming present-day parity. Do not infer an original publication date from a crawler timestamp.
 
 | ID | Primary source | Date evidence | What this research uses it for |
 | --- | --- | --- | --- |
@@ -27,7 +27,18 @@ All sources were accessed on 2026-11-28. Undated pages are living documentation;
 | D11 | [Introducing dots — official launch page](https://openai.com/index/introducing-dots/) | Published 2026-09-29; retrieved 2026-11-28 | Follow-up visual inspection of three public desktop workspace illustrations; public video embed discovery |
 | D12 | [The dots demo, take two — OpenAI DevDay 2026](https://www.youtube.com/watch?v=fHEIw5CcN5U) | OpenAI channel; published 2026-10-01 | Official demonstration discovered; only metadata retrieved, not visually reviewed |
 | D13 | [Meet Dots: Personal AI Assistants — OpenAI Academy](https://academy.openai.com/public/clubs/k-12-education-aacga/videos/meet-dots-personal-ai-assistants) | Posted 2026-11-04 | Official walkthrough discovered; sign-in/join notice observed, video not reviewed |
-| C01 | [Get started with Claude Duet](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) | Displayed “Updated yesterday” at access | Secondary experience and documented limitations |
+| C01 | [Get started with Claude Duet](https://support.claude.com/en/articles/17631495-get-started-with-claude-duet) | Displayed “Updated yesterday” at access; re-read 2026-12-08 (“Updated over a week ago”) | Secondary experience and documented limitations; channels, brief, Tasks/Make tabs, approvals, refused actions |
+| C02 | [Introducing Claude Duet](https://claude.com/resources/articles/claude-duet) | Published 2026-10-21; accessed 2026-12-08 | Launch description, background work, check interval, approval and safety model |
+| C03 | [Use Claude Duet to proactively handle your everyday tasks](https://academy.claude.com/tutorials/use-claude-duet) | Undated tutorial; accessed 2026-12-08 | Tabs, message types, task closing, scheduling, setup |
+| C04 | [What are projects?](https://support.claude.com/en/articles/9517075-what-are-projects) | “Updated over a week ago” at access 2026-12-08 | Project instructions and knowledge; beta project version |
+| C05 | [Retrieval augmented generation (RAG) for projects](https://support.claude.com/en/articles/11473015-retrieval-augmented-generation-rag-for-projects) | Dated 2026-10-30; accessed 2026-12-08 | Automatic retrieval when project knowledge is large |
+| C06 | [Use Claude's chat search and memory](https://support.claude.com/en/articles/11817273-use-claude-s-chat-search-and-memory-to-build-on-previous-context) | “Updated this week” at access 2026-12-08 | Past-chat search, project-scoped memory, sensitive-topic and hard exclusions |
+| C07 | [Use incognito chats](https://support.claude.com/en/articles/12260368-use-incognito-chats) | “Updated this week” at access 2026-12-08 | Incognito scope, retention, project restriction |
+| C08 | [What are artifacts and how do I use them?](https://support.claude.com/en/articles/17153992-what-are-artifacts-and-how-do-i-use-them) | “Updated today” at access 2026-12-08 | Private-by-default outputs, editing, sharing |
+| C09 | [Skill authoring best practices](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) | Living documentation, undated; accessed 2026-12-08 | Progressive disclosure, name/description limits, reference depth |
+| C10 | [Use research on Claude](https://support.claude.com/en/articles/11088861-use-research-on-claude) | “Updated this week” at access 2026-12-08 | Multi-step search, connector use, limits |
+| C11 | [Schedule recurring tasks in Claude Cowork](https://support.claude.com/en/articles/13854387-schedule-recurring-tasks-in-claude-cowork) | “Updated today” at access 2026-12-08 | Scheduled-task fields, approval mode, frequencies, run controls |
+| C12 | [Use Claude Cowork safely](https://support.claude.com/en/articles/13364135-use-claude-cowork-safely) | “Updated today” at access 2026-12-08 | Warning against scheduling hard-to-undo actions |
 | X01 | [Grok Bot FAQ](https://docs.x.ai/grok-bot/faq) | Living documentation | Secondary cloud work, identity, model choice, security boundaries |
 
 The [ChatGPT and Codex changelog](https://learn.chatgpt.com/docs/changelog) was also consulted. Detailed capability claims below use the narrower product documentation above instead of treating a changelog headline as a complete specification.
@@ -103,11 +114,35 @@ No cited Dot source establishes a public BYOK mode, a free-provider routing poli
 
 ## Secondary comparison
 
-Claude Duet's documentation describes cloud work after closing the app, one main thread with shared memory across optional topic channels, a morning brief, and separate task/output views. It reserves final task completion to the user and documents interval-based checks, no user model picker, and no browser takeover during its preview. These are useful comparisons for reducing conversation noise and distinguishing “run finished” from “goal accepted.” Availability is invitation-based and subject to change. [C01]
+Claude Duet's documentation describes cloud work after closing the app, one main thread with shared memory across optional topic channels, a morning brief, and separate task/output views. It reserves final task completion to the user (C03 later describes Duet closing tasks itself; see the follow-up below) and documents interval-based checks, no user model picker, and no browser takeover during its preview. These are useful comparisons for reducing conversation noise and distinguishing “run finished” from “goal accepted.” Availability is invitation-based and subject to change. [C01]
 
 Grok Bot's FAQ describes persistent cloud execution, multiple Bots with role context, and a cloud computer shared by an account's Bots. It explicitly warns against treating different Bots as security isolation. It also documents automatic model selection without a user picker. Wingman should borrow the clarity of environment visibility and handoffs, while enforcing per-agent permissions and retaining user control of provider choice. [X01]
 
 Neither comparison changes Dot's status as the primary reference. None verifies Wingman's implementation.
+
+### Claude and Claude Duet follow-up (2026-12-08)
+
+The owner asked for Wingman to combine Dot with Claude Duet. C01–C03 were read in full. C04–C12 were read to confirm the specific statements used in DOT_PARITY rows DP34–DP41. The design response is ADR-006, accepted on 2026-12-08 and not yet implemented. India-specific and free-AI research is in `INDIA_FREE_AI.md`.
+
+What the sources document:
+
+- **Duet surfaces.** One main thread; optional channels that share one memory; Tasks and Make tabs; a morning brief across email and calendar; updates through the day. Duet checks connected accounts at set intervals (C01) or every few hours (C02, C03), and its background work counts against plan limits. [C01–C03]
+- **Duet approvals.** Duet asks before sending a message, making a payment, signing a document or deleting anything. If approval cannot be given right away, it finishes the rest and brings the approval back later. Trading securities, moving money between accounts and accessing someone else's account are refused even with approval. Content from email and web pages is treated as information, not instructions. [C01, C02]
+- **Duet model choice.** Users cannot choose a model; Duet decides the effort. It runs in the cloud and keeps working after the app is closed. [C01, C02]
+- **Projects.** Projects have instructions and uploaded knowledge, and switch to retrieval automatically when knowledge nears context limits (C04, C05). Each project has its own memory and never uses another project's memory (C06).
+- **Memory controls.** Sensitive topics stay out of memory unless a setting is enabled. Some categories, such as government ID numbers, are never saved. Deleting a chat does not remove memory derived from it. [C06]
+- **Incognito.** Incognito chats are not saved to history or memory and are excluded from search. They are unavailable in projects and still retained for a default period. [C07]
+- **Artifacts.** Artifacts start private and can be viewed, edited and shared. Versioning is documented only for a beta in-artifact editing flow. [C08]
+- **Skills.** Only a skill's name and description preload; its body is read when relevant. [C09]
+- **Research and scheduling.** Research runs multiple searches that build on each other and can use connector tools without asking each time (C10). Scheduled tasks have a name, prompt, approval mode and frequency (C11). Safety guidance warns against scheduling tasks that send messages, make purchases or take hard-to-undo actions (C12).
+
+Conflicts and evidence limits:
+
+1. **Task completion.** C01 says only the user can mark a task completed. C03 says Duet can close a task it sees is over and the user can reopen it. Wingman adopts the stricter rule except where completion evidence is a deterministic receipt.
+2. **Memory sharing.** Duet channels share memory, while Claude projects isolate it. Wingman makes this a per-space setting with shared as the default.
+3. **Research output.** C10 does not state a report format, citations or a duration. Wingman's citation rule is a Wingman requirement (DP22, DP40), not a reference claim.
+4. **Behaviors Wingman rejects.** Wingman does not copy automatic model choice, connector use without asking each time, or cloud-first execution. They conflict with BYOK, free-only routing, grant enforcement and local ownership.
+5. **No hands-on use.** No Claude Duet session was used, and these are documentary observations only.
 
 ## Unresolved research and verification work
 

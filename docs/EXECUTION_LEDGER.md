@@ -185,3 +185,34 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 - Carried-over limitation from the redesign entry above: its APK reused native libraries from an earlier CI artifact (`verifyNative` skipped), so it is a UI test build, not a release candidate.
 - Nothing in either PR is `Independently verified`; no independent agent approval has been recorded for either.
 - **Follow-up documentation (2026-12-08):** the CI run `47976339256` at `6e4ec9b` passed all five jobs. `main` holds the same `apps/android` content, with the digest `01ee4f4b…1e0f`, so the `android-app-ci` evidence-map entry returns to `Tested`, citing that run. `python scripts/evidence_map.py --check --strict` reports 0 stale. This is Tested, not Independently verified. Pushed to main directly at the owner's request ("document everything and push to main"); the commit changes only documentation and `releases/evidence_map.json`. A main-branch CI run for it is not recorded here.
+
+## 2026-12-08 — MASTER_PLAN v2: one plan for a free companion for India
+
+- **Owner directive (chat, 2026-12-08):** make Wingman a combination of Dot and Claude Duet for Indian users, using free APIs. The owner can't match Anthropic's or OpenAI's capacity. "You are the owner… don't ask me… take ownership… I want one plan, and you commit it."
+- **Scope of this change:** planning documents and one planning-check constant. No product code, schema, dependency or evidence-map status changed. Base commit `1561e7c` on branch `SJ/jovial-jones-da8463`.
+- **Research (2026-12-08, through fetching agents; documentary only, no accounts or devices used):**
+  - Claude and Claude Duet sources C01–C12 (`research/DOT_RESEARCH.md`).
+  - India and free-AI sources R01–R10 (`research/INDIA_FREE_AI.md`).
+  - Key findings:
+    - Gemini terms, effective 2026-03-23, prohibit personal information on unpaid services and consumer use.
+    - OpenRouter `:free` allows 50 requests a day without purchased credits.
+    - Sarvam gives a ₹100 signup credit, then charges.
+    - Most DPDP Rules 2025 obligations apply around May 2027, including parental consent for anyone under 18.
+- **Decisions:** MASTER_PLAN v2 decision log D01–D26. It covers India and 18+, the free AI ladder, Gemini excluded, the on-device model as G2's second connection, no paid route, device-only 1.0 with cloud in R3, sensitive-pattern redaction, shared memory by default, stricter task acceptance, and brief v0 pulled forward.
+  - **Explicit scope reduction for 1.0:** S10, S11 and the cloud halves of S16 and S17 move to R3, recorded in ROADMAP, PRODUCT and KNOWN_LIMITATIONS.
+- **Documents changed:**
+  - new: `MASTER_PLAN.md` v2 (rewritten; v1 stays in git history), `adr/006-workspace-model.md` (Accepted), `adr/007-free-ai-ladder.md` (Accepted), `research/INDIA_FREE_AI.md`;
+  - DOT_PARITY rows DP34–DP41, all `Planned`;
+  - DOT_RESEARCH C02–C12;
+  - SCENARIOS: DP34–DP41 rows, and DP30 now maps to M3, M10;
+  - ROADMAP release decisions, PRODUCT audience and staging, API_PROVIDERS 1.0 decisions, PRIVACY planned 1.0 section, KNOWN_LIMITATIONS scope note;
+  - `tests/release/test_planning_tables.py`: `DP_COUNT = 41`.
+- **Local checks** on Windows 11 with Python 3.14.5. These are not CI evidence.
+  - `python -m unittest tests.release.test_planning_tables`: 19 tests OK.
+  - `python scripts/evidence_map.py --check --strict`: 3 entries, 0 stale.
+  - `python -m unittest discover -s tests/release -p "test_*.py"`: 54 tests, 2 failures. Both are the Windows-only failures already recorded (`test_standalone_ndk_does_not_create_a_slash_leak_guard`, `test_license_evidence_hashes_real_text_and_rejects_path_escape`), in files this change does not touch.
+  - `python scripts/check-source.py`: passed.
+- **Not done:**
+  - no implementation;
+  - no independent review of this plan yet; the next increment's reviewer should also review the plan;
+  - no CI run recorded for this commit.

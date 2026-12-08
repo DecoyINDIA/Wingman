@@ -17,7 +17,22 @@ No calendar promise substitutes for evidence. G0 design approval authorizes impl
 | G10 | Product, security, accessibility/performance/battery | agreed real device targets, measured battery, recovery/security review | Blocked — representative device/performance/battery/upgrade evidence absent |
 | G11 | Signed APK/AAB, hosted service, documentation/SBOM/release | all 23 scenarios + independent verification; owner publication inputs | Blocked — full scope, independent production review and owner inputs absent |
 
+## Releases and scope decisions (MASTER_PLAN v2, 2026-12-08)
+
+MASTER_PLAN v2 is the single plan, and its decision log governs sequencing and scope. Gate definitions above are unchanged except as follows:
+
+- **G2 second connection.** The on-device LiteRT-LM route (ADR-007) is the second independent connection. Scenario 3 is met by OpenRouter free. The Gemini free tier is excluded by its terms (D04, D05). No paid route is built for 1.0 (D06).
+- **Three releases** (D09):
+  - **R1 closed beta**;
+  - **1.0 India public**, which is G11 at 1.0 scope;
+  - **R3 full mandate**.
+- **1.0 scope exceptions.** 1.0 needs every release scenario except S10 and S11, and except the cloud halves of S16 and S17. Those four belong to G6 and move to R3 (D08). This is an explicit, recorded scope decision under maintenance rule 5 of DOT_PARITY, not a silent deferral. The app and KNOWN_LIMITATIONS must state it.
+- **Audience.** 1.0 targets adults in India: English, Hindi, Hinglish, budget phones, 18+ only (D01, D02).
+
 ## Coherent implementation increments
+
+The list below is the original G0 ordering, kept for history. The current order is MASTER_PLAN v2 section 10.
+
 
 1. **Local correctness:** real SQLite identity/conversation/memory, versioned export, deterministic scheduling/policy/proactive engines, migration/recovery tests. Establish bridge and native UI with functional local actions.
 2. **Connected conversation:** Gemini/OpenAI-compatible protocol code, model discovery, streaming/error/cancel, explicit data-sharing and free/paid configuration. Test synthetic contracts then authorized eligible live endpoints. Gemini consumer configuration remains on policy hold under current terms; select eligible consumer providers independently of protocol support.
@@ -35,6 +50,21 @@ No calendar promise substitutes for evidence. G0 design approval authorizes impl
 - **Optional advance permission.** The user can pre-approve a revocable, time-limited rule for a specific app and chats, trigger and fixed reply. Start with one-to-one chats. Skip ambiguous, group or sensitive messages by default. Permission to read notifications is not permission to send or to share message contents with a cloud model.
 - **Verify per app.** Test Android's notification direct-reply action on a real phone where the messenger exposes it. If unavailable, stale or ambiguous, leave a draft for manual sending. Do not use accessibility auto-tapping as a fallback.
 - **Acceptance.** Using fictional messages, verify approved and pre-approved sends, edit and skip, duplicate event handling, rule expiry/revocation, no send to the wrong chat, and clear send receipts. Treat uncertain delivery as uncertain and do not blindly retry. Keep message contents local unless the user separately authorizes cloud processing.
+
+## Pending feature: Claude Duet workspace behaviors (DP34–DP41)
+
+**Status: Planned; ADR-006 accepted 2026-12-08.** It covers:
+
+- a main thread with spaces, whose memory is shared or isolated;
+- incognito conversations;
+- past-conversation search;
+- a daily brief;
+- versioned private outputs;
+- on-demand skills;
+- research on shared material;
+- approvals that do not block other work, plus a forbidden action class.
+
+MASTER_PLAN v2 section 4 places each item in R1, 1.0 or R3. The deterministic brief v0 (E1) starts now (D14).
 
 ## All 23 release scenarios
 

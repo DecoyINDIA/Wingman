@@ -165,3 +165,10 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
   - **Journey test failure:** on CI's 320x640 emulators the journey could not find "Connect a provider", because the Companion Today list was lazy and opened at its top, leaving the action uncomposed below the fold. Today is now a short scrolling column that opens at its end, so the greeting and its action are visible first on short screens.
   - **Small-screen run:** the same installed-test command passed on the local emulator set to 640x1280 at 320 dpi (320x640 dp). That run produced 8 foundation tests, the full journey and first launch.
   - **Limitations:** screenshots taken after the relaunch in that resized run are black frames. The semantic dumps confirm the asserted content. I did not reproduce the original failure locally before the fix.
+- Merged `origin/main` at `5741e85` (I1 planning and evidence checks) into the branch.
+  - **Ledger conflict:** both branches appended to the ledger. I kept both sections in date order.
+  - **Cargo.lock:** `main` had made the same serde_json and pin-project-lite update, so the lockfile merged cleanly.
+  - **Evidence map:** the Android redesign changes files covered by `android-app-ci` in `releases/evidence_map.json`, which made that entry stale. Following the map's own rule, it is demoted to `Planned` with no digest. It can return to `Tested` only by citing a green CI run of this branch's commit.
+  - **Local checks** (not CI evidence):
+    - `python scripts/evidence_map.py --check --strict` reports 3 entries, 0 stale.
+    - `python -m unittest discover -s tests/release -p "test_*.py"` ran 54 tests with 2 failures. Both are the Windows-only failures `main` already records (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`).

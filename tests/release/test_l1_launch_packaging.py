@@ -138,8 +138,11 @@ class L1LaunchPackagingTests(unittest.TestCase):
             "known_limitations_item_reminders",
         ]
         source = read_text(ROOT / "apps/android/app/src/main/java/io/wingman/app/ui/SettingsScreen.kt")
+        start = source.index("fun KnownLimitationsDialog")
+        nxt = re.search(r"\n(?:@Composable|(?:private |internal )?fun )", source[start + 1:])
+        body = source[start:start + 1 + nxt.start()] if nxt else source[start:]
         for key in dialog_keys:
-            self.assertIn(f"R.string.{key}", source, f"Dialog does not show {key}")
+            self.assertIn(f"R.string.{key}", body, f"Dialog does not show {key}")
         # Each L1 deferral target must be named in the matching EN and HI string.
         expected_labels = {
             "known_limitations_item_ondevice": ["U1"],

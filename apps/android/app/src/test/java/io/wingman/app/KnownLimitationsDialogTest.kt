@@ -28,7 +28,9 @@ class KnownLimitationsDialogTest {
         ).readText()
         val start = src.indexOf("fun KnownLimitationsDialog")
         assertTrue("KnownLimitationsDialog not found", start >= 0)
-        val body = src.substring(start)
+        val rest = src.substring(start + 1)
+        val end = Regex("\n(?:@Composable|(?:private |internal )?fun )").find(rest)?.range?.first ?: rest.length
+        val body = src.substring(start, start + 1 + end)
         for (key in keys) assertTrue("Dialog must show $key", body.contains("R.string.$key"))
     }
 

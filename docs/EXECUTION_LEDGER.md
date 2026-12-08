@@ -172,3 +172,15 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
   - **Local checks** (not CI evidence):
     - `python scripts/evidence_map.py --check --strict` reports 3 entries, 0 stale.
     - `python -m unittest discover -s tests/release -p "test_*.py"` ran 54 tests with 2 failures. Both are the Windows-only failures `main` already records (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`).
+
+
+## 2026-12-08 — Integration of I1 (#4) and Quiet Intelligence redesign (#5) into main
+
+- Scope: merge bookkeeping only. No code, test or dependency change in this entry.
+- **#4** `I1: master plan, post-G1 evidence re-baseline, planning and evidence-map checks`, squash-merged as `5741e85` at 2026-12-08T03:04:58Z. All five jobs (`rust`, `android`, `android-runtime (26)`, `android-runtime (36)`, `cloud-container`) were `success` before merge; main run `47975965950` on `5741e85` concluded `success`.
+- **#5** `Redesign Android app around the Quiet Intelligence system`, squash-merged as `71ac40a` at 2026-12-08T03:17:51Z.
+  - After #4 landed, #5 conflicted with main only in `docs/EXECUTION_LEDGER.md` (both PRs appended an entry at the same position). Resolution: merged `origin/main` into the PR branch (commit `4013e78`) keeping both entries in date order; no other file changed.
+  - Another commit, `6e4ec9b` ("Demote stale android-app-ci evidence after the redesign"), was pushed to the branch afterwards by a different session or by hand. CI run `47976339256` on `6e4ec9b` concluded `success` for all five jobs, and that is the head that was merged.
+- Main CI run `47977695093` on `71ac40a` was still `in_progress` when this entry was written; its result is not recorded here. Until it concludes, the combined main state is `Implemented`, not verified by a main-branch run.
+- Carried-over limitation from the redesign entry above: its APK reused native libraries from an earlier CI artifact (`verifyNative` skipped), so it is a UI test build, not a release candidate.
+- Nothing in either PR is `Independently verified`; no independent agent approval has been recorded for either.

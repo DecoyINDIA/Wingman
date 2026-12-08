@@ -208,6 +208,14 @@ impl Engine {
             |r| r.get(0),
         )?)
     }
+
+    pub fn has_sensitive_memories(&self, at: i64) -> Result<bool> {
+        Ok(self.conn.query_row(
+            "SELECT EXISTS(SELECT 1 FROM memories WHERE sensitive=1 AND archived=0 AND (expires_at IS NULL OR expires_at>?1))",
+            [at],
+            |r| r.get::<_, i64>(0),
+        )? != 0)
+    }
 }
 
 pub(crate) fn fts_query(text: &str) -> String {

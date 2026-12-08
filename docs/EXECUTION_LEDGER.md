@@ -380,3 +380,34 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 - **Limitations:**
   - Local Windows host checks only; not CI evidence.
   - Native `.so` build/verification (`-PskipNativeBuild=true`), CI emulator matrix (`api 26/30/34/36`, `low-ram-320dp-hi`, GMD `ciMatrix`), `cargo +nightly fuzz` libfuzzer compilation/execution, live OpenRouter probe (B01), Linux CI, 12 ignored PostgreSQL tests, B06 different-model-family review, and Play closed-track owner upload (B02/B12) remain pending.
+
+## 2026-12-08 — Step 6: I12 (L1 launch packaging, privacy/Play/rollback runbooks) and FFI `nativeSend` router/redaction closure
+
+- **Status:** `Implemented` locally; not `Tested` (no CI run, no native `.so` rebuild, no API 26/30/34/36 emulator execution, and no `cargo +nightly fuzz` run yet) and not `Independently verified` under B06 (`I12_REVIEW.md` on `0e7326ea` used same-model-family `Gemini 4 Hydrogen (XHigh)` prior to the FFI router/redaction closure; per owner directive in coordinator `#84`, final push proceeded after local verification without re-running `@reviewer`).
+- **Step 6 (I12, `step6-i12-launch-packaging`, `0e7326ea`):**
+  - Added EN/HI launch drafts and packaging checks: `docs/launch/PRIVACY_POLICY_L1.md`, `docs/launch/PLAY_STORE_LISTING.md`, `docs/launch/DATA_SAFETY_FORM.md`, `docs/launch/L1_CHECKLIST.md`, plus `tests/release/test_l1_launch_packaging.py` (6 contract tests).
+  - Updated `apps/android/app/src/main/java/io/wingman/app/ui/SettingsScreen.kt` (`KnownLimitationsDialog`) and `res/{values,values-hi}/strings.xml` with EN/HI in-app known-limitations & privacy summary copy.
+  - Updated `docs/KNOWN_LIMITATIONS.md` (`Gateway`, `Security`, and Practical Constraints).
+  - Review record: `docs/reviews/I12_REVIEW.md` (`APPROVED` with 2 markdown/wording nits resolved at integration, plus flagging the pre-ship FFI `nativeSend` router/redaction gap).
+- **Integration fixes & FFI `nativeSend` router/redaction closure:**
+  - Fixed the 2 nits in `docs/launch/PRIVACY_POLICY_L1.md` (removed trailing double-space hard breaks in favor of markdown lists) and `docs/launch/L1_CHECKLIST.md` (clean `001.sql` wording).
+  - Added `Engine::has_sensitive_memories(&self, at: i64) -> Result<bool>` in `crates/wingman-core/src/memory.rs`.
+  - Wired `wingman_core::router::route` and `wingman_core::sensitive::redact_with_language` into `crates/wingman-ffi/src/lib.rs::nativeSend` (`prepare_chat_send`, `send_chat_impl`, `build_remote_messages`, `compose_fast_path_reply`): Rung 0 fast-path greetings/reminders/memory recall stay local without constructing `Gateway`; `KeepLocalUnavailable` refuses cleanly without appending messages or calling remote; `Rung2` redacts prompt, history, companion instructions, and non-sensitive memories before remote dispatch and surfaces `redaction_notice` in both `nativeSend` and `nativePoll` (`delta` prefix + `done` event).
+  - Fixed parallel FFI unit-test contention in `crates/wingman-ffi/src/lib.rs`: raised `ENGINES` cap in `#[cfg(test)]` to `32` (preserving `4` in production) and changed `STREAMS` completed-entry pruning to trigger at `>= 32` entries instead of eagerly removing unpolled fast-path `done` streams on concurrent `send_chat_impl`.
+  - Added 3 FFI unit tests (`native_send_rung0_fast_path_answers_locally_without_gateway`, `native_send_keep_sensitive_local_refuses_without_remote_dispatch`, `native_send_rung2_redacts_prompt_history_memories_and_attaches_notice`).
+  - Updated `docs/FFI_CONTRACT.md`, `docs/launch/L1_CHECKLIST.md`, `docs/launch/PRIVACY_POLICY_L1.md`, `docs/KNOWN_LIMITATIONS.md`, `docs/KICKOFF.md`, and `releases/evidence_map.json` (`rust-workspace-tests` digest `4580b3c2d20dfa1ef67e1f5abcf21d55c576b39d0a3c367261c62ebb88d80b91`, `android-app-ci` digest `59480f26fcda9cc515d929590512adcc3e1ac2da7327bebf34e1624a3411fb63`).
+- **Environment & checks:**
+  - Host: Windows 11, `rustc 1.100.1 (20ddd0171 2026-11-25)`, `cargo 1.100.1 (3acc79c0c 2026-11-05)`, Microsoft JDK 21, Android SDK 36 (local AAPT2 override + `-PskipNativeBuild=true`), `Python 3.14.5`.
+  - `cargo fmt --all -- --check`: passed (exit 0).
+  - `cargo fmt --manifest-path fuzz/Cargo.toml -- --check`: passed (exit 0).
+  - `cargo clippy --locked -p wingman-core -p wingman-providers -p wingman-ffi --all-targets -- -D warnings`: passed (exit 0).
+  - `cargo test --locked --workspace --lib --bins --tests`: passed (exit 0) — 139 passed, 0 failed, 12 ignored (`wingman-core` lib: 12, `brief`: 15, `fuzz_smoke`: 3, `independent_core`: 7, `migrate`: 9, `policy_needs_you`: 4, `reminders_health`: 2, `scam_check`: 4, `schedule_hi`: 5, `sensitive_router`: 11, `state`: 6, `upgrade_matrix`: 4; `wingman-ffi` lib: 11, `fuzz_smoke`: 1; `wingman-providers` lib: 32, `fuzz_smoke`: 6; `wingman-service` lib: 7, bins: 0, `postgres.rs`: 12 ignored).
+  - `cd apps/android; .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:compileDebugAndroidTestKotlin "-PskipNativeBuild=true" "-Pandroid.aapt2FromMavenOverride=C:/Android/build-tools/36.0.0/aapt2.exe"`: `BUILD SUCCESSFUL` in 1m 37s (47 actionable tasks: 21 executed, 26 up-to-date; 30 JVM unit tests passed: `BoundaryContractTest` 9, `ReminderHealthAndDiagnosticsTest` 6, `IndiaOnboardingAndProviderTest` 6, `ShareScamNeedsYouTest` 3, `StringParityTest` 1, `WingmanBriefControllerTest` 5; `lintDebug`: 0 errors; `compileDebugAndroidTestKotlin`: compiled).
+  - `python scripts/check-source.py`: passed (exit 0).
+  - `python scripts/evidence_map.py --check --strict`: passed (exit 0; 3 entries, 0 stale).
+  - `python -m unittest tests/release/test_l1_launch_packaging.py`: passed (exit 0; 6 tests in 0.190s).
+  - `python -m unittest discover -s tests/release -p "test_*.py"`: ran 60 tests with the 2 pre-existing Windows CRLF/host failures (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`, documented in `docs/KNOWN_LIMITATIONS.md`).
+  - `git diff --check`: passed (exit 0).
+- **Limitations:**
+  - Local Windows host checks only; not CI evidence.
+  - Rung 1 on-device inference (llama.cpp / MLC-LLM / MediaPipe JNI) remains stubbed (`OnDeviceStatus::Unavailable` -> `KeepLocalUnavailable`); live OpenRouter network probe (B01), native `.so` rebuild (`-PskipNativeBuild=true`), CI emulator matrix (`api 26/30/34/36`, `low-ram-320dp-hi`, GMD `ciMatrix`), `cargo +nightly fuzz` libfuzzer execution, Linux CI, 12 ignored PostgreSQL tests, B06 cross-model-family review, and Play closed-track owner console/signing/privacy-URL setup (B02/B05/B12) remain pending.

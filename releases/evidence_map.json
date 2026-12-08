@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1–5 (incl. I11 v2 upgrade matrix & fuzz smoke, I10 scam check v0, needs-you queue, forbidden registry & FFI) implemented and locally tested on Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,17 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "bf9c96c4c59724f678619e36a507e10369c8df3316cbddc0847b2e662f06cabd"
+      "covered_digest": "4580b3c2d20dfa1ef67e1f5abcf21d55c576b39d0a3c367261c62ebb88d80b91"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Steps 2, 4, and 5 (incl. I11 Gradle Managed Devices matrix, I10 ACTION_SEND share target, Scam check sheet, Needs-you UI & EN/HI strings) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI.",
+      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "d55e6b05cbc2f83c4ae7aa194e9f39a288f93f6fb353472a6964af0a2a6d7a7c"
+      "covered_digest": "59480f26fcda9cc515d929590512adcc3e1ac2da7327bebf34e1624a3411fb63"
     },
     {
       "id": "g1-foundation",

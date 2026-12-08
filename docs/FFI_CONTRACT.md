@@ -29,7 +29,7 @@ Implementation contract for the first verified native increment, not a completio
 | nativeActivity | path,limit:Int | `[Activity]` newest-first |
 | nativeSaveSettings | path,json | Settings |
 | nativeDiscover | configJson:String | normalized `[Model]` from real endpoint |
-| nativeSend | path,configJson,conversationId,prompt | `{handle:String,user_message_id:String}` after durable user-message write; starts bounded stream |
+| nativeSend | path,configJson,conversationId,prompt | `{handle:String,user_message_id:String,rung?:"rung0"\|"rung2",redaction_notice?:String}` after Free AI Ladder routing (`router::route` + `sensitive::redact_with_language` on prompt, history, instructions, and non-sensitive memories; excludes sensitive-marked memories; handles Rung 0 fast paths locally without `Gateway`; refuses `keep_sensitive_local` via `keep_local_unavailable`) |
 | nativePoll | handle:String | `{events:[StreamEvent],done:boolean}`; bounded batches, final assistant persistence precedes done |
 | nativeCancel | handle:String | null; aborts HTTP/stream, records interrupted response status |
 | nativeScamCheck | text:String,language:String | `ScamCheckResult` (deterministic EN/HI/Hinglish scam check with `"Never share OTP or UPI PIN"` / `"ओटीपी या यूपीआई पिन कभी साझा न करें"` and `1930 / cybercrime.gov.in` when flagged) |
@@ -46,7 +46,7 @@ Implementation contract for the first verified native increment, not a completio
 
 `Memory`: `id,kind,content,source,confidence,confirmed,sensitive,pinned,created_at,updated_at,expires_at:null|seconds,archived,version`. Save input: `id?`, `expected_version?`, `kind` (six kinds), `content`, `source` (e.g. user), `confidence` (0..1), `confirmed`, `sensitive`, `pinned`, `expires_at?`, `archived` defaultfalse. User-created explicit memory is confirmed; automatic suggestions cannot overwrite confirmed state.
 
-`Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual",brief_enabled:false,brief_time_minutes:480,language:"en"`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values (`brief_time_minutes` must be `0..1439`).
+`Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual",brief_enabled:false,brief_time_minutes:480,language:"en",keep_sensitive_local:true,prefer_on_device:true,auto_fallback_on_limit:false`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values (`brief_time_minutes` must be `0..1439`).
 
 `TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder" | "brief"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result` where `state` includes `awaiting_acceptance`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
 

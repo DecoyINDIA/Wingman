@@ -253,16 +253,17 @@
 
     <!-- Known limitations (in-app L1 disclosure) -->
     <string name="settings_group_known_limitations">What runs where</string>
-    <string name="settings_known_limitations_summary">This L1 build keeps companion identity, memories, reminders, and daily brief on this phone. Cloud execution, sync, on-device model, and voice arrive in later updates.</string>
+    <string name="settings_known_limitations_summary">This L1 build keeps companion identity, memories, reminders, and daily brief on this phone with no automatic backup. On-device AI, voice, encrypted database, tools, and cloud sync arrive in later updates.</string>
     <string name="settings_view_known_limitations">View known limitations</string>
     <string name="known_limitations_title">Known limitations (L1)</string>
     <string name="known_limitations_intro">Wingman L1 is device-only and free. Some capabilities are planned for monthly updates U1–U5 and release R3:</string>
     <string name="known_limitations_item_ondevice">• On-device AI model (Rung 1): coming in U1 for eligible phones over Wi-Fi.</string>
     <string name="known_limitations_item_voice">• Voice v0 (push-to-talk hi-IN/en-IN and read-back): coming in U1. Keyboard voice typing works today.</string>
     <string name="known_limitations_item_spaces">• Past-conversation search, incognito mode, and Spaces: coming in U2.</string>
-    <string name="known_limitations_item_encryption">• SQLCipher DB encryption and encrypted automatic backup: coming in U3. Today Android app isolation and device encryption protect private storage.</string>
+    <string name="known_limitations_item_encryption">• SQLCipher DB encryption and encrypted automatic backup: coming in U3. Today Android app isolation and device encryption protect private storage, and losing or resetting this phone erases unexported local data.</string>
+    <string name="known_limitations_item_tools_proactivity">• Tools, outputs, skills, proactive nudges, and image input: arriving in U4–U5.</string>
     <string name="known_limitations_item_cloud">• Cloud execution and sync while the phone is off: planned for R3 (not in 1.0).</string>
-    <string name="known_limitations_item_reminders">• Reminders depend on Android battery settings and never run while the phone is powered off.</string>
+    <string name="known_limitations_item_reminders">• Reminders depend on Android exact-alarm permissions and OEM battery/autostart settings, may arrive late, and never run while the phone is powered off.</string>
     <string name="known_limitations_close">Close</string>
 
     <!-- Normalized chat error taxonomy & FAILURE_UX strings -->

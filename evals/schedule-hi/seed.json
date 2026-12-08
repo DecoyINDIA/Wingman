@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (300 unambiguous + 132 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (309 unambiguous + 143 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -6716,25 +6716,25 @@
     {
       "id": "amb-har-dedh-01",
       "language": "hinglish",
-      "category": "ambiguous_meridiem",
+      "category": "missing_time",
       "utterance": "har dedh ghante mein paani peena",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
         "status": "clarify",
-        "reason": "ambiguous_meridiem"
+        "reason": "missing_time"
       }
     },
     {
       "id": "amb-har-dhai-01",
       "language": "hindi",
-      "category": "ambiguous_meridiem",
+      "category": "missing_time",
       "utterance": "हर ढाई घंटे बाद पानी पीना",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
         "status": "clarify",
-        "reason": "ambiguous_meridiem"
+        "reason": "missing_time"
       }
     },
     {
@@ -6747,6 +6747,282 @@
       "expected": {
         "status": "clarify",
         "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-ki-01",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Monday ki subah 9 baje gym jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Friday ki shaam 6 baje family call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "family call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "somvaar ki subah 8 baje yoga",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "yoga",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-04",
+      "language": "hindi",
+      "category": "weekday_once",
+      "utterance": "सोमवार की सुबह 9 बजे जिम जाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "जिम जाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-05",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Thursday ki dopahar 2 baje dentist",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dentist",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Monday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle Monday subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle somvaar ki subah 9 baje gym jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-kal-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "kal Wednesday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ki report 9 AM bhejna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ki report shaam 6 baje bhejna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-03",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "सोमवार की रिपोर्ट सुबह 9 बजे भेजना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-04",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday wali meeting 9 AM prep",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "aaj Friday 6 PM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-03",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "parso Monday subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and Tuesday 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har somvaar aur mangalvaar subah 9 baje standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "mondays and fridays 6 PM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-har-ek-dedh-01",
+      "language": "hinglish",
+      "category": "missing_time",
+      "utterance": "har ek dedh ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
       }
     }
   ]

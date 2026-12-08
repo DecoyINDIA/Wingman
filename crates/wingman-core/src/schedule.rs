@@ -442,6 +442,19 @@ pub fn propose_with_clarification(
         }
         RecurrenceParse::None => None,
     };
+    // Weekly triggers hold a single weekday; "every Monday and Tuesday" must not silently drop one.
+    if matches!(recurrence, Some(RecurrenceKind::Weekly { .. }))
+        && tokens.iter().any(|t| {
+            !t.consumed
+                && parse_weekday(&t.norm).is_some()
+                && !matches!(t.norm.as_str(), "sat" | "sun" | "wed")
+        })
+    {
+        return Ok(clarify(
+            ClarificationReason::AmbiguousDate,
+            "A reminder can repeat on one weekday only. Which single weekday should it repeat on (or should I set one reminder per day)?",
+        ));
+    }
 
     // 4. Date anchor if not recurring ("aaj", "kal", "parso", "2026-12-20", "on Monday")
     if recurrence.is_none() && has_multiple_weekdays(&tokens) {
@@ -450,11 +463,34 @@ pub fn propose_with_clarification(
             "I found more than one weekday. Which day should I set this reminder for?",
         ));
     }
+    if recurrence.is_none() && has_ambiguous_weekday_possessive(&tokens) {
+        return Ok(clarify(
+            ClarificationReason::AmbiguousDate,
+            "Do you want this reminder on that weekday (for example, 'Monday ki subah 9 baje'), or is the weekday just part of what to remind you about? Please say the day and time.",
+        ));
+    }
     let date_anchor = if recurrence.is_none() {
         extract_date_anchor(&mut tokens, now_local.date())?
     } else {
         None
     };
+    // "kal Monday 9 AM": a relative day plus a weekday must agree, otherwise ask.
+    if let Some(DateAnchor::OffsetDays(days)) = date_anchor
+        && let Some(idx) = tokens
+            .iter()
+            .position(|t| !t.consumed && is_full_weekday(&t.norm))
+    {
+        let anchor_date = add_days(now_local.date(), days)?;
+        let anchor_wd = anchor_date.weekday().to_monday_one_offset() as u8;
+        if parse_weekday(&tokens[idx].norm) == Some(anchor_wd) {
+            mark_consumed(&mut tokens, idx, idx + 1);
+        } else {
+            return Ok(clarify(
+                ClarificationReason::AmbiguousDate,
+                "That weekday does not match the day you named. Which day should I set this reminder for?",
+            ));
+        }
+    }
 
     // 5. Check explicit uncertainty/range phrasing before resolving clock times
     if has_vague_time_range(&tokens) {
@@ -1071,6 +1107,18 @@ fn parse_day_part(norm: &str) -> Option<DayPart> {
     }
 }
 
+/// True when token `i` follows "har"/"every"/"हर", looking past filler such as "ek" ("har ek dedh ghante").
+fn preceded_by_har(tokens: &[Token], i: usize) -> bool {
+    let mut j = i;
+    while j > 0 && !tokens[j - 1].consumed && matches!(tokens[j - 1].norm.as_str(), "ek" | "एक")
+    {
+        j -= 1;
+    }
+    j > 0
+        && !tokens[j - 1].consumed
+        && matches!(tokens[j - 1].norm.as_str(), "har" | "every" | "हर")
+}
+
 fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
     let n = tokens.len();
     for i in 0..n {
@@ -1119,9 +1167,7 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
         }
         // Hinglish/Hindi one-and-a-half / two-and-a-half hours: "dedh ghante mein", "ढाई घंटे बाद"
         // (unless preceded by "har"/"every"/"हर", which is recurrence and falls through)
-        let preceded_by_har = i > 0
-            && !tokens[i - 1].consumed
-            && matches!(tokens[i - 1].norm.as_str(), "har" | "every" | "हर");
+        let preceded_by_har = preceded_by_har(tokens, i);
         if !preceded_by_har
             && i + 2 < n
             && !tokens[i + 1].consumed
@@ -1539,25 +1585,52 @@ fn parse_monthly_tail(tokens: &[Token], start: usize) -> Result<Option<(u8, usiz
 fn has_multiple_weekdays(tokens: &[Token]) -> bool {
     tokens
         .iter()
-        .filter(|t| {
-            !t.consumed
-                && !matches!(
-                    t.norm.as_str(),
-                    "mon"
-                        | "tue"
-                        | "tues"
-                        | "wed"
-                        | "thu"
-                        | "thur"
-                        | "thurs"
-                        | "fri"
-                        | "sat"
-                        | "sun"
-                )
-                && parse_weekday(&t.norm).is_some()
-        })
+        .filter(|t| !t.consumed && is_full_weekday(&t.norm))
         .count()
         > 1
+}
+
+fn is_weekday_possessive(norm: &str) -> bool {
+    matches!(
+        norm,
+        "ki" | "ka"
+            | "ke"
+            | "wali"
+            | "wala"
+            | "wale"
+            | "vali"
+            | "vala"
+            | "की"
+            | "का"
+            | "के"
+            | "वाली"
+            | "वाला"
+            | "वाले"
+    )
+}
+
+fn is_full_weekday(norm: &str) -> bool {
+    !matches!(
+        norm,
+        "mon" | "tue" | "tues" | "wed" | "thu" | "thur" | "thurs" | "fri" | "sat" | "sun"
+    ) && parse_weekday(norm).is_some()
+}
+
+/// A full weekday followed by a possessive that is NOT followed by a day-part
+/// ("Monday ki report", "Monday wali meeting") could mean "on Monday" or "the Monday
+/// thing, remind me now"; we ask instead of guessing.
+fn has_ambiguous_weekday_possessive(tokens: &[Token]) -> bool {
+    let n = tokens.len();
+    (0..n).any(|i| {
+        !tokens[i].consumed
+            && is_full_weekday(&tokens[i].norm)
+            && i + 1 < n
+            && !tokens[i + 1].consumed
+            && is_weekday_possessive(&tokens[i + 1].norm)
+            && !(i + 2 < n
+                && !tokens[i + 2].consumed
+                && parse_day_part(&tokens[i + 2].norm).is_some())
+    })
 }
 
 fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<DateAnchor>> {
@@ -1626,27 +1699,17 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             continue;
         }
         if let Some(wd) = parse_weekday(&tokens[i].norm) {
-            // A weekday that modifies a noun ("Monday ki report") is not a date anchor.
-            if i + 1 < n
+            // "Monday ki subah 9 baje" is "Monday morning": anchor and drop the possessive.
+            // "Monday ki report" is ambiguous and is rejected earlier by
+            // `has_ambiguous_weekday_possessive`, so it never reaches this point.
+            let mut end = i + 1;
+            if i + 2 < n
                 && !tokens[i + 1].consumed
-                && matches!(
-                    tokens[i + 1].norm.as_str(),
-                    "ki" | "ka"
-                        | "ke"
-                        | "wali"
-                        | "wala"
-                        | "wale"
-                        | "vali"
-                        | "vala"
-                        | "की"
-                        | "का"
-                        | "के"
-                        | "वाली"
-                        | "वाला"
-                        | "वाले"
-                )
+                && is_weekday_possessive(&tokens[i + 1].norm)
+                && !tokens[i + 2].consumed
+                && parse_day_part(&tokens[i + 2].norm).is_some()
             {
-                continue;
+                end = i + 2;
             }
             let mut start = i;
             if i > 0
@@ -1658,7 +1721,7 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             {
                 start = i - 1;
             }
-            mark_consumed(tokens, start, i + 1);
+            mark_consumed(tokens, start, end);
             return Ok(Some(DateAnchor::Weekday(wd)));
         }
     }
@@ -1907,6 +1970,16 @@ fn parse_meridiem(norm: &str) -> Option<Meridiem> {
     }
 }
 
+/// "dedh ghante" / "ढाई घंटे" is a duration, never a clock time.
+fn is_duration_unit_at(tokens: &[Token], idx: usize) -> bool {
+    idx < tokens.len()
+        && !tokens[idx].consumed
+        && matches!(
+            tokens[idx].norm.as_str(),
+            "ghanta" | "ghante" | "घंटा" | "घंटे"
+        )
+}
+
 fn try_match_core_time(tokens: &[Token], idx: usize) -> Result<Option<CoreTimeMatch>> {
     let n = tokens.len();
     if idx >= n || tokens[idx].consumed {
@@ -1966,7 +2039,7 @@ fn try_match_core_time(tokens: &[Token], idx: usize) -> Result<Option<CoreTimeMa
         }));
     }
 
-    if matches!(w, "dedh" | "डेढ" | "डेढ़") {
+    if matches!(w, "dedh" | "डेढ" | "डेढ़") && !is_duration_unit_at(tokens, idx + 1) {
         let end_idx = consume_optional_baje(tokens, idx + 1);
         return Ok(Some(CoreTimeMatch {
             end_idx,
@@ -1979,7 +2052,7 @@ fn try_match_core_time(tokens: &[Token], idx: usize) -> Result<Option<CoreTimeMa
         }));
     }
 
-    if matches!(w, "dhai" | "ढाई") {
+    if matches!(w, "dhai" | "ढाई") && !is_duration_unit_at(tokens, idx + 1) {
         let end_idx = consume_optional_baje(tokens, idx + 1);
         return Ok(Some(CoreTimeMatch {
             end_idx,
@@ -2472,12 +2545,14 @@ mod tests {
                 ..
             }
         ));
-        let ScheduleParseOutcome::Parsed { proposal } = run("Monday ki report shaam 6 baje bhejna")
-        else {
-            panic!("expected parse");
-        };
-        assert!(proposal.title.contains("Monday"), "{}", proposal.title);
-        assert!(proposal.next_run_at - now < 24 * 3600);
+        // Possessive reading is ambiguous: ask, never silently schedule the next occurrence.
+        assert!(matches!(
+            run("Monday ki report shaam 6 baje bhejna"),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::AmbiguousDate,
+                ..
+            }
+        ));
         let ScheduleParseOutcome::Parsed { proposal } = run("next Monday 9 AM meeting") else {
             panic!("expected parse");
         };
@@ -2488,6 +2563,88 @@ mod tests {
             panic!("expected parse");
         };
         assert_eq!(proposal.title, "call");
+    }
+
+    #[test]
+    fn weekday_possessive_daypart_anchors_and_noun_possessive_clarifies() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        let run = |t: &str| propose_with_clarification(t, "Asia/Kolkata", now).unwrap();
+        let ts = |s: &str| s.parse::<Timestamp>().unwrap().as_second();
+        // Today is Tuesday 2026-12-08; Monday is 2026-12-14.
+        let ScheduleParseOutcome::Parsed { proposal } = run("Monday ki subah 9 baje gym jana")
+        else {
+            panic!("expected parse");
+        };
+        assert_eq!(proposal.title, "gym jana");
+        assert_eq!(proposal.next_run_at, ts("2026-12-14T03:30:00Z"));
+        let ScheduleParseOutcome::Parsed { proposal } = run("agle Monday ki shaam 6 baje call")
+        else {
+            panic!("expected parse");
+        };
+        assert_eq!(proposal.title, "call");
+        assert_eq!(proposal.next_run_at, ts("2026-12-14T12:30:00Z"));
+        for text in [
+            "Monday ki report 9 AM bhejna",
+            "सोमवार की रिपोर्ट सुबह 9 बजे भेजना",
+            "Monday wali meeting 9 AM prep",
+        ] {
+            assert!(
+                matches!(
+                    run(text),
+                    ScheduleParseOutcome::Clarify {
+                        reason: ClarificationReason::AmbiguousDate,
+                        ..
+                    }
+                ),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn relative_day_and_weekday_must_agree_and_multi_weekday_recurrence_clarifies() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        let run = |t: &str| propose_with_clarification(t, "Asia/Kolkata", now).unwrap();
+        // Tomorrow is Wednesday.
+        assert!(matches!(
+            run("kal Monday 9 AM call"),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::AmbiguousDate,
+                ..
+            }
+        ));
+        let ScheduleParseOutcome::Parsed { proposal } = run("kal Wednesday 9 AM call") else {
+            panic!("expected parse");
+        };
+        assert_eq!(proposal.title, "call");
+        for text in [
+            "every Monday and Tuesday 9 AM standup",
+            "har somvaar aur mangalvaar subah 9 baje standup",
+        ] {
+            assert!(
+                matches!(
+                    run(text),
+                    ScheduleParseOutcome::Clarify {
+                        reason: ClarificationReason::AmbiguousDate,
+                        ..
+                    }
+                ),
+                "{text}"
+            );
+        }
+        assert!(matches!(
+            run("har ek dedh ghante mein paani peena"),
+            ScheduleParseOutcome::Clarify {
+                reason: ClarificationReason::MissingTime,
+                ..
+            }
+        ));
     }
 
     #[test]

@@ -34,9 +34,13 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         return try {
             val repository = CompanionRepository(applicationContext)
-            val notices = repository.runDue(Instant.now().epochSecond)
+            val now = Instant.now().epochSecond
+            repository.syncBriefTask(now)
+            val briefTaskIds = repository.tasks().filter { it.action == "brief" }.mapTo(mutableSetOf()) { it.id }
+            val notices = repository.runDue(now)
             notices.filter { it.eligible }.forEach {
-                val outcome = ReminderNotifications.show(applicationContext, it)
+                val openScreen = if (it.taskId in briefTaskIds) "Companion" else "Tasks"
+                val outcome = ReminderNotifications.show(applicationContext, it, openScreen)
                 repository.acknowledgeNotice(it.id, outcome)
             }
             ReminderScheduling.reconcile(applicationContext, repository, fromWorker = true,
@@ -96,7 +100,7 @@ object ReminderNotifications {
             context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
             NotificationManagerCompat.from(context).areNotificationsEnabled()
 
-    fun show(context: Context, notice: Notice): String {
+    fun show(context: Context, notice: Notice, openScreen: String = "Tasks"): String {
         if (!permitted(context)) return "permission_denied"
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL,
@@ -106,8 +110,9 @@ object ReminderNotifications {
         if (manager.getNotificationChannel(CHANNEL)?.importance == NotificationManager.IMPORTANCE_NONE) {
             return "permission_denied"
         }
-        val intent = Intent(context, MainActivity::class.java).putExtra("open_screen", "Tasks")
-        val pending = PendingIntent.getActivity(context, 0, intent,
+        val intent = Intent(context, MainActivity::class.java).putExtra("open_screen", openScreen)
+        val requestCode = if (openScreen == "Companion") 1 else 0
+        val pending = PendingIntent.getActivity(context, requestCode, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification).setContentTitle(notice.title)

@@ -66,6 +66,57 @@ class NativePersistenceTest {
         }
         val settings = Settings().json().put("quiet_start_hour",27)
         assertThrows(WingmanException::class.java) { Envelope.value(NativeCore.nativeSaveSettings(path,settings.toString())) }
+        val invalidBriefTime = Settings().json().put("brief_time_minutes", 1440)
+        assertThrows(WingmanException::class.java) { Envelope.value(NativeCore.nativeSaveSettings(path, invalidBriefTime.toString())) }
+    }
+
+    @Test fun dailyBriefSyncRunsAndPersistsAcrossCalls() {
+        val path = path()
+        val base = java.time.Instant.now().epochSecond
+        val offsetSeconds = if (Math.floorMod(base, 86_400L) < 22 * 3_600L) 0L else -5 * 3_600L
+        val zone = if (offsetSeconds == 0L) "UTC" else "Etc/GMT+5"
+        val briefTimeMinutes = (Math.floorMod(base + 60 + offsetSeconds, 86_400L) / 60L).toInt()
+        val briefAt = base + 180
+
+        assertNull(Envelope.objOrNull(NativeCore.nativeLatestBrief(path)))
+        assertNull(Envelope.objOrNull(NativeCore.nativeSyncBriefTask(path, base)))
+
+        val settings = Settings(
+            proactiveEnabled = true,
+            timezone = zone,
+            quietStart = 0,
+            quietEnd = 0,
+            dailyLimit = 3,
+            briefEnabled = true,
+            briefTimeMinutes = briefTimeMinutes,
+            language = "hinglish"
+        )
+        val savedSettings = Settings.from(Envelope.obj(NativeCore.nativeSaveSettings(path, settings.json().toString())))
+        assertTrue(savedSettings.briefEnabled)
+        assertEquals(briefTimeMinutes, savedSettings.briefTimeMinutes)
+        assertEquals("hinglish", savedSettings.language)
+
+        val briefTask = CompanionTask.from(Envelope.obj(NativeCore.nativeSyncBriefTask(path, base)))
+        assertEquals("brief", briefTask.action)
+        assertEquals("scheduled", briefTask.state)
+
+        val proposal = Envelope.obj(NativeCore.nativeProposeTask(path, "Remind me in 30 minutes to check milk", zone))
+        Envelope.value(NativeCore.nativeSaveTask(path, proposal.toString()))
+
+        val notices = Envelope.array(NativeCore.nativeRunDue(path, briefAt)).records(Notice::from)
+        assertEquals(1, notices.size)
+        assertEquals(briefTask.id, notices[0].taskId)
+
+        val latest = DailyBrief.from(Envelope.obj(NativeCore.nativeLatestBrief(path)))
+        assertEquals(notices[0].id, latest.runId)
+        assertEquals("Aaj ka daily brief", latest.title)
+        assertTrue(latest.body.contains("check milk"))
+
+        Envelope.value(NativeCore.nativeAcknowledgeNotification(path, latest.runId, "posted"))
+
+        val disabled = settings.copy(briefEnabled = false)
+        Envelope.value(NativeCore.nativeSaveSettings(path, disabled.json().toString()))
+        assertNull(Envelope.objOrNull(NativeCore.nativeSyncBriefTask(path, briefAt + 60)))
     }
 
     @Test fun messagesWithSameTimestampPageByStableSequence() {

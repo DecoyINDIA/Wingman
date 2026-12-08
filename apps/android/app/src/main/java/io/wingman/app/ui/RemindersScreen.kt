@@ -34,8 +34,9 @@ internal fun stateLabel(state: String) = when (state) {
     val p = Wingman.palette
     var request by rememberSaveable { mutableStateOf("") }
     var cancelId by remember { mutableStateOf<String?>(null) }
-    val live = state.tasks.filter { it.state in Live }.sortedBy { it.nextRunAt ?: Long.MAX_VALUE }
-    val past = state.tasks.filter { it.state !in Live }.sortedByDescending { it.nextRunAt ?: 0L }.take(20)
+    val reminderTasks = state.tasks.filter { it.action != "brief" }
+    val live = reminderTasks.filter { it.state in Live }.sortedBy { it.nextRunAt ?: Long.MAX_VALUE }
+    val past = reminderTasks.filter { it.state !in Live }.sortedByDescending { it.nextRunAt ?: 0L }.take(20)
     Column(Modifier.fillMaxSize().imePadding()) {
         TabHeader("Reminders", onSettings)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.xs, bottom = Space.xl),

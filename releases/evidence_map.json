@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Step 1 (I2 store split + E1 brief core) implemented and locally tested on Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Step 1 (I2 + E1 core) and Step 2 (I3 migration runner + E1 FFI) implemented and locally tested on Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,20 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "1fa7761052aec3b68bfbbc3f6eec2aa1f3aa74318383128068b249716311478e"
+      "covered_digest": "abeda5a62e303cdf58a3e64b0238e628ca904b41b8738b3f400a1f52de8d4fac"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources (Quiet Intelligence redesign) are unchanged since the CI run that built, linted and tested them at 6e4ec9b on API 26 and API 36 emulators. Main has the same apps/android content (squash 71ac40a).",
+      "claim": "Android app sources hold Step 2 (E1 brief v0 UI/ViewModel/JNI wiring) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/36 emulator CI.",
       "globs": [
         "apps/android/**"
       ],
-      "status": "Tested",
-      "evidence": {
-        "ci_run": 47976339256,
-        "commit": "6e4ec9bc550b100e3fd5a1df7e7adccbc0af5c9d"
-      },
-      "covered_digest": "01ee4f4bf695545ce99ed6f3b3aa9ec83ddf330d0ad7c39e9c979df6fb4f1e0f"
+      "status": "Implemented",
+      "evidence": {},
+      "covered_digest": "bc385fa527254fff69a8c989a03b2f272a3d54a854cbed612ed8c95656c808da"
     },
     {
       "id": "g1-foundation",

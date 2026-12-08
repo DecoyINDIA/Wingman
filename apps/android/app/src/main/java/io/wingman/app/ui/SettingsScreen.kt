@@ -35,6 +35,8 @@ import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
 import io.wingman.app.background.ReminderNotifications
 import io.wingman.app.core.Settings
+import io.wingman.app.core.formatBriefMinutes
+import io.wingman.app.core.normalizeBriefLanguage
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -215,6 +217,9 @@ import java.time.ZoneId
                 }
             } }
 
+            item { Group("Daily brief") }
+            item { DailyBriefSettingsPanel(settings, state.busy, vm::updateSettings) }
+
             item { Group("What runs where") }
             item { Fine("This build runs reminders on this phone. Cloud execution, sync, proactive research, connected apps, voice and attachments aren’t available yet.") }
             item { Fine("Wingman " + BuildConfig.VERSION_NAME, Modifier.padding(top = Space.l), color = p.inkMuted) }
@@ -234,7 +239,7 @@ import java.time.ZoneId
 
 private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
 
-@Composable private fun Group(title: String) {
+@Composable internal fun Group(title: String) {
     Text(title, Modifier.padding(top = Space.l).semantics { heading() }, style = MaterialTheme.typography.headlineSmall, color = Wingman.palette.ink)
 }
 
@@ -278,6 +283,117 @@ private fun hour(h: Int) = h.toString().padStart(2, '0') + ":00"
             }
             WingmanField(limit, { limit = it.filter(Char::isDigit).take(3) }, "Most notifications per day", singleLine = true, keyboardOptions = number)
             WingmanField(timezone, { timezone = it }, "Time zone", singleLine = true, supporting = "IANA name, for example Asia/Kolkata")
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun DailyBriefSettingsPanel(
+    settings: Settings,
+    busy: Boolean,
+    onUpdateSettings: (Settings) -> Unit
+) {
+    val p = Wingman.palette
+    var briefTimeOpen by remember { mutableStateOf(false) }
+    val normalizedLanguage = normalizeBriefLanguage(settings.language)
+    Panel {
+        SettingToggle(
+            "Enable daily brief",
+            "Summarize today’s reminders, blocked alerts, paused tasks and completed work on this phone. Uses no AI or network.",
+            settings.briefEnabled,
+            enabled = !busy
+        ) { enabled ->
+            onUpdateSettings(settings.copy(briefEnabled = enabled))
+        }
+        Hairline()
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .heightIn(min = Space.touch)
+                .clickable(enabled = !busy, role = Role.Button) { briefTimeOpen = true }
+                .padding(vertical = Space.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Brief time · " + formatBriefMinutes(settings.briefTimeMinutes),
+                    style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                    color = p.ink
+                )
+                Fine(settings.timezone + " · once per local day, respecting quiet hours")
+            }
+            Text("Adjust", style = MaterialTheme.typography.labelMedium, color = p.sageInk)
+        }
+        Hairline()
+        Column(verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Text("Brief language", style = MaterialTheme.typography.titleMedium, color = p.ink)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xs)
+            ) {
+                Choice("English", normalizedLanguage == "en", {
+                    onUpdateSettings(settings.copy(language = "en"))
+                }, enabled = !busy)
+                Choice("हिन्दी", normalizedLanguage == "hi", {
+                    onUpdateSettings(settings.copy(language = "hi"))
+                }, enabled = !busy)
+                Choice("Hinglish", normalizedLanguage == "hinglish", {
+                    onUpdateSettings(settings.copy(language = "hinglish"))
+                }, enabled = !busy)
+            }
+            Fine("Used for daily brief headings and status labels. The brief card stays available on Companion even if notifications are off.")
+        }
+    }
+    if (briefTimeOpen) {
+        BriefTimeEditor(settings, { briefTimeOpen = false }) { minutes ->
+            onUpdateSettings(settings.copy(briefTimeMinutes = minutes))
+            briefTimeOpen = false
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable internal fun BriefTimeEditor(
+    settings: Settings,
+    dismiss: () -> Unit,
+    save: (Int) -> Unit
+) {
+    val initialMinutes = settings.briefTimeMinutes.coerceIn(0, 24 * 60 - 1)
+    var hourText by remember(initialMinutes) { mutableStateOf((initialMinutes / 60).toString().padStart(2, '0')) }
+    var minuteText by remember(initialMinutes) { mutableStateOf((initialMinutes % 60).toString().padStart(2, '0')) }
+    val hour = hourText.toIntOrNull()
+    val minute = minuteText.toIntOrNull()
+    val valid = hour in 0..23 && minute in 0..59
+    val number = KeyboardOptions(keyboardType = KeyboardType.Number)
+    val selectedMinutes = if (valid) hour!! * 60 + minute!! else -1
+    val presets = listOf(7 * 60 to "07:00", 8 * 60 to "08:00", 9 * 60 to "09:00", 20 * 60 to "20:00")
+    WingmanDialog(
+        "Daily brief time",
+        dismiss,
+        confirm = {
+            QuietAction("Save", { save(hour!! * 60 + minute!!) }, enabled = valid)
+        },
+        dismiss = {
+            QuietAction("Cancel", dismiss, color = Wingman.palette.inkMuted)
+        }
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.m)) {
+            Fine("Choose the local wall time for your daily brief in " + settings.timezone + ". If nothing is due, no brief is posted.")
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.s),
+                verticalArrangement = Arrangement.spacedBy(Space.xs)
+            ) {
+                presets.forEach { (presetMinutes, label) ->
+                    Choice(label, selectedMinutes == presetMinutes, {
+                        hourText = (presetMinutes / 60).toString().padStart(2, '0')
+                        minuteText = (presetMinutes % 60).toString().padStart(2, '0')
+                    })
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(Space.s)) {
+                WingmanField(hourText, { hourText = it.filter(Char::isDigit).take(2) }, "Hour (0–23)", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+                WingmanField(minuteText, { minuteText = it.filter(Char::isDigit).take(2) }, "Minute (0–59)", Modifier.weight(1f), singleLine = true, keyboardOptions = number)
+            }
         }
     }
 }

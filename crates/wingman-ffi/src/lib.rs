@@ -235,6 +235,10 @@ path_method!(
     Java_io_wingman_app_core_NativeCore_nativeTasks,
     |e: &mut Engine| e.tasks()
 );
+path_method!(
+    Java_io_wingman_app_core_NativeCore_nativeLatestBrief,
+    |e: &mut Engine| e.latest_brief()
+);
 
 macro_rules! json_method {
     ($name:ident,$kind:ty,$op:ident,$privacy:expr) => {
@@ -417,6 +421,18 @@ pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeAcknowledgeNoti
         let id = read(env, id, 128)?;
         let outcome = read(env, outcome, 32)?;
         with_engine(&path, |e| e.acknowledge_notification(&id, &outcome))
+    })
+}
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeSyncBriefTask(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    at: jlong,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        with_engine(&path, |e| e.sync_brief_task(at))
     })
 }
 #[unsafe(no_mangle)]
@@ -791,5 +807,149 @@ mod tests {
         let a = engine(&path).unwrap_or_else(|_| panic!("store open failed"));
         let b = engine(&path).unwrap_or_else(|_| panic!("store reopen failed"));
         assert!(Arc::ptr_eq(&a, &b));
+    }
+
+    #[test]
+    fn brief_ffi_contract_syncs_runs_and_reads_latest_brief() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("brief_ffi.db").to_string_lossy().into_owned();
+        let base = wingman_core::now();
+        let (tz, offset) = if base.rem_euclid(86_400) < 22 * 3_600 {
+            ("UTC", 0_i64)
+        } else {
+            ("Etc/GMT+5", -5 * 3_600)
+        };
+        let brief_time_minutes = ((base + 60 + offset).rem_euclid(86_400) / 60) as u16;
+        let brief_at = base + 180;
+
+        let empty_brief = envelope(with_engine(&path, |e| e.latest_brief()));
+        assert_eq!(empty_brief["ok"], true);
+        assert!(empty_brief["data"].is_null());
+
+        let disabled_sync = envelope(with_engine(&path, |e| e.sync_brief_task(base)));
+        assert_eq!(disabled_sync["ok"], true);
+        assert!(disabled_sync["data"].is_null());
+
+        let settings_json = json!({
+            "memory_enabled": true,
+            "proactive_enabled": true,
+            "timezone": tz,
+            "quiet_start_hour": 0,
+            "quiet_end_hour": 0,
+            "daily_notification_limit": 3,
+            "paused_until": null,
+            "share_sensitive": false,
+            "remote_ai_enabled": false,
+            "free_only": true,
+            "autonomy": "manual",
+            "brief_enabled": true,
+            "brief_time_minutes": brief_time_minutes,
+            "language": "hinglish"
+        });
+        let parsed_settings: wingman_core::Settings =
+            serde_json::from_value(settings_json).unwrap();
+        let saved_settings = envelope(with_engine(&path, |e| e.save_settings(parsed_settings)));
+        assert_eq!(saved_settings["ok"], true);
+        assert_eq!(saved_settings["data"]["brief_enabled"], true);
+        assert_eq!(
+            saved_settings["data"]["brief_time_minutes"],
+            brief_time_minutes
+        );
+        assert_eq!(saved_settings["data"]["language"], "hinglish");
+
+        let synced = envelope(with_engine(&path, |e| e.sync_brief_task(base)));
+        assert_eq!(synced["ok"], true);
+        assert_eq!(synced["data"]["action"], "brief");
+        assert_eq!(synced["data"]["execution_authority"], "device");
+        assert_eq!(synced["data"]["state"], "scheduled");
+        let brief_task_id = synced["data"]["id"].as_str().unwrap().to_string();
+
+        // Schedule a future reminder today so the deterministic brief has content.
+        let proposal = wingman_core::schedule::propose(
+            "Remind me in 30 minutes to pay electricity bill",
+            tz,
+            base,
+        )
+        .unwrap();
+        let saved_rem = envelope(with_engine(&path, |e| e.save_task(proposal)));
+        assert_eq!(saved_rem["ok"], true);
+
+        let due = envelope(with_engine(&path, |e| e.run_due(brief_at)));
+        assert_eq!(due["ok"], true);
+        let candidates = due["data"].as_array().unwrap();
+        assert_eq!(candidates.len(), 1);
+        assert_eq!(candidates[0]["task_id"], brief_task_id);
+        let run_id = candidates[0]["id"].as_str().unwrap().to_string();
+
+        let latest = envelope(with_engine(&path, |e| e.latest_brief()));
+        assert_eq!(latest["ok"], true);
+        assert_eq!(latest["data"]["run_id"], run_id);
+        assert_eq!(latest["data"]["task_id"], brief_task_id);
+        assert_eq!(latest["data"]["title"], "Aaj ka daily brief");
+        assert!(
+            latest["data"]["body"]
+                .as_str()
+                .unwrap()
+                .contains("pay electricity bill")
+        );
+
+        let acked = envelope(with_engine(&path, |e| {
+            e.acknowledge_notification(&run_id, "posted")
+        }));
+        assert_eq!(acked["ok"], true);
+        assert!(acked["data"].is_null());
+
+        // Disabling brief_enabled cancels the active scheduled brief task on sync.
+        let mut disable_settings: wingman_core::Settings =
+            serde_json::from_value(saved_settings["data"].clone()).unwrap();
+        disable_settings.brief_enabled = false;
+        assert_eq!(
+            envelope(with_engine(&path, |e| e.save_settings(disable_settings)))["ok"],
+            true
+        );
+        let cancelled = envelope(with_engine(&path, |e| e.sync_brief_task(brief_at + 60)));
+        assert_eq!(cancelled["ok"], true);
+        assert!(cancelled["data"].is_null());
+        let tasks = envelope(with_engine(&path, |e| e.tasks()));
+        let brief_task = tasks["data"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|t| t["id"] == brief_task_id)
+            .unwrap();
+        assert_eq!(brief_task["state"], "cancelled");
+    }
+
+    #[test]
+    fn brief_ffi_rejects_invalid_settings_paths_and_contains_panics() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().join("brief_err.db").to_string_lossy().into_owned();
+
+        let bad_settings = wingman_core::Settings {
+            brief_time_minutes: 24 * 60,
+            ..wingman_core::Settings::default()
+        };
+        let invalid = envelope(with_engine(&path, |e| e.save_settings(bad_settings)));
+        assert_eq!(invalid["ok"], false);
+        assert_eq!(invalid["error"]["code"], "invalid_input");
+
+        let rel = envelope(with_engine("relative.db", |e| e.latest_brief()));
+        assert_eq!(rel["ok"], false);
+        assert_eq!(rel["error"]["code"], "invalid_path");
+
+        let panicked = envelope(
+            catch_unwind(AssertUnwindSafe(|| -> BridgeResult<Value> {
+                panic!("sensitive-panic-token");
+            }))
+            .unwrap_or_else(|_| {
+                Err(error(
+                    "internal_error",
+                    "Wingman stopped this operation safely. Try reopening the screen.",
+                ))
+            }),
+        );
+        assert_eq!(panicked["ok"], false);
+        assert_eq!(panicked["error"]["code"], "internal_error");
+        assert!(!panicked.to_string().contains("sensitive-panic-token"));
     }
 }

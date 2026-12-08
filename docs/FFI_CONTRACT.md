@@ -19,8 +19,10 @@ Implementation contract for the first verified native increment, not a completio
 | nativeProposeTask | path,text:String,timezone:String | TaskProposal; unsupported intent produces error, never fake scheduling |
 | nativeSaveTask | path,json | Task; accepts confirmed proposal fields only |
 | nativeSetTaskState | path,id:String,state:String | Task; allowed pause/resume/cancel |
-| nativeRunDue | path,now:Long | `[NotificationCandidate]`; executes only supported local reminder action, persisted in activity regardless of push permission |
+| nativeRunDue | path,now:Long | `[NotificationCandidate]`; executes only supported local reminder and brief actions, persisted in activity regardless of push permission |
 | nativeAcknowledgeNotification | path,id:String,outcome:String | null; acknowledge posted or permission_denied after the OS decision |
+| nativeSyncBriefTask | path,at:Long | Task?; null when brief_enabled is false; syncs device-local daily brief schedule |
+| nativeLatestBrief | path | DailyBriefRecord?; latest completed daily brief in task_runs.result, or null |
 | nativeActivity | path,limit:Int | `[Activity]` newest-first |
 | nativeSaveSettings | path,json | Settings |
 | nativeDiscover | configJson:String | normalized `[Model]` from real endpoint |
@@ -36,9 +38,11 @@ Implementation contract for the first verified native increment, not a completio
 
 `Memory`: `id,kind,content,source,confidence,confirmed,sensitive,pinned,created_at,updated_at,expires_at:null|seconds,archived,version`. Save input: `id?`, `expected_version?`, `kind` (six kinds), `content`, `source` (e.g. user), `confidence` (0..1), `confirmed`, `sensitive`, `pinned`, `expires_at?`, `archived` defaultfalse. User-created explicit memory is confirmed; automatic suggestions cannot overwrite confirmed state.
 
-`Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual"`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values.
+`Settings`: `memory_enabled:true,proactive_enabled:false,timezone:"UTC",quiet_start_hour:22,quiet_end_hour:8,daily_notification_limit:3,paused_until:null,share_sensitive:false,remote_ai_enabled:false,free_only:true,autonomy:"manual",brief_enabled:false,brief_time_minutes:480,language:"en"`. Save full object; unknown fields ignored only for forwards-compatible optional presentation data, validation rejects invalid domain values (`brief_time_minutes` must be `0..1439`).
 
-`TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
+`TaskProposal`: `title,instructions,timezone,trigger:{kind:"once",at:seconds}` or trigger `{kind:"daily",hour:0..23,minute:0..59}`, `next_run_at`, `action:"reminder" | "brief"`, `execution_authority:"device"`, `interpretation`. `Task` adds `id,state,version,created_at,updated_at,last_result`. Source text that requires research/external work is not silently treated as a reminder. A daily schedule tracks local wall time with an IANA zone; DST policy is documented and tested.
+
+`DailyBriefRecord`: `run_id,task_id,completed_at,title,body`. Composed deterministically on-device with no network or model calls.
 
 `NotificationCandidate`: `id,task_id,title,body,eligible,reason`. Eligible is core quiet-hours/cap/dedupe eligibility. OS permission is separately checked by Android; in-app durable result remains available even if OS delivery fails. Android uses stable notification IDs to avoid duplicate presentation.
 

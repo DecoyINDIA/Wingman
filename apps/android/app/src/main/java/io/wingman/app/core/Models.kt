@@ -24,6 +24,11 @@ object Envelope {
     }
     fun obj(raw: String): JSONObject = value(raw) as? JSONObject
         ?: throw WingmanException("invalid_response", "Expected an engine record.")
+    fun objOrNull(raw: String): JSONObject? = when (val v = value(raw)) {
+        null -> null
+        is JSONObject -> v
+        else -> throw WingmanException("invalid_response", "Expected an engine record.")
+    }
     fun array(raw: String): JSONArray = value(raw) as? JSONArray
         ?: throw WingmanException("invalid_response", "Expected engine records.")
 }
@@ -70,12 +75,25 @@ data class Memory(
         .put("confidence", confidence).put("archived", archived)
         .put("expires_at", expiresAt ?: JSONObject.NULL)
 }
+fun normalizeBriefLanguage(raw: String): String = when (raw.trim().lowercase()) {
+    "hi", "hindi", "hi-in", "hi_in", "हिन्दी", "हिंदी" -> "hi"
+    "hinglish", "hi-latn", "hi_latn" -> "hinglish"
+    else -> "en"
+}
+
+fun formatBriefMinutes(minutes: Int): String {
+    val clamped = minutes.coerceIn(0, 24 * 60 - 1)
+    return "%02d:%02d".format(java.util.Locale.US, clamped / 60, clamped % 60)
+}
+
 data class Settings(
     val memoryEnabled: Boolean = true, val proactiveEnabled: Boolean = false,
     val timezone: String = ZoneId.systemDefault().id, val quietStart: Int = 22,
     val quietEnd: Int = 8, val dailyLimit: Int = 3, val pausedUntil: Long? = null,
     val shareSensitive: Boolean = false, val remoteAiEnabled: Boolean = false,
-    val freeOnly: Boolean = true, val autonomy: String = "manual"
+    val freeOnly: Boolean = true, val autonomy: String = "manual",
+    val briefEnabled: Boolean = false, val briefTimeMinutes: Int = DEFAULT_BRIEF_TIME_MINUTES,
+    val language: String = "en"
 ) {
     fun json(): JSONObject = JSONObject().put("memory_enabled", memoryEnabled)
         .put("proactive_enabled", proactiveEnabled).put("timezone", timezone)
@@ -83,12 +101,18 @@ data class Settings(
         .put("daily_notification_limit", dailyLimit).put("paused_until", pausedUntil ?: JSONObject.NULL)
         .put("share_sensitive", shareSensitive).put("remote_ai_enabled", remoteAiEnabled)
         .put("free_only", freeOnly).put("autonomy", autonomy)
+        .put("brief_enabled", briefEnabled)
+        .put("brief_time_minutes", briefTimeMinutes)
+        .put("language", normalizeBriefLanguage(language))
     companion object {
+        const val DEFAULT_BRIEF_TIME_MINUTES = 8 * 60
         fun from(j: JSONObject) = Settings(j.getBoolean("memory_enabled"), j.getBoolean("proactive_enabled"),
             j.getString("timezone"), j.getInt("quiet_start_hour"), j.getInt("quiet_end_hour"),
             j.getInt("daily_notification_limit"), j.optLongOrNull("paused_until"),
             j.getBoolean("share_sensitive"), j.getBoolean("remote_ai_enabled"), j.getBoolean("free_only"),
-            j.getString("autonomy"))
+            j.getString("autonomy"), j.optBoolean("brief_enabled", false),
+            j.optInt("brief_time_minutes", DEFAULT_BRIEF_TIME_MINUTES),
+            normalizeBriefLanguage(j.optStringOrNull("language") ?: "en"))
     }
 }
 data class Snapshot(
@@ -113,13 +137,25 @@ data class TaskProposal(val title: String, val recurring: Boolean, val timezone:
 }
 data class CompanionTask(
     val id: String, val title: String, val instructions: String, val state: String,
-    val timezone: String, val nextRunAt: Long?, val lastResult: String?, val recurring: Boolean
+    val timezone: String, val nextRunAt: Long?, val lastResult: String?, val recurring: Boolean,
+    val action: String = "reminder"
 ) {
     companion object {
         fun from(j: JSONObject) = CompanionTask(j.getString("id"), j.getString("title"),
             j.getString("instructions"), j.getString("state"), j.getString("timezone"),
             j.optLongOrNull("next_run_at"), j.optString("last_result").takeIf { it.isNotBlank() && it != "null" },
-            j.getJSONObject("trigger").getString("kind") == "daily")
+            j.getJSONObject("trigger").getString("kind") == "daily",
+            j.optStringOrNull("action") ?: "reminder")
+    }
+}
+data class DailyBrief(
+    val runId: String, val taskId: String, val completedAt: Long, val title: String, val body: String
+) {
+    companion object {
+        fun from(j: JSONObject) = DailyBrief(
+            j.getString("run_id"), j.getString("task_id"), j.getLong("completed_at"),
+            j.getString("title"), j.getString("body")
+        )
     }
 }
 data class ActivityEvent(val id: String, val kind: String, val summary: String, val createdAt: Long) {
@@ -136,10 +172,10 @@ data class ModelChoice(val id: String, val name: String, val price: String, val 
         }
     }
 }
-data class Notice(val id: String, val title: String, val body: String, val eligible: Boolean, val reason: String) {
+data class Notice(val id: String, val title: String, val body: String, val eligible: Boolean, val reason: String, val taskId: String = "") {
     companion object {
         fun from(j: JSONObject) = Notice(j.getString("id"), j.getString("title"), j.getString("body"),
-            j.getBoolean("eligible"), j.getString("reason"))
+            j.getBoolean("eligible"), j.getString("reason"), j.optStringOrNull("task_id") ?: "")
     }
 }
 data class StreamBatch(val events: List<JSONObject>, val done: Boolean)
@@ -147,7 +183,11 @@ data class StreamBatch(val events: List<JSONObject>, val done: Boolean)
 internal fun JSONObject.optLongOrNull(key: String): Long? =
     if (!has(key) || isNull(key)) null else getLong(key)
 
+internal fun JSONObject.optStringOrNull(key: String): String? =
+    if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotBlank() && it != "null" }
+
 fun formatMoment(seconds: Long?, zone: String = ZoneId.systemDefault().id): String =
     seconds?.let {
-        DateTimeFormatter.ofPattern("d MMM, h:mm a").withZone(ZoneId.of(zone)).format(Instant.ofEpochSecond(it))
+        val zoneId = runCatching { ZoneId.of(zone) }.getOrDefault(ZoneId.systemDefault())
+        DateTimeFormatter.ofPattern("d MMM, h:mm a").withZone(zoneId).format(Instant.ofEpochSecond(it))
     } ?: "No upcoming run"

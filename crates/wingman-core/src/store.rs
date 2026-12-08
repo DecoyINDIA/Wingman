@@ -6,6 +6,7 @@ use uuid::Uuid;
 
 pub struct Engine {
     pub(crate) conn: Connection,
+    pub(crate) schema_version: u32,
 }
 
 pub(crate) fn decode<T: DeserializeOwned>(value: String) -> Result<T> {
@@ -14,7 +15,38 @@ pub(crate) fn decode<T: DeserializeOwned>(value: String) -> Result<T> {
 
 impl Engine {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
-        let mut conn = Connection::open(path)?;
+        Self::open_with_config(path, crate::migrate::MigrationConfig::default())
+    }
+
+    pub fn open_with_backup_dir(
+        path: impl AsRef<Path>,
+        backup_dir: impl AsRef<Path>,
+    ) -> Result<Self> {
+        Self::open_with_config(
+            path,
+            crate::migrate::MigrationConfig {
+                backup_dir: Some(backup_dir.as_ref()),
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn open_with_config(
+        path: impl AsRef<Path>,
+        config: crate::migrate::MigrationConfig<'_>,
+    ) -> Result<Self> {
+        let path_ref = path.as_ref();
+        let mut conn = Self::open_connection(path_ref)?;
+        let schema_version =
+            crate::migrate::migrate_with_config(&mut conn, Some(path_ref), config)? as u32;
+        Ok(Self {
+            conn,
+            schema_version,
+        })
+    }
+
+    fn open_connection(path: &Path) -> Result<Connection> {
+        let conn = Connection::open(path)?;
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         for attempt in 0..8 {
             match conn.execute_batch(
@@ -32,8 +64,7 @@ impl Engine {
                 Err(e) => return Err(e.into()),
             }
         }
-        crate::migrate::migrate(&mut conn)?;
-        Ok(Self { conn })
+        Ok(conn)
     }
 
     pub fn settings(&self) -> Result<Settings> {
@@ -166,7 +197,7 @@ impl Engine {
             |r| r.get::<_, i64>(0),
         )? as u64;
         Ok(Snapshot {
-            schema_version: crate::migrate::SCHEMA_VERSION as u32,
+            schema_version: self.schema_version,
             companion: self.companion()?,
             conversations: self.conversations(30)?,
             memory_count,

@@ -18,6 +18,8 @@ object NativeCore {
     @JvmStatic external fun nativeSetTaskState(path: String, id: String, state: String): String
     @JvmStatic external fun nativeRunDue(path: String, now: Long): String
     @JvmStatic external fun nativeAcknowledgeNotification(path: String, id: String, outcome: String): String
+    @JvmStatic external fun nativeSyncBriefTask(path: String, now: Long): String
+    @JvmStatic external fun nativeLatestBrief(path: String): String
     @JvmStatic external fun nativeActivity(path: String, limit: Int): String
     @JvmStatic external fun nativeSaveSettings(path: String, json: String): String
     @JvmStatic external fun nativeDiscover(configJson: String): String

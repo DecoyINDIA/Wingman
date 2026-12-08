@@ -1,6 +1,7 @@
 package io.wingman.app.ui
 
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +33,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.wingman.app.WingmanState
 import io.wingman.app.WingmanViewModel
 import io.wingman.app.core.ChatMessage
+import io.wingman.app.core.DailyBrief
 import io.wingman.app.core.formatMoment
 import java.time.LocalTime
 
@@ -81,7 +83,7 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
             GlyphButton(Glyphs.Settings, "Settings", onSettings)
         }
         if (inConversation) Transcript(state, vm, companion.name, Modifier.weight(1f))
-        else Today(state, ready, onSettings, onReminders, onMemory, { vm.openConversation(it) }, Modifier.weight(1f))
+        else Today(state, ready, onSettings, onReminders, onMemory, { vm.openConversation(it) }, vm::acknowledgeBrief, Modifier.weight(1f))
         Composer(draft, vm::draft, companion.name, ready, state.connected, state.sending, canSend,
             send = vm::send, stop = vm::cancelSend)
     }
@@ -113,12 +115,12 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
 /** The quiet room before a conversation: greeting, what needs you, and what is coming. */
 @Composable private fun Today(
     state: WingmanState, ready: Boolean, onSettings: () -> Unit, onReminders: () -> Unit, onMemory: () -> Unit,
-    onConversation: (String) -> Unit, modifier: Modifier
+    onConversation: (String) -> Unit, onAcknowledgeBrief: (String) -> Unit, modifier: Modifier
 ) {
     val p = Wingman.palette
     val snapshot = state.snapshot ?: return
     val greeting = when (LocalTime.now().hour) { in 5..11 -> "Good morning."; in 12..16 -> "Good afternoon."; in 17..21 -> "Good evening."; else -> "Still up?" }
-    val upcoming = state.tasks.filter { it.state in listOf("scheduled", "pending", "retrying", "running") }
+    val upcoming = state.tasks.filter { it.action != "brief" && it.state in listOf("scheduled", "pending", "retrying", "running") }
         .sortedBy { it.nextRunAt ?: Long.MAX_VALUE }.take(3)
     val last = snapshot.conversations.firstOrNull()
     // Anchored to the composer: the greeting is the companion's opening line, so it sits
@@ -132,7 +134,7 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
         verticalArrangement = Arrangement.spacedBy(Space.m, Alignment.Bottom)) {
         run {
             val memories = snapshot.memoryCount
-            val reminders = snapshot.activeTaskCount
+            val reminders = state.activeReminderCount
             FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
                 Icon(Glyphs.Lock, null, Modifier.size(16.dp), tint = p.inkMuted)
@@ -168,6 +170,15 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                 }
             }
         }
+        state.activeBrief?.let { brief ->
+            DailyBriefCard(
+                brief = brief,
+                timezone = snapshot.settings.timezone,
+                busy = state.busy,
+                onAcknowledge = onAcknowledgeBrief,
+                modifier = Modifier.padding(top = Space.m)
+            )
+        }
         run {
             Column(Modifier.padding(top = Space.section), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(greeting, Modifier.semantics { heading() }, style = CompanionVoice.copy(fontSize = 30.sp, lineHeight = 38.sp), color = p.ink)
@@ -187,6 +198,63 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
 
 internal fun plural(count: Long, one: String, many: String) = "$count " + if (count == 1L) one else many
 internal fun plural(count: Int, one: String, many: String) = plural(count.toLong(), one, many)
+
+@Composable internal fun DailyBriefCard(
+    brief: DailyBrief,
+    timezone: String,
+    busy: Boolean,
+    onAcknowledge: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val p = Wingman.palette
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = p.sageWash,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, p.line)
+    ) {
+        Column(
+            modifier = Modifier.padding(Space.l),
+            verticalArrangement = Arrangement.spacedBy(Space.s)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s)
+            ) {
+                StatusDot(p.sage)
+                Text(
+                    brief.title,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = p.ink
+                )
+                Fine(formatMoment(brief.completedAt, timezone), color = p.inkMuted)
+            }
+            Text(
+                brief.body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = p.ink
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.s)
+            ) {
+                Fine(
+                    "Composed on this phone · no network",
+                    modifier = Modifier.weight(1f),
+                    color = p.inkMuted
+                )
+                StoneAction(
+                    text = "Dismiss brief",
+                    onClick = { onAcknowledge(brief.runId) },
+                    enabled = !busy
+                )
+            }
+        }
+    }
+}
 
 @Composable private fun Transcript(state: WingmanState, vm: WingmanViewModel, companion: String, modifier: Modifier) {
     val p = Wingman.palette

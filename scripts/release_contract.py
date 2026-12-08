@@ -46,6 +46,9 @@ def validate_scope_table(table) -> dict:
     required = table.get("required_evidence")
     if not isinstance(required, dict) or set(required) != set(SCOPE_ORDER) | {"1.0"}:
         bad("required evidence scopes")
+    for scope in FULL_SCOPES:
+        if sorted(required[scope]) != sorted(EVIDENCE):
+            bad("a full scope must require all evidence categories: " + scope)
     for scope, categories in required.items():
         if not _is_str_list(categories) or not categories or len(set(categories)) != len(categories) or not set(categories) <= EVIDENCE:
             bad("required evidence for " + scope)
@@ -177,6 +180,8 @@ def validate_gate(gate: dict, commit: str, tag: str, table: dict | None = None) 
     if gate.get("scope_table_sha256") != canonical_digest(table):
         raise ValueError("Approval does not match the trusted release scope table")
     full = scope in FULL_SCOPES
+    # By design the disclosed_scope source check applies only to scope-limited releases: a full
+    # scope (1.0/R3) has no deferrals to disclose, so there is nothing to match against the listing.
     if not full:
         if scope != table["disclosed_scope"]:
             raise ValueError("Release scope differs from the scope disclosed in the source")

@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 import xml.etree.ElementTree as ET
 
-from release_fixtures import ROOT, contract, real_table
+from release_fixtures import COMMIT, ROOT, TAG, accepted_table, contract, make_record, real_table
 
 NEVER = {"G0", "G1", "G10", "S01", "S02", "S03", "S04", "S05", "S08", "S09", "S12", "S13", "S14", "S15",
          "S18", "S20", "S23"}
@@ -114,6 +114,48 @@ class ScopeTableTests(unittest.TestCase):
         changed = copy.deepcopy(table)
         changed["disclosed_scope"] = "U1"
         self.assertNotEqual(contract.canonical_digest(changed), contract.canonical_digest(table))
+
+    def test_required_evidence_is_pinned_per_scope(self):
+        table = real_table()
+        five = {"independent_review", "security_review", "end_to_end", "device_performance", "live_providers"}
+        full = five | {"battery", "cloud_offline_sync"}
+        self.assertEqual(len(full), 7)
+        self.assertEqual(full, set(contract.EVIDENCE))
+        required = table["required_evidence"]
+        for scope in ("1.0", "R3"):
+            self.assertEqual(set(required[scope]), full, scope)
+        for scope in ("L1", "U1", "U2", "U3", "U4"):
+            self.assertEqual(set(required[scope]), five, scope)
+        self.assertEqual(set(required["U5"]), five | {"battery"})
+
+    def test_item_evidence_is_pinned_for_safety_critical_items(self):
+        items = real_table()["items"]
+        self.assertEqual(set(items["S13"]["evidence"]), {"security_review"})
+        self.assertEqual(set(items["S14"]["evidence"]), {"security_review"})
+        self.assertEqual(set(items["S23"]["evidence"]), {"independent_review"})
+        self.assertEqual(set(items["G10"]["evidence"]), {"independent_review", "device_performance", "security_review"})
+        self.assertEqual(set(items["S09"]["evidence"]), {"end_to_end"})
+        self.assertEqual(set(items["S20"]["evidence"]), {"end_to_end"})
+        self.assertEqual(set(items["S18"]["evidence"]), {"end_to_end"})
+        self.assertEqual(set(items["S03"]["evidence"]), {"live_providers"})
+        self.assertEqual(set(items["S22"]["evidence"]), {"battery"})
+        for item in real_table()["never_deferrable"]:
+            self.assertTrue(items[item]["evidence"], item)
+
+    def test_full_scope_must_require_all_seven_categories(self):
+        for scope in ("1.0", "R3"):
+            for dropped in sorted(contract.EVIDENCE):
+                table = real_table()
+                table["required_evidence"][scope].remove(dropped)
+                with self.assertRaises(ValueError, msg=(scope, dropped)):
+                    contract.validate_scope_table(table)
+
+    def test_disclosed_scope_check_is_skipped_for_full_scopes_by_design(self):
+        # Full scopes carry no deferrals, so validate_gate checks disclosed_scope only for limited scopes.
+        table = accepted_table()
+        record = make_record(table, "1.0")
+        contract.validate_gate(record, COMMIT, TAG, table)
+        self.assertNotEqual(record["release_scope"], table["disclosed_scope"])
 
     def test_disclosures_are_in_app_and_on_the_store_listing(self):
         table = real_table()

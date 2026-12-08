@@ -641,8 +641,8 @@
         "U5"
       ],
       "store_terms": {
-        "en": "U5",
-        "hi": "U5"
+        "en": "emulator",
+        "hi": "एमुलेटर"
       }
     },
     "known_limitations_item_ondevice": {
@@ -677,8 +677,8 @@
         "U3"
       ],
       "store_terms": {
-        "en": "SQLCipher",
-        "hi": "SQLCipher"
+        "en": "restoring",
+        "hi": "वापस लाना"
       }
     },
     "known_limitations_item_tools_proactivity": {

@@ -4,7 +4,7 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 
 ## Coverage
 
-- **Total utterances:** 469 in `seed.json` (314 unambiguous parsed cases + 155 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 551 across both files.
+- **Total utterances:** 479 in `seed.json` (317 unambiguous parsed cases + 162 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 561 across both files.
 - **Languages:** Hinglish, Devanagari Hindi, English (including Indian-English phrasings such as `Kindly remind me ...`, `Please set a reminder for ...`)
 - **Trigger kinds:**
   - `once` (relative offsets in minutes/hours/days, including `dedh`/`dhai ghante`; absolute dates as `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD Month YYYY` with English or Devanagari month names; one-off weekday anchors such as `somvaar ko`, `is shanivaar`, `on Friday`, or a bare full weekday name; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)
@@ -35,6 +35,7 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 - Every case uses `now_iso = 2026-12-08T04:30:00Z` (Tuesday 10:00 IST, `Asia/Kolkata`) so relative days, weekday anchors, and `past_anchor` outcomes are reproducible.
 - Expected values were written from the grammar semantics (day-part to 24h mapping, `sava`/`saade`/`paune`, first-occurrence rules), not copied from parser output. When a new case failed, it was classified as a parser bug (fixed in `crates/wingman-core/src/schedule.rs` with a unit test) or a wrong expectation (expectation fixed).
 - Titles are the reminder subject after wrapper phrases (`remind me`, `yaad dilana`, `kindly`, ...), schedule tokens, and adjacent connectors are removed.
+- Fail-closed anchor check: after a successful parse, any leftover title token that is a temporal anchor (weekday names/short forms, month+day, numeric dates, `aaj`/`kal`/`parso`, `N din/hafte baad`, `N days later`, `every <weekday>`) yields `ambiguous_date` instead of a schedule. `on/ko <Weekday> <exact date>` anchors to the date when they agree and clarifies when they conflict.
 - Not covered on purpose: weeks/months as relative offsets, year-less dates, `raat 12 baje` (midnight date is genuinely unclear), and festival names.
 
 ## Held-out Split (provisional)

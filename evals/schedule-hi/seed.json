@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (314 unambiguous + 155 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (317 unambiguous + 162 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -7247,6 +7247,138 @@
           "kind": "once",
           "local_datetime": "2026-12-25T09:00:00"
         }
+      }
+    },
+    {
+      "id": "anchor-conflict-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me on Monday 25 December 2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-match-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Remind me on Friday 25 December 2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-25T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-conflict-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ko 25 December 2026 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-conflict-03",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din baad mon 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-match-02",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad thu 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-multi-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me every Monday/Wednesday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-offset-week-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "1 hafte baad 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-offset-later-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me 2 days later 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-today-base-01",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "aaj se 2 din baad 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-offset-daypart-01",
+      "language": "hinglish",
+      "category": "bare_day_part",
+      "utterance": "2 din baad subah call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
       }
     }
   ]

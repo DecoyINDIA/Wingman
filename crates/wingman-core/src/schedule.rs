@@ -402,14 +402,22 @@ pub fn propose_with_clarification(
     // time instead of meaning now + 48h; it continues through the date-anchor pipeline.
     let mut day_offset_anchor: Option<i64> = None;
     if let Some((offset, whole_days)) = extract_relative_offset(&mut tokens)? {
+        if whole_days.is_some() {
+            consume_today_base(&mut tokens);
+        }
+        // "2 din baad subah call" has a day-part but no hour: clarify instead of now + 48h.
         let has_clock = whole_days.is_some() && {
             let mut probe = tokens.clone();
             matches!(extract_clock_time(&mut probe), Ok(Some(_)))
+                || find_bare_day_part(&probe).is_some()
         };
         if has_clock {
             day_offset_anchor = whole_days;
         } else {
             strip_adjacent_connectors(&mut tokens);
+            if has_leftover_temporal_anchor(normalized, &tokens) {
+                return Ok(leftover_anchor_clarification());
+            }
             let title = extract_title(normalized, &tokens);
             if title.is_empty() {
                 return Ok(clarify(
@@ -522,7 +530,7 @@ pub fn propose_with_clarification(
     if let Some(anchor_date) = anchor_date
         && let Some(idx) = tokens
             .iter()
-            .position(|t| !t.consumed && is_full_weekday(&t.norm))
+            .position(|t| !t.consumed && is_anchorable_weekday(&t.norm))
     {
         let anchor_wd = anchor_date.weekday().to_monday_one_offset() as u8;
         if parse_weekday(&tokens[idx].norm) == Some(anchor_wd) {
@@ -607,6 +615,9 @@ pub fn propose_with_clarification(
 
     // 8. Extract reminder title after stripping adjacent schedule connectors
     strip_adjacent_connectors(&mut tokens);
+    if has_leftover_temporal_anchor(normalized, &tokens) {
+        return Ok(leftover_anchor_clarification());
+    }
     let title = extract_title(normalized, &tokens);
     if title.is_empty() {
         return Ok(clarify(
@@ -773,6 +784,149 @@ fn first_daily_occurrence(
         }
     }
     Err(CoreError::Invalid("No valid next occurrence".into()))
+}
+
+/// "aaj se 2 din baad" / "from today in 2 days": today is the base of the offset, not a second anchor.
+fn consume_today_base(tokens: &mut [Token]) {
+    let n = tokens.len();
+    for i in 0..n.saturating_sub(2) {
+        if !tokens[i].consumed
+            && !tokens[i + 1].consumed
+            && tokens[i + 2].consumed
+            && matches!(tokens[i].norm.as_str(), "aaj" | "आज" | "today")
+            && matches!(tokens[i + 1].norm.as_str(), "se" | "से" | "from")
+        {
+            mark_consumed(tokens, i, i + 2);
+            return;
+        }
+    }
+}
+
+fn is_relative_day_word(norm: &str) -> bool {
+    matches!(
+        norm,
+        "aaj"
+            | "today"
+            | "आज"
+            | "kal"
+            | "tomorrow"
+            | "कल"
+            | "parso"
+            | "parsoon"
+            | "parson"
+            | "परसों"
+            | "परसो"
+    )
+}
+
+fn is_day_or_longer_unit(norm: &str) -> bool {
+    matches!(
+        norm,
+        "din"
+            | "dino"
+            | "day"
+            | "days"
+            | "दिन"
+            | "hafte"
+            | "hafta"
+            | "haftey"
+            | "week"
+            | "weeks"
+            | "हफ्ते"
+            | "हफ्ता"
+            | "सप्ताह"
+            | "mahine"
+            | "mahina"
+            | "month"
+            | "months"
+            | "महीने"
+    )
+}
+
+/// A month name with a numeric day next to it ("25 December", "Dec 25", "5th may").
+fn is_month_with_day(tokens: &[Token], i: usize) -> bool {
+    if parse_month_name(&tokens[i].norm).is_none() {
+        return false;
+    }
+    let is_day_number = |t: &Token| {
+        !t.consumed
+            && t.norm.starts_with(|c: char| c.is_ascii_digit())
+            && parse_number_or_word(&t.norm).is_some_and(|n| (1..=31).contains(&n))
+    };
+    (i > 0 && is_day_number(&tokens[i - 1]))
+        || (i + 1 < tokens.len() && is_day_number(&tokens[i + 1]))
+}
+
+/// Structural fail-closed check: after parsing, no leftover title token may be a temporal
+/// anchor the parser understands. If one is, the schedule was built on a different anchor
+/// and silently dropping this one would schedule the wrong day.
+fn has_leftover_temporal_anchor(text: &str, tokens: &[Token]) -> bool {
+    let n = tokens.len();
+    let live = |j: usize| j < n && !tokens[j].consumed;
+    (0..n).any(|i| {
+        if tokens[i].consumed {
+            return false;
+        }
+        let w = tokens[i].norm.as_str();
+        if is_anchorable_weekday(w) {
+            return true;
+        }
+        // "sat"/"sun"/"wed" are also ordinary words: only temporal next to another anchor.
+        if matches!(w, "sat" | "sun" | "wed") {
+            return follows_connector_or_weekday(text, tokens, i)
+                || (live(i + 1)
+                    && (parse_weekday(&tokens[i + 1].norm).is_some()
+                        || parse_month_name(&tokens[i + 1].norm).is_some()))
+                || (i > 0
+                    && !tokens[i - 1].consumed
+                    && matches!(
+                        tokens[i - 1].norm.as_str(),
+                        "on" | "is" | "इस" | "every" | "har" | "हर"
+                    ));
+        }
+        if is_month_with_day(tokens, i) || is_relative_day_word(w) {
+            return true;
+        }
+        if matches!(parse_iso_date(w), Ok(Some(_)))
+            || matches!(parse_dmy_slash_or_dash(w), Ok(Some(_)))
+        {
+            return true;
+        }
+        // "every Monday", "har somvaar" left over after a different recurrence won.
+        if matches!(w, "every" | "har" | "हर")
+            && live(i + 1)
+            && (parse_weekday(&tokens[i + 1].norm).is_some()
+                || matches!(
+                    tokens[i + 1].norm.as_str(),
+                    "roz" | "roj" | "day" | "din" | "रोज" | "दिन" | "mahine" | "month" | "महीने"
+                ))
+        {
+            return true;
+        }
+        // "N din baad", "N hafte baad", "N days later", "after N weeks", "in 2 weeks".
+        if parse_number_or_word(w).is_some()
+            && live(i + 1)
+            && is_day_or_longer_unit(&tokens[i + 1].norm)
+        {
+            let after_marker = i > 0
+                && !tokens[i - 1].consumed
+                && matches!(tokens[i - 1].norm.as_str(), "in" | "after");
+            let before_marker = live(i + 2)
+                && matches!(
+                    tokens[i + 2].norm.as_str(),
+                    "baad" | "bad" | "later" | "mein" | "me" | "बाद" | "में"
+                );
+            return after_marker || before_marker;
+        }
+        false
+    })
+}
+
+fn leftover_anchor_clarification() -> ScheduleParseOutcome {
+    clarify(
+        ClarificationReason::AmbiguousDate,
+        "I found a day, date, or offset I could not combine with the rest of the schedule. Which single day or date should I set this reminder for? (for example, 'on 25 December 2026' or 'kal')",
+    )
 }
 
 fn clarify(reason: ClarificationReason, question: &str) -> ScheduleParseOutcome {
@@ -956,6 +1110,27 @@ fn tokenize(text: &str) -> Vec<Token> {
             .map(|(idx, c)| idx + c.len_utf8())
             .unwrap_or(slice.len());
         let core_slice = &slice[rel_start..rel_end];
+        // "Monday/Wednesday" is a weekday list, not one word: split it so each weekday is seen.
+        if core_slice.contains('/') {
+            let parts: Vec<&str> = core_slice.split('/').collect();
+            if parts.len() > 1
+                && parts
+                    .iter()
+                    .all(|p| parse_weekday(&normalize_token_str(p)).is_some())
+            {
+                let mut offset = word_start + rel_start;
+                for part in parts {
+                    tokens.push(Token {
+                        start: offset,
+                        end: offset + part.len(),
+                        norm: normalize_token_str(part),
+                        consumed: false,
+                    });
+                    offset += part.len() + 1;
+                }
+                continue;
+            }
+        }
         let norm = normalize_token_str(core_slice);
         if !norm.is_empty() {
             tokens.push(Token {
@@ -1631,8 +1806,11 @@ fn follows_connector_or_weekday(text: &str, tokens: &[Token], i: usize) -> bool 
         return false;
     };
     parse_weekday(&prev.norm).is_some()
-        || matches!(prev.norm.as_str(), "and" | "aur" | "or" | "ya" | "और" | "&")
-        || text[prev.end..tokens[i].start].contains(',')
+        || matches!(
+            prev.norm.as_str(),
+            "and" | "aur" | "or" | "ya" | "और" | "&" | "/"
+        )
+        || text[prev.end..tokens[i].start].contains([',', '/'])
 }
 
 /// True when more than one unconsumed full weekday name is present (short forms like "sat" are ignored).
@@ -1661,6 +1839,15 @@ fn is_weekday_possessive(norm: &str) -> bool {
             | "वाला"
             | "वाले"
     )
+}
+
+/// Full weekday names plus short forms that are not also ordinary words (mon, tue, thu, fri).
+fn is_anchorable_weekday(norm: &str) -> bool {
+    is_full_weekday(norm)
+        || matches!(
+            norm,
+            "mon" | "tue" | "tues" | "thu" | "thur" | "thurs" | "fri"
+        )
 }
 
 fn is_full_weekday(norm: &str) -> bool {
@@ -1729,6 +1916,12 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             && !tokens[i + 1].consumed
             && let Some(wd) = parse_weekday(&tokens[i + 1].norm)
         {
+            // "on Monday 25 December 2026": the exact date is the anchor; the weekday stays
+            // unconsumed so it is checked against that date.
+            if parse_date_at(tokens, i + 2)?.is_some() {
+                mark_consumed(tokens, i, i + 1);
+                continue;
+            }
             mark_consumed(tokens, i, i + 2);
             return Ok(Some(DateAnchor::Weekday(wd)));
         }
@@ -1737,6 +1930,10 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             && !tokens[i + 1].consumed
             && matches!(tokens[i + 1].norm.as_str(), "ko" | "को")
         {
+            if parse_date_at(tokens, i + 2)?.is_some() {
+                mark_consumed(tokens, i + 1, i + 2);
+                continue;
+            }
             mark_consumed(tokens, i, i + 2);
             return Ok(Some(DateAnchor::Weekday(wd)));
         }
@@ -2934,5 +3131,41 @@ mod tests {
         // Short forms stay in the title instead of being guessed as a weekday.
         let (title, _) = parsed_at("kal 9 AM sat nav update karna");
         assert_eq!(title, "sat nav update karna");
+    }
+
+    #[test]
+    fn leftover_temporal_tokens_clarify_instead_of_scheduling_the_wrong_day() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        for text in [
+            "on Monday 25 December 2026 9 AM call",
+            "2 din baad mon 9 AM call",
+            "every Monday/Wednesday 9 AM call",
+            "every Monday / Wednesday 9 AM call",
+            "1 hafte baad 9 AM call",
+            "2 days later 9 AM call",
+            "kal 9 AM 25 December call",
+            "kal 9 AM sat/sun call",
+        ] {
+            assert!(
+                matches!(
+                    propose_with_clarification(text, "Asia/Kolkata", now).unwrap(),
+                    ScheduleParseOutcome::Clarify {
+                        reason: ClarificationReason::AmbiguousDate,
+                        ..
+                    }
+                ),
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn ordinary_words_that_look_like_short_weekdays_stay_in_the_title() {
+        assert_eq!(parsed_at("kal 9 AM sun salutations").0, "sun salutations");
+        assert_eq!(parsed_at("kal 9 AM sat with team").0, "sat with team");
+        assert_eq!(parsed_at("on Friday 25 December 2026 9 AM call").0, "call");
     }
 }

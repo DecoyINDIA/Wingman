@@ -162,33 +162,7 @@ jobs:
           script: |
             if [ "${{ matrix.api }}" -eq 36 ]; then adb -s emulator-5554 shell cmd uimode night yes; fi
             python3 scripts/test-installed-android.py --serial emulator-5554 --artifact-dir artifacts/android --output artifacts/android-runtime
-            if [ "${{ matrix.profile }}" = "low-ram-320dp-hi" ]; then
-              adb -s emulator-5554 shell wm size 480x800
-              adb -s emulator-5554 shell wm density 240
-              adb -s emulator-5554 shell settings put system font_scale 2.0
-              adb -s emulator-5554 shell settings put system system_locales hi-IN || true
-              adb -s emulator-5554 shell pm clear io.wingman.app.dev
-              adb -s emulator-5554 shell am instrument -w -r \
-                -e class "io.wingman.app.core.ReminderDeliverySuiteTest#exactAlarmFallbackAndWorkManagerReconcileWithoutDuplicates,io.wingman.app.core.ReminderDeliverySuiteTest#bootAndTimeChangeActionsAreHandledAndDeliverDueWithoutDuplicates,io.wingman.app.core.ReminderDeliverySuiteTest#reminderDeliveryRunnerCanReconcileEmptyStoreCleanly,io.wingman.app.core.NativePersistenceTest" \
-                -e wingmanLocale hi-IN \
-                -e wingmanFontScale 2.0 \
-                -e wingmanLowRamMb 2048 \
-                -e wingmanSmallestWidthDp 320 \
-                io.wingman.app.dev.test/androidx.test.runner.AndroidJUnitRunner \
-                | tee artifacts/android-runtime/low-ram-320dp-hi-instrumentation.txt
-              grep -qE '^OK \([1-9][0-9]* tests?\)' artifacts/android-runtime/low-ram-320dp-hi-instrumentation.txt
-              ! grep -qE 'FAILURES|INSTRUMENTATION_FAILED|Process crashed|INSTRUMENTATION_STATUS_CODE: -[34]' artifacts/android-runtime/low-ram-320dp-hi-instrumentation.txt
-              adb -s emulator-5554 shell pm clear io.wingman.app.dev
-              adb -s emulator-5554 shell am start -W -n io.wingman.app.dev/io.wingman.app.MainActivity | tee artifacts/android-runtime/low-ram-320dp-hi-launch.txt
-              grep -qE '^Status: ok$' artifacts/android-runtime/low-ram-320dp-hi-launch.txt
-              sleep 3
-              adb -s emulator-5554 shell uiautomator dump /sdcard/wingman-low-ram-320dp-hi.xml || true
-              adb -s emulator-5554 pull /sdcard/wingman-low-ram-320dp-hi.xml artifacts/android-runtime/low-ram-320dp-hi-launch.xml || true
-              adb -s emulator-5554 exec-out screencap -p > artifacts/android-runtime/low-ram-320dp-hi-launch.png || true
-              adb -s emulator-5554 shell wm size reset
-              adb -s emulator-5554 shell wm density reset
-              adb -s emulator-5554 shell settings put system font_scale 1.0
-            fi
+            sh scripts/android-profile-check.sh "${{ matrix.profile }}" emulator-5554
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
         with:

@@ -397,35 +397,46 @@ pub fn propose_with_clarification(
 
     strip_intent_wrappers(&mut tokens);
 
-    // 1. Relative offset ("in 10 minutes", "10 minute mein", "2 घंटे बाद")
-    if let Some(offset) = extract_relative_offset(&mut tokens)? {
-        strip_adjacent_connectors(&mut tokens);
-        let title = extract_title(normalized, &tokens);
-        if title.is_empty() {
-            return Ok(clarify(
-                ClarificationReason::MissingTitle,
-                "What should I remind you to do?",
-            ));
+    // 1. Relative offset ("in 10 minutes", "10 minute mein", "2 घंटे बाद").
+    // A day offset followed by a clock time ("2 din baad 9 AM") anchors that day at that
+    // time instead of meaning now + 48h; it continues through the date-anchor pipeline.
+    let mut day_offset_anchor: Option<i64> = None;
+    if let Some((offset, whole_days)) = extract_relative_offset(&mut tokens)? {
+        let has_clock = whole_days.is_some() && {
+            let mut probe = tokens.clone();
+            matches!(extract_clock_time(&mut probe), Ok(Some(_)))
+        };
+        if has_clock {
+            day_offset_anchor = whole_days;
+        } else {
+            strip_adjacent_connectors(&mut tokens);
+            let title = extract_title(normalized, &tokens);
+            if title.is_empty() {
+                return Ok(clarify(
+                    ClarificationReason::MissingTitle,
+                    "What should I remind you to do?",
+                ));
+            }
+            text_valid(&title, 256, "Reminder title")?;
+            let at = now.checked_add(offset).ok_or(CoreError::Limit)?;
+            let trigger = Trigger::Once { at };
+            let next_run_at = trigger
+                .next_after(now, timezone)?
+                .ok_or_else(|| CoreError::Invalid("The reminder must be in the future".into()))?;
+            let interpretation = format_interpretation(&trigger, timezone, &zone)?;
+            return Ok(ScheduleParseOutcome::Parsed {
+                proposal: TaskProposal {
+                    title,
+                    instructions: normalized.into(),
+                    timezone: timezone.into(),
+                    trigger,
+                    next_run_at,
+                    action: "reminder".into(),
+                    execution_authority: "device".into(),
+                    interpretation,
+                },
+            });
         }
-        text_valid(&title, 256, "Reminder title")?;
-        let at = now.checked_add(offset).ok_or(CoreError::Limit)?;
-        let trigger = Trigger::Once { at };
-        let next_run_at = trigger
-            .next_after(now, timezone)?
-            .ok_or_else(|| CoreError::Invalid("The reminder must be in the future".into()))?;
-        let interpretation = format_interpretation(&trigger, timezone, &zone)?;
-        return Ok(ScheduleParseOutcome::Parsed {
-            proposal: TaskProposal {
-                title,
-                instructions: normalized.into(),
-                timezone: timezone.into(),
-                trigger,
-                next_run_at,
-                action: "reminder".into(),
-                execution_authority: "device".into(),
-                interpretation,
-            },
-        });
     }
 
     // 2. Optional end condition ("5 baar", "till 2026-12-31", "31/12/2026 tak")
@@ -443,16 +454,26 @@ pub fn propose_with_clarification(
         RecurrenceParse::None => None,
     };
     // Weekly triggers hold a single weekday; "every Monday and Tuesday" must not silently drop one.
+    // Ambiguous short forms ("sat" is also the number seven, "sun"/"wed" are common words) only
+    // count as a second weekday after a connector or another weekday.
     if matches!(recurrence, Some(RecurrenceKind::Weekly { .. }))
-        && tokens.iter().any(|t| {
+        && (0..tokens.len()).any(|i| {
+            let t = &tokens[i];
             !t.consumed
                 && parse_weekday(&t.norm).is_some()
-                && !matches!(t.norm.as_str(), "sat" | "sun" | "wed")
+                && (!matches!(t.norm.as_str(), "sat" | "sun" | "wed")
+                    || follows_connector_or_weekday(normalized, &tokens, i))
         })
     {
         return Ok(clarify(
             ClarificationReason::AmbiguousDate,
             "A reminder can repeat on one weekday only. Which single weekday should it repeat on (or should I set one reminder per day)?",
+        ));
+    }
+    if day_offset_anchor.is_some() && recurrence.is_some() {
+        return Ok(clarify(
+            ClarificationReason::AmbiguousDate,
+            "Should this repeat, or happen once after that many days? Please say one or the other.",
         ));
     }
 
@@ -469,25 +490,47 @@ pub fn propose_with_clarification(
             "Do you want this reminder on that weekday (for example, 'Monday ki subah 9 baje'), or is the weekday just part of what to remind you about? Please say the day and time.",
         ));
     }
-    let date_anchor = if recurrence.is_none() {
+    let mut date_anchor = if recurrence.is_none() {
         extract_date_anchor(&mut tokens, now_local.date())?
     } else {
         None
     };
-    // "kal Monday 9 AM": a relative day plus a weekday must agree, otherwise ask.
-    if let Some(DateAnchor::OffsetDays(days)) = date_anchor
+    if let Some(days) = day_offset_anchor {
+        let anchor_date = add_days(now_local.date(), days)?;
+        match date_anchor {
+            None => date_anchor = Some(DateAnchor::OffsetDays(days)),
+            Some(DateAnchor::Weekday(wd))
+                if wd == anchor_date.weekday().to_monday_one_offset() as u8 =>
+            {
+                date_anchor = Some(DateAnchor::OffsetDays(days));
+            }
+            // A conflicting weekday or a second date: never guess which one was meant.
+            Some(_) => {
+                return Ok(clarify(
+                    ClarificationReason::AmbiguousDate,
+                    "That day and the other day or weekday you named do not match. Which day should I set this reminder for?",
+                ));
+            }
+        }
+    }
+    // "kal Monday 9 AM" / "25 December 2026 Monday 9 AM": a named day plus a weekday must agree.
+    let anchor_date = match date_anchor {
+        Some(DateAnchor::OffsetDays(days)) => Some(add_days(now_local.date(), days)?),
+        Some(DateAnchor::ExactDate(date)) => Some(date),
+        _ => None,
+    };
+    if let Some(anchor_date) = anchor_date
         && let Some(idx) = tokens
             .iter()
             .position(|t| !t.consumed && is_full_weekday(&t.norm))
     {
-        let anchor_date = add_days(now_local.date(), days)?;
         let anchor_wd = anchor_date.weekday().to_monday_one_offset() as u8;
         if parse_weekday(&tokens[idx].norm) == Some(anchor_wd) {
             mark_consumed(&mut tokens, idx, idx + 1);
         } else {
             return Ok(clarify(
                 ClarificationReason::AmbiguousDate,
-                "That weekday does not match the day you named. Which day should I set this reminder for?",
+                "That weekday does not match the date you named. Which day should I set this reminder for?",
             ));
         }
     }
@@ -1119,7 +1162,8 @@ fn preceded_by_har(tokens: &[Token], i: usize) -> bool {
         && matches!(tokens[j - 1].norm.as_str(), "har" | "every" | "हर")
 }
 
-fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
+/// Returns the offset in seconds plus, when the unit was days, the whole-day count.
+fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<(i64, Option<i64>)>> {
     let n = tokens.len();
     for i in 0..n {
         if tokens[i].consumed {
@@ -1133,18 +1177,18 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
             {
                 let secs = validate_offset(i64::from(amount), factor)?;
                 mark_consumed(tokens, i, i + 3);
-                return Ok(Some(secs));
+                return Ok(Some((secs, (factor == 86400).then_some(i64::from(amount)))));
             }
             if tokens[i + 1].norm == "half"
                 && (tokens[i + 2].norm == "hour" || tokens[i + 2].norm == "an")
             {
                 if tokens[i + 2].norm == "an" && i + 3 < n && tokens[i + 3].norm == "hour" {
                     mark_consumed(tokens, i, i + 4);
-                    return Ok(Some(1800));
+                    return Ok(Some((1800, None)));
                 }
                 if tokens[i + 2].norm == "hour" {
                     mark_consumed(tokens, i, i + 3);
-                    return Ok(Some(1800));
+                    return Ok(Some((1800, None)));
                 }
             }
         }
@@ -1163,7 +1207,7 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
             )
         {
             mark_consumed(tokens, i, i + 3);
-            return Ok(Some(1800));
+            return Ok(Some((1800, None)));
         }
         // Hinglish/Hindi one-and-a-half / two-and-a-half hours: "dedh ghante mein", "ढाई घंटे बाद"
         // (unless preceded by "har"/"every"/"हर", which is recurrence and falls through)
@@ -1187,7 +1231,7 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
             }
         {
             mark_consumed(tokens, i, i + 3);
-            return Ok(Some(secs));
+            return Ok(Some((secs, None)));
         }
         // Hinglish/Hindi: "<N> <unit> mein/baad" (unless preceded by "har"/"every"/"हर", which is recurrence)
         if !preceded_by_har
@@ -1203,7 +1247,7 @@ fn extract_relative_offset(tokens: &mut [Token]) -> Result<Option<i64>> {
         {
             let secs = validate_offset(i64::from(amount), factor)?;
             mark_consumed(tokens, i, i + 3);
-            return Ok(Some(secs));
+            return Ok(Some((secs, (factor == 86400).then_some(i64::from(amount)))));
         }
     }
     Ok(None)
@@ -1579,6 +1623,16 @@ fn parse_monthly_tail(tokens: &[Token], start: usize) -> Result<Option<(u8, usiz
         end += 1;
     }
     Ok(Some((day as u8, end)))
+}
+
+/// True when token `i` directly follows another weekday or an "and"/"aur"/"&"/comma connector.
+fn follows_connector_or_weekday(text: &str, tokens: &[Token], i: usize) -> bool {
+    let Some(prev) = i.checked_sub(1).map(|j| &tokens[j]) else {
+        return false;
+    };
+    parse_weekday(&prev.norm).is_some()
+        || matches!(prev.norm.as_str(), "and" | "aur" | "or" | "ya" | "और" | "&")
+        || text[prev.end..tokens[i].start].contains(',')
 }
 
 /// True when more than one unconsumed full weekday name is present (short forms like "sat" are ignored).
@@ -2645,6 +2699,63 @@ mod tests {
                 ..
             }
         ));
+    }
+
+    #[test]
+    fn short_weekdays_after_connectors_and_day_offsets_with_clock_times() {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        let run = |t: &str| propose_with_clarification(t, "Asia/Kolkata", now).unwrap();
+        let ambiguous = |o: &ScheduleParseOutcome| {
+            matches!(
+                o,
+                ScheduleParseOutcome::Clarify {
+                    reason: ClarificationReason::AmbiguousDate,
+                    ..
+                }
+            )
+        };
+        for text in [
+            "every Monday and wed 9 AM standup",
+            "every mon and wed 9 AM",
+            "every Monday and sat 9 AM",
+            "every Monday, sun 9 AM",
+            "2 din baad Monday 9 AM call",
+            "25 December 2026 Monday 9 AM call",
+        ] {
+            assert!(ambiguous(&run(text)), "{text}");
+        }
+        let once_at = |t: &str| {
+            let ScheduleParseOutcome::Parsed { proposal } = run(t) else {
+                panic!("expected parse: {t}");
+            };
+            (proposal.title, proposal.next_run_at)
+        };
+        let at = |s: &str| {
+            let dt: jiff::civil::DateTime = s.parse().unwrap();
+            TimeZone::get("Asia/Kolkata")
+                .unwrap()
+                .to_ambiguous_zoned_datetime(dt)
+                .earlier()
+                .unwrap()
+                .timestamp()
+                .as_second()
+        };
+        assert_eq!(
+            once_at("2 din baad 9 AM call Rohan"),
+            ("call Rohan".into(), at("2026-12-10T09:00:00"))
+        );
+        assert_eq!(
+            once_at("25 December 2026 Friday 9 AM call"),
+            ("call".into(), at("2026-12-25T09:00:00"))
+        );
+        // No clock time: still a plain now + N days offset.
+        assert_eq!(
+            once_at("Remind me in 3 days to submit the form").1,
+            now + 3 * 86400
+        );
     }
 
     #[test]

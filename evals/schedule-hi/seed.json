@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (309 unambiguous + 143 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (314 unambiguous + 155 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -7023,6 +7023,230 @@
       "expected": {
         "status": "clarify",
         "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every mon and wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and sat 9 AM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-07",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har somvaar aur sun subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday, sat 9 AM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Friday & sun 7 PM family call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-10",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Tuesday wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-weekday-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "do din baad Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-weekday-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din baad Friday subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-meridiem-01",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "3 din baad 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-date-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25 December 2026 Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-har-ghante-01",
+      "language": "hinglish",
+      "category": "missing_time",
+      "utterance": "har 2 ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "rel-din-baad-01",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad 9 AM call Rohan",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call Rohan",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-02",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "3 din baad subah 9 baje dawai lena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dawai lena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-03",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "do din baad 6 PM gym jaana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jaana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-04",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad Thursday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-date-weekday-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "25 December 2026 Friday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-25T09:00:00"
+        }
       }
     }
   ]

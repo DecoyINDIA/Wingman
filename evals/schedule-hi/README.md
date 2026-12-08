@@ -4,7 +4,7 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 
 ## Coverage
 
-- **Total utterances:** 452 in `seed.json` (309 unambiguous parsed cases + 143 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 534 across both files.
+- **Total utterances:** 469 in `seed.json` (314 unambiguous parsed cases + 155 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 551 across both files.
 - **Languages:** Hinglish, Devanagari Hindi, English (including Indian-English phrasings such as `Kindly remind me ...`, `Please set a reminder for ...`)
 - **Trigger kinds:**
   - `once` (relative offsets in minutes/hours/days, including `dedh`/`dhai ghante`; absolute dates as `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD Month YYYY` with English or Devanagari month names; one-off weekday anchors such as `somvaar ko`, `is shanivaar`, `on Friday`, or a bare full weekday name; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)
@@ -21,8 +21,9 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
   - `past_anchor`: explicit `aaj`/`today`/`आज` time, or an explicit calendar date, that has already passed at `now_iso`
   - `vague_time`: uncertain ranges or indefinite delays (`8 ya 9 baje`, `thodi der mein` / `थोड़ी देर में`, `later`)
   - `missing_title`: schedule expression with no reminder subject
-  - `ambiguous_date`: monthly recurrence with no day number (`har mahine subah 9 baje ...`); more than one weekday (`Sunday Monday 9 AM`, `every Monday and Tuesday ...`, since a weekly trigger holds one weekday); a relative day that contradicts the weekday (`kal Monday 9 AM` when kal is Wednesday); a possessive weekday followed by a noun (`Monday ki report 9 AM`), whereas `Monday ki subah/shaam ...` anchors to that weekday
-  - `missing_time`: also interval recurrences with no clock time (`har dedh ghante mein ...`); `dedh`/`dhai` before `ghante` is a duration, never a clock hour
+  - `ambiguous_date`: monthly recurrence with no day number (`har mahine subah 9 baje ...`); more than one weekday (`Sunday Monday 9 AM`, `every Monday and Tuesday ...`, `every Monday and wed ...`, `every Monday, sat ...`, since a weekly trigger holds one weekday; short `sat`/`sun`/`wed` count only after a connector or another weekday); an exact date or day offset whose weekday contradicts it (`25 December 2026 Monday 9 AM`, `2 din baad Monday 9 AM`); a relative day that contradicts the weekday (`kal Monday 9 AM` when kal is Wednesday); a possessive weekday followed by a noun (`Monday ki report 9 AM`), whereas `Monday ki subah/shaam ...` anchors to that weekday
+  - `missing_time`: also interval recurrences with no clock time (`har dedh ghante mein ...`); `dedh`/`dhai` before `ghante` is a duration, never a clock hour; `har 2 ghante mein ...` (hour-interval recurrence is unsupported) also clarifies
+  - Day offset plus clock time (`2 din baad 9 AM ...`, `3 din baad subah 9 baje ...`) anchors that calendar day at that time; without a clock time it stays now + N days
 
 ## Target Quality Bar
 

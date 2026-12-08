@@ -318,6 +318,8 @@ enum DateAnchor {
     OffsetDays(i64),
     ExactDate(Date),
     Weekday(u8),
+    /// "next Monday" / "agle somvaar": the occurrence in the following week.
+    NextWeekday(u8),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -745,6 +747,34 @@ pub fn propose_with_clarification(
                     })?
                 }
             }
+            Some(DateAnchor::NextWeekday(weekday)) => {
+                let today = now_local.date();
+                let current_wd = today.weekday().to_monday_one_offset() as u8;
+                // "next Wednesday" said on Tuesday could mean this week's or the following
+                // week's Wednesday: ask. Today's weekday means the one a week away, and an
+                // earlier weekday can only be next week's.
+                // On a Sunday, calendars that start the week on Sunday make every
+                // "next <weekday>" ambiguous between this coming one and the one after: ask.
+                if weekday > current_wd || (current_wd == 7 && weekday != 7) {
+                    return Ok(clarify(
+                        ClarificationReason::AmbiguousDate,
+                        "Do you mean that weekday this week or the one next week? Please give the date (for example, 'on 16 December 2026').",
+                    ));
+                }
+                let delta = match (weekday as i64 - current_wd as i64).rem_euclid(7) {
+                    0 => 7,
+                    d => d,
+                };
+                let mut date = add_days(today, delta)?;
+                if let Some(ts) = resolve_wall_time(&zone, date, wall_time, now)? {
+                    ts
+                } else {
+                    date = add_days(date, 7)?;
+                    resolve_wall_time(&zone, date, wall_time, now)?.ok_or_else(|| {
+                        CoreError::Invalid("No valid upcoming weekday occurrence".into())
+                    })?
+                }
+            }
             None => first_daily_occurrence(now, now_local.date(), &zone, wall_time)?,
         };
         Trigger::Once { at: target_at }
@@ -803,21 +833,23 @@ fn consume_today_base(tokens: &mut [Token]) {
     }
 }
 
+/// Day offset for a relative-day word, including common misspellings and short forms.
+fn relative_day_offset(norm: &str) -> Option<i64> {
+    match norm {
+        "aaj" | "today" | "आज" => Some(0),
+        "kal" | "kall" | "tomorrow" | "tmrw" | "tmr" | "tmrrw" | "tomo" | "tommorow"
+        | "tomorow" | "tommorrow" | "tmorrow" | "2moro" | "कल" => Some(1),
+        "parso" | "parsoo" | "parsu" | "parsoon" | "parson" | "परसों" | "परसो" => {
+            Some(2)
+        }
+        _ => None,
+    }
+}
+
 fn is_relative_day_word(norm: &str) -> bool {
-    matches!(
-        norm,
-        "aaj"
-            | "today"
-            | "आज"
-            | "kal"
-            | "tomorrow"
-            | "कल"
-            | "parso"
-            | "parsoon"
-            | "parson"
-            | "परसों"
-            | "परसो"
-    )
+    // "kl" is not aliased to kal (it collides with KL abbreviations), but a leftover
+    // "kl" still fails closed rather than silently scheduling today.
+    relative_day_offset(norm).is_some() || norm == "kl"
 }
 
 fn is_day_or_longer_unit(norm: &str) -> bool {
@@ -863,14 +895,15 @@ fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> 
         if tokens[i].consumed {
             continue;
         }
-        let w = tokens[i].norm.as_str();
+        // "tomorrow's", "Monday’s": match the vocabulary on the stem.
+        let w = strip_possessive(tokens[i].norm.as_str());
         let next = if live(i + 1) {
-            tokens[i + 1].norm.as_str()
+            strip_possessive(tokens[i + 1].norm.as_str())
         } else {
             ""
         };
         let prev = if i > 0 && !tokens[i - 1].consumed {
-            tokens[i - 1].norm.as_str()
+            strip_possessive(tokens[i - 1].norm.as_str())
         } else {
             ""
         };
@@ -882,29 +915,15 @@ fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> 
             } else {
                 Some(LeftoverKind::Date)
             }
-        } else if is_clock_word(w)
-            || matches!(
-                w,
-                "subah"
-                    | "सुबह"
-                    | "shaam"
-                    | "sham"
-                    | "शाम"
-                    | "raat"
-                    | "रात"
-                    | "dopahar"
-                    | "दोपहर"
-                    | "morning"
-                    | "evening"
-                    | "night"
-                    | "tonight"
-                    | "noon"
-                    | "midnight"
-                    | "afternoon"
-            )
+        } else if is_time_word(w)
+            || (parse_number_or_word(w).is_some()
+                && (prev == "at"
+                    || is_clock_word(next)
+                    || matches!(next, "o'clock" | "oclock" | "o\u{2019}clock")))
         {
+            // A spelled number next to "at"/"baje"/"o'clock" is a second clock time.
             Some(LeftoverKind::Time)
-        } else if is_temporal_date_word(text, tokens, i, prev, next) {
+        } else if is_temporal_date_word(text, tokens, i, w, prev, next) {
             Some(LeftoverKind::Date)
         } else {
             None
@@ -918,8 +937,78 @@ fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> 
     found
 }
 
-fn is_temporal_date_word(text: &str, tokens: &[Token], i: usize, prev: &str, next: &str) -> bool {
-    let w = tokens[i].norm.as_str();
+fn strip_possessive(w: &str) -> &str {
+    for suffix in ["'s", "\u{2019}s", "'", "\u{2019}"] {
+        if let Some(stem) = w.strip_suffix(suffix)
+            && !stem.is_empty()
+        {
+            return stem;
+        }
+    }
+    w
+}
+
+fn is_time_word(w: &str) -> bool {
+    matches!(
+        w,
+        "am" | "pm"
+            | "baje"
+            | "बजे"
+            | "subah"
+            | "सुबह"
+            | "shaam"
+            | "sham"
+            | "शाम"
+            | "raat"
+            | "रात"
+            | "dopahar"
+            | "दोपहर"
+            | "morning"
+            | "evening"
+            | "night"
+            | "tonight"
+            | "noon"
+            | "midnight"
+            | "afternoon"
+    )
+}
+
+fn is_ordinal_word(w: &str) -> bool {
+    matches!(
+        w,
+        "first"
+            | "second"
+            | "third"
+            | "fourth"
+            | "fifth"
+            | "sixth"
+            | "seventh"
+            | "eighth"
+            | "ninth"
+            | "tenth"
+            | "eleventh"
+            | "twelfth"
+            | "thirteenth"
+            | "fourteenth"
+            | "fifteenth"
+            | "sixteenth"
+            | "seventeenth"
+            | "eighteenth"
+            | "nineteenth"
+            | "twentieth"
+            | "thirtieth"
+    ) || w.strip_prefix("twenty-").is_some_and(is_ordinal_word)
+        || w == "thirty-first"
+}
+
+fn is_temporal_date_word(
+    text: &str,
+    tokens: &[Token],
+    i: usize,
+    w: &str,
+    prev: &str,
+    next: &str,
+) -> bool {
     // "sat"/"sun"/"wed" are also ordinary words: only temporal next to another anchor.
     if matches!(w, "sat" | "sun" | "wed") {
         return follows_connector_or_weekday(text, tokens, i)
@@ -927,12 +1016,30 @@ fn is_temporal_date_word(text: &str, tokens: &[Token], i: usize, prev: &str, nex
             || parse_month_name(next).is_some()
             || matches!(prev, "on" | "is" | "इस" | "every" | "har" | "हर");
     }
-    // "mon-fri", "mon/wed": any weekday part of a joined token.
-    if w.contains(['-', '/']) && w.split(['-', '/']).any(|p| parse_weekday(p).is_some()) {
+    // "mon-fri", "har-roz": any part of a joined token may carry the date.
+    if w.contains(['-', '/'])
+        && w.split(['-', '/'])
+            .any(|p| !p.is_empty() && is_vocab_date_word(p))
+    {
         return true;
     }
-    if parse_weekday(w).is_some() || parse_month_name(w).is_some() || is_relative_day_word(w) {
+    if is_vocab_date_word(w) || is_ordinal_word(w) {
         return true;
+    }
+    // Spelled numbers are dates only next to a date connector or unit: "paanch ko",
+    // "on five", "the twenty five", "do din". Connectors that introduce a number only
+    // count before it, so "do the needful" stays a title.
+    if parse_number_or_word(w).is_some() {
+        let before = |t: &str| matches!(t, "ko" | "को" | "on" | "the" | "after" | "in");
+        let after = |t: &str| {
+            matches!(
+                t,
+                "ko" | "को" | "tarikh" | "tareekh" | "तारीख" | "din" | "दिन" | "day" | "days"
+            )
+        };
+        if before(prev) || after(next) {
+            return true;
+        }
     }
     // "from"/"se" only next to a temporal word ("2 days from now", "aaj se").
     if matches!(w, "from" | "se" | "से") {
@@ -974,63 +1081,90 @@ fn is_temporal_date_word(text: &str, tokens: &[Token], i: usize, prev: &str, nex
             || modifier(next)
             || matches!(next, "baad" | "later" | "ago" | "बाद");
     }
-    matches!(
-        w,
-        "weekday"
-            | "weekdays"
-            | "weekend"
-            | "weekends"
-            | "daily"
-            | "everyday"
-            | "roz"
-            | "roj"
-            | "rozana"
-            | "rojana"
-            | "रोज"
-            | "रोजाना"
-            | "प्रतिदिन"
-            | "every"
-            | "har"
-            | "हर"
-            | "alternate"
-            | "doosre"
-            | "dusre"
-            | "दूसरे"
-            | "baad"
-            | "bad"
-            | "बाद"
-            | "later"
-            | "ago"
-            | "now"
-            | "पहले"
-            | "agle"
-            | "agla"
-            | "अगले"
-            | "अगला"
-            | "pichle"
-            | "pichla"
-            | "पिछले"
-            | "next"
-            | "last"
-            | "week"
-            | "weeks"
-            | "hafte"
-            | "hafta"
-            | "haftey"
-            | "हफ्ते"
-            | "हफ्ता"
-            | "सप्ताह"
-            | "month"
-            | "months"
-            | "mahine"
-            | "mahina"
-            | "महीने"
-            | "महीना"
-            | "tarikh"
-            | "tareekh"
-            | "तारीख"
-            | "tithi"
-    )
+    false
+}
+
+/// Context-free temporal vocabulary: a leftover token in this set can change the day.
+fn is_vocab_date_word(w: &str) -> bool {
+    parse_weekday(w).is_some()
+        || parse_month_name(w).is_some()
+        || is_relative_day_word(w)
+        || matches!(
+            w,
+            "weekly"
+                | "nightly"
+                | "yearly"
+                | "annually"
+                | "fortnightly"
+                | "biweekly"
+                | "hourly"
+                | "monthly"
+                | "each"
+                | "pratyek"
+                | "प्रत्येक"
+                | "day"
+                | "days"
+                | "din"
+                | "दिन"
+                | "after"
+                | "hence"
+                | "couple"
+                | "following"
+                | "weekday"
+                | "weekdays"
+                | "weekend"
+                | "weekends"
+                | "daily"
+                | "everyday"
+                | "roz"
+                | "roj"
+                | "rozana"
+                | "rojana"
+                | "रोज"
+                | "रोजाना"
+                | "प्रतिदिन"
+                | "every"
+                | "har"
+                | "हर"
+                | "alternate"
+                | "doosre"
+                | "dusre"
+                | "दूसरे"
+                | "baad"
+                | "bad"
+                | "बाद"
+                | "later"
+                | "ago"
+                | "now"
+                | "पहले"
+                | "agle"
+                | "agla"
+                | "अगले"
+                | "अगला"
+                | "pichle"
+                | "pichla"
+                | "पिछले"
+                | "next"
+                | "last"
+                | "week"
+                | "weeks"
+                | "hafte"
+                | "hafta"
+                | "haftey"
+                | "हफ्ते"
+                | "हफ्ता"
+                | "सप्ताह"
+                | "month"
+                | "months"
+                | "mahine"
+                | "mahina"
+                | "महीने"
+                | "महीना"
+                | "tarikh"
+                | "tareekh"
+                | "तारीख"
+                | "tithi"
+        )
 }
 
 fn leftover_anchor_clarification(kind: LeftoverKind) -> ScheduleParseOutcome {
@@ -2003,25 +2137,14 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
             && !tokens[i + 2].consumed
             && tokens[i].norm == "day"
             && tokens[i + 1].norm == "after"
-            && tokens[i + 2].norm == "tomorrow"
+            && relative_day_offset(&tokens[i + 2].norm) == Some(1)
         {
             mark_consumed(tokens, i, i + 3);
             return Ok(Some(DateAnchor::OffsetDays(2)));
         }
-        match tokens[i].norm.as_str() {
-            "aaj" | "today" | "आज" => {
-                mark_consumed(tokens, i, i + 1);
-                return Ok(Some(DateAnchor::OffsetDays(0)));
-            }
-            "kal" | "tomorrow" | "कल" => {
-                mark_consumed(tokens, i, i + 1);
-                return Ok(Some(DateAnchor::OffsetDays(1)));
-            }
-            "parso" | "parsoon" | "parson" | "परसों" | "परसो" => {
-                mark_consumed(tokens, i, i + 1);
-                return Ok(Some(DateAnchor::OffsetDays(2)));
-            }
-            _ => {}
+        if let Some(days) = relative_day_offset(&tokens[i].norm) {
+            mark_consumed(tokens, i, i + 1);
+            return Ok(Some(DateAnchor::OffsetDays(days)));
         }
         if let Some((date, end_idx)) = parse_date_at(tokens, i)? {
             mark_consumed(tokens, i, end_idx);
@@ -2080,6 +2203,7 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
                 end = i + 2;
             }
             let mut start = i;
+            let mut next_week = false;
             if i > 0
                 && !tokens[i - 1].consumed
                 && matches!(
@@ -2088,9 +2212,14 @@ fn extract_date_anchor(tokens: &mut [Token], _today: Date) -> Result<Option<Date
                 )
             {
                 start = i - 1;
+                next_week = true;
             }
             mark_consumed(tokens, start, end);
-            return Ok(Some(DateAnchor::Weekday(wd)));
+            return Ok(Some(if next_week {
+                DateAnchor::NextWeekday(wd)
+            } else {
+                DateAnchor::Weekday(wd)
+            }));
         }
     }
     Ok(None)

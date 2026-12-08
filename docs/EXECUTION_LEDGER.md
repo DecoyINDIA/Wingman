@@ -142,3 +142,8 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
   - themed monochrome icon rendering
 - Mobbin was unavailable because the connector was not authenticated.
 - No release, tag or signing change was made.
+- Follow-up to the PR #5 CI run:
+  - **Rust audit fix:** `cargo audit` failed on RUSTSEC-2026-0649 and RUSTSEC-2026-0650 (serde_json 1.0.154, published 2026-12-06) and on a yanked pin-project-lite 0.2.18. Ran `cargo update -p serde_json --precise 1.0.157` and `cargo update -p pin-project-lite` (to 0.2.19). Afterwards `cargo audit` was clean, and `cargo fmt --check`, `cargo clippy --locked --workspace --all-targets -D warnings` and `cargo test --locked --workspace --lib --bins --tests` all passed locally.
+  - **Journey test failure:** on CI's 320x640 emulators the journey could not find "Connect a provider", because the Companion Today list was lazy and opened at its top, leaving the action uncomposed below the fold. Today is now a short scrolling column that opens at its end, so the greeting and its action are visible first on short screens.
+  - **Small-screen run:** the same installed-test command passed on the local emulator set to 640x1280 at 320 dpi (320x640 dp). That run produced 8 foundation tests, the full journey and first launch.
+  - **Limitations:** screenshots taken after the relaunch in that resized run are black frames. The semantic dumps confirm the asserted content. I did not reproduce the original failure locally before the fix.

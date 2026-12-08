@@ -3,6 +3,8 @@ package io.wingman.app.ui
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -121,9 +123,14 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
     val last = snapshot.conversations.firstOrNull()
     // Anchored to the composer: the greeting is the companion's opening line, so it sits
     // where the conversation will continue. Context (what's coming, what's kept) stacks above it.
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = Space.margin, end = Space.margin, top = Space.l, bottom = Space.xl),
+    // A plain scrolling column (a handful of rows) that opens at its end, so the greeting and its
+    // one action stay in view above the composer even on a short screen; context scrolls up.
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+    val viewport = maxHeight
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState(), reverseScrolling = true).heightIn(min = viewport)
+        .padding(start = Space.margin, end = Space.margin, top = Space.l, bottom = Space.xl),
         verticalArrangement = Arrangement.spacedBy(Space.m, Alignment.Bottom)) {
-        item {
+        run {
             val memories = snapshot.memoryCount
             val reminders = snapshot.activeTaskCount
             FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically,
@@ -138,8 +145,8 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
             }
         }
         if (upcoming.isNotEmpty()) {
-            item { SectionLabel("Coming up", Modifier.padding(top = Space.m)) { QuietAction("All reminders", onReminders) } }
-            items(upcoming, key = { "up-" + it.id }) { task ->
+            run { SectionLabel("Coming up", Modifier.padding(top = Space.m)) { QuietAction("All reminders", onReminders) } }
+            upcoming.forEach { task ->
                 Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onReminders).padding(vertical = Space.xs),
                     verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(Space.l)) {
                     TimeStamp(task.nextRunAt, task.timezone, Modifier.width(timeColumn()))
@@ -148,8 +155,8 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
             }
         }
         last?.let { conversation ->
-            item { SectionLabel("Pick up where you left off", Modifier.padding(top = Space.m)) }
-            item {
+            run { SectionLabel("Pick up where you left off", Modifier.padding(top = Space.m)) }
+            run {
                 Row(Modifier.fillMaxWidth().background(p.stone, MaterialTheme.shapes.small)
                     .clickable(role = Role.Button) { onConversation(conversation.id) }
                     .padding(horizontal = Space.l, vertical = Space.m), verticalAlignment = Alignment.CenterVertically) {
@@ -161,7 +168,7 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                 }
             }
         }
-        item {
+        run {
             Column(Modifier.padding(top = Space.section), verticalArrangement = Arrangement.spacedBy(Space.s)) {
                 Text(greeting, Modifier.semantics { heading() }, style = CompanionVoice.copy(fontSize = 30.sp, lineHeight = 38.sp), color = p.ink)
                 Text(when {
@@ -171,9 +178,10 @@ internal fun modelLabel(id: String) = id.substringAfterLast('/').removeSuffix(":
                 }, style = CompanionVoice, color = p.inkMuted)
             }
         }
-        if (!ready) item {
+        if (!ready) run {
             PrimaryAction(if (state.connected) "Turn on Cloud AI" else "Connect a provider", onSettings, Modifier.padding(top = Space.s))
         }
+    }
     }
 }
 

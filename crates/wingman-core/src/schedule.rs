@@ -265,6 +265,7 @@ pub enum ClarificationReason {
     VagueTime,
     MissingTitle,
     AmbiguousDate,
+    AmbiguousTime,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -415,8 +416,8 @@ pub fn propose_with_clarification(
             day_offset_anchor = whole_days;
         } else {
             strip_adjacent_connectors(&mut tokens);
-            if has_leftover_temporal_anchor(normalized, &tokens) {
-                return Ok(leftover_anchor_clarification());
+            if let Some(kind) = leftover_temporal_kind(normalized, &tokens) {
+                return Ok(leftover_anchor_clarification(kind));
             }
             let title = extract_title(normalized, &tokens);
             if title.is_empty() {
@@ -615,8 +616,8 @@ pub fn propose_with_clarification(
 
     // 8. Extract reminder title after stripping adjacent schedule connectors
     strip_adjacent_connectors(&mut tokens);
-    if has_leftover_temporal_anchor(normalized, &tokens) {
-        return Ok(leftover_anchor_clarification());
+    if let Some(kind) = leftover_temporal_kind(normalized, &tokens) {
+        return Ok(leftover_anchor_clarification(kind));
     }
     let title = extract_title(normalized, &tokens);
     if title.is_empty() {
@@ -843,90 +844,206 @@ fn is_day_or_longer_unit(norm: &str) -> bool {
     )
 }
 
-/// A month name with a numeric day next to it ("25 December", "Dec 25", "5th may").
-fn is_month_with_day(tokens: &[Token], i: usize) -> bool {
-    if parse_month_name(&tokens[i].norm).is_none() {
-        return false;
-    }
-    let is_day_number = |t: &Token| {
-        !t.consumed
-            && t.norm.starts_with(|c: char| c.is_ascii_digit())
-            && parse_number_or_word(&t.norm).is_some_and(|n| (1..=31).contains(&n))
-    };
-    (i > 0 && is_day_number(&tokens[i - 1]))
-        || (i + 1 < tokens.len() && is_day_number(&tokens[i + 1]))
+/// Why a leftover title token blocks a schedule.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LeftoverKind {
+    Date,
+    Time,
 }
 
-/// Structural fail-closed check: after parsing, no leftover title token may be a temporal
-/// anchor the parser understands. If one is, the schedule was built on a different anchor
-/// and silently dropping this one would schedule the wrong day.
-fn has_leftover_temporal_anchor(text: &str, tokens: &[Token]) -> bool {
+/// Broad fail-closed check: after parsing, no leftover title token may look temporal. A
+/// clarifying question is cheap; silently dropping a day, date, or clock token would
+/// schedule the wrong moment. Any token with a digit, and any word from the temporal
+/// vocabulary below, blocks the schedule. Date-class leftovers win over time-class ones.
+fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> {
     let n = tokens.len();
     let live = |j: usize| j < n && !tokens[j].consumed;
-    (0..n).any(|i| {
+    let mut found = None;
+    for i in 0..n {
         if tokens[i].consumed {
-            return false;
+            continue;
         }
         let w = tokens[i].norm.as_str();
-        if is_anchorable_weekday(w) {
-            return true;
-        }
-        // "sat"/"sun"/"wed" are also ordinary words: only temporal next to another anchor.
-        if matches!(w, "sat" | "sun" | "wed") {
-            return follows_connector_or_weekday(text, tokens, i)
-                || (live(i + 1)
-                    && (parse_weekday(&tokens[i + 1].norm).is_some()
-                        || parse_month_name(&tokens[i + 1].norm).is_some()))
-                || (i > 0
-                    && !tokens[i - 1].consumed
-                    && matches!(
-                        tokens[i - 1].norm.as_str(),
-                        "on" | "is" | "इस" | "every" | "har" | "हर"
-                    ));
-        }
-        if is_month_with_day(tokens, i) || is_relative_day_word(w) {
-            return true;
-        }
-        if matches!(parse_iso_date(w), Ok(Some(_)))
-            || matches!(parse_dmy_slash_or_dash(w), Ok(Some(_)))
+        let next = if live(i + 1) {
+            tokens[i + 1].norm.as_str()
+        } else {
+            ""
+        };
+        let prev = if i > 0 && !tokens[i - 1].consumed {
+            tokens[i - 1].norm.as_str()
+        } else {
+            ""
+        };
+        let is_clock_word = |t: &str| matches!(t, "am" | "pm" | "baje" | "बजे");
+        let kind = if w.contains(|c: char| c.is_ascii_digit()) {
+            // "10:30", "5 PM", "9 baje" are clock tokens; every other digit token is a date.
+            if w.contains(':') || is_clock_word(next) || w.ends_with("am") || w.ends_with("pm") {
+                Some(LeftoverKind::Time)
+            } else {
+                Some(LeftoverKind::Date)
+            }
+        } else if is_clock_word(w)
+            || matches!(
+                w,
+                "subah"
+                    | "सुबह"
+                    | "shaam"
+                    | "sham"
+                    | "शाम"
+                    | "raat"
+                    | "रात"
+                    | "dopahar"
+                    | "दोपहर"
+                    | "morning"
+                    | "evening"
+                    | "night"
+                    | "tonight"
+                    | "noon"
+                    | "midnight"
+                    | "afternoon"
+            )
         {
-            return true;
+            Some(LeftoverKind::Time)
+        } else if is_temporal_date_word(text, tokens, i, prev, next) {
+            Some(LeftoverKind::Date)
+        } else {
+            None
+        };
+        match kind {
+            Some(LeftoverKind::Date) => return Some(LeftoverKind::Date),
+            Some(k) => found = Some(k),
+            None => {}
         }
-        // "every Monday", "har somvaar" left over after a different recurrence won.
-        if matches!(w, "every" | "har" | "हर")
-            && live(i + 1)
-            && (parse_weekday(&tokens[i + 1].norm).is_some()
-                || matches!(
-                    tokens[i + 1].norm.as_str(),
-                    "roz" | "roj" | "day" | "din" | "रोज" | "दिन" | "mahine" | "month" | "महीने"
-                ))
-        {
-            return true;
-        }
-        // "N din baad", "N hafte baad", "N days later", "after N weeks", "in 2 weeks".
-        if parse_number_or_word(w).is_some()
-            && live(i + 1)
-            && is_day_or_longer_unit(&tokens[i + 1].norm)
-        {
-            let after_marker = i > 0
-                && !tokens[i - 1].consumed
-                && matches!(tokens[i - 1].norm.as_str(), "in" | "after");
-            let before_marker = live(i + 2)
-                && matches!(
-                    tokens[i + 2].norm.as_str(),
-                    "baad" | "bad" | "later" | "mein" | "me" | "बाद" | "में"
-                );
-            return after_marker || before_marker;
-        }
-        false
-    })
+    }
+    found
 }
 
-fn leftover_anchor_clarification() -> ScheduleParseOutcome {
-    clarify(
-        ClarificationReason::AmbiguousDate,
-        "I found a day, date, or offset I could not combine with the rest of the schedule. Which single day or date should I set this reminder for? (for example, 'on 25 December 2026' or 'kal')",
+fn is_temporal_date_word(text: &str, tokens: &[Token], i: usize, prev: &str, next: &str) -> bool {
+    let w = tokens[i].norm.as_str();
+    // "sat"/"sun"/"wed" are also ordinary words: only temporal next to another anchor.
+    if matches!(w, "sat" | "sun" | "wed") {
+        return follows_connector_or_weekday(text, tokens, i)
+            || parse_weekday(next).is_some()
+            || parse_month_name(next).is_some()
+            || matches!(prev, "on" | "is" | "इस" | "every" | "har" | "हर");
+    }
+    // "mon-fri", "mon/wed": any weekday part of a joined token.
+    if w.contains(['-', '/']) && w.split(['-', '/']).any(|p| parse_weekday(p).is_some()) {
+        return true;
+    }
+    if parse_weekday(w).is_some() || parse_month_name(w).is_some() || is_relative_day_word(w) {
+        return true;
+    }
+    // "from"/"se" only next to a temporal word ("2 days from now", "aaj se").
+    if matches!(w, "from" | "se" | "से") {
+        return is_relative_day_word(next)
+            || matches!(next, "now" | "अब")
+            || is_relative_day_word(prev)
+            || is_day_or_longer_unit(prev)
+            || parse_weekday(next).is_some();
+    }
+    // "new year", "saal bhar": a year word is temporal only next to a modifier.
+    if matches!(w, "year" | "years" | "saal" | "sal" | "साल") {
+        let modifier = |t: &str| {
+            matches!(
+                t,
+                "next"
+                    | "last"
+                    | "this"
+                    | "every"
+                    | "in"
+                    | "after"
+                    | "a"
+                    | "an"
+                    | "agle"
+                    | "agla"
+                    | "pichle"
+                    | "pichla"
+                    | "har"
+                    | "is"
+                    | "ek"
+                    | "अगले"
+                    | "अगला"
+                    | "पिछले"
+                    | "हर"
+                    | "इस"
+                    | "एक"
+            )
+        };
+        return modifier(prev)
+            || modifier(next)
+            || matches!(next, "baad" | "later" | "ago" | "बाद");
+    }
+    matches!(
+        w,
+        "weekday"
+            | "weekdays"
+            | "weekend"
+            | "weekends"
+            | "daily"
+            | "everyday"
+            | "roz"
+            | "roj"
+            | "rozana"
+            | "rojana"
+            | "रोज"
+            | "रोजाना"
+            | "प्रतिदिन"
+            | "every"
+            | "har"
+            | "हर"
+            | "alternate"
+            | "doosre"
+            | "dusre"
+            | "दूसरे"
+            | "baad"
+            | "bad"
+            | "बाद"
+            | "later"
+            | "ago"
+            | "now"
+            | "पहले"
+            | "agle"
+            | "agla"
+            | "अगले"
+            | "अगला"
+            | "pichle"
+            | "pichla"
+            | "पिछले"
+            | "next"
+            | "last"
+            | "week"
+            | "weeks"
+            | "hafte"
+            | "hafta"
+            | "haftey"
+            | "हफ्ते"
+            | "हफ्ता"
+            | "सप्ताह"
+            | "month"
+            | "months"
+            | "mahine"
+            | "mahina"
+            | "महीने"
+            | "महीना"
+            | "tarikh"
+            | "tareekh"
+            | "तारीख"
+            | "tithi"
     )
+}
+
+fn leftover_anchor_clarification(kind: LeftoverKind) -> ScheduleParseOutcome {
+    match kind {
+        LeftoverKind::Date => clarify(
+            ClarificationReason::AmbiguousDate,
+            "I found a day, date, or offset I could not combine with the rest of the schedule. Which single day or date should I set this reminder for? (for example, 'on 25 December 2026' or 'kal')",
+        ),
+        LeftoverKind::Time => clarify(
+            ClarificationReason::AmbiguousTime,
+            "I found a second time or time of day I could not combine with the rest of the schedule. What single time should I set this reminder for? (for example, '9:00 AM')",
+        ),
+    }
 }
 
 fn clarify(reason: ClarificationReason, question: &str) -> ScheduleParseOutcome {

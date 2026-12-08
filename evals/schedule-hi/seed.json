@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (317 unambiguous + 162 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (315 unambiguous + 183 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -1752,19 +1752,13 @@
     {
       "id": "mon-08",
       "language": "hinglish",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "har mahine 31 tarikh raat 8 baje mahine ka hisab banana",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "mahine ka hisab banana",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 20,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -1896,19 +1890,13 @@
     {
       "id": "mon-16",
       "language": "hindi",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "हर महीने ३१ तारीख रात ८ बजे महीने का खर्च जोड़ना",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "महीने का खर्च जोड़ना",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 20,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -7379,6 +7367,234 @@
       "expected": {
         "status": "clarify",
         "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "leftover-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din ke baad 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-02",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "2 दिन के बाद सुबह 9 बजे call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "2 days from now 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "in a week 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25/12 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25.12.2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "on 25th 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-08",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "5 tarikh ko 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Friday 25th 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-10",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every alternate Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-11",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every weekday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-12",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "mon-fri 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-13",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every morning 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-14",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "agle hafte 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-15",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next month 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-16",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "roz 9 AM call weekdays only",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-17",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "leftover-18",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call shaam ko",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "leftover-19",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tonight 9 PM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
       }
     }
   ]

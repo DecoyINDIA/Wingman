@@ -4,7 +4,7 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 
 ## Coverage
 
-- **Total utterances:** 479 in `seed.json` (317 unambiguous parsed cases + 162 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 561 across both files.
+- **Total utterances:** 498 in `seed.json` (315 unambiguous parsed cases + 183 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 580 across both files.
 - **Languages:** Hinglish, Devanagari Hindi, English (including Indian-English phrasings such as `Kindly remind me ...`, `Please set a reminder for ...`)
 - **Trigger kinds:**
   - `once` (relative offsets in minutes/hours/days, including `dedh`/`dhai ghante`; absolute dates as `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD Month YYYY` with English or Devanagari month names; one-off weekday anchors such as `somvaar ko`, `is shanivaar`, `on Friday`, or a bare full weekday name; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)
@@ -35,7 +35,8 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 - Every case uses `now_iso = 2026-12-08T04:30:00Z` (Tuesday 10:00 IST, `Asia/Kolkata`) so relative days, weekday anchors, and `past_anchor` outcomes are reproducible.
 - Expected values were written from the grammar semantics (day-part to 24h mapping, `sava`/`saade`/`paune`, first-occurrence rules), not copied from parser output. When a new case failed, it was classified as a parser bug (fixed in `crates/wingman-core/src/schedule.rs` with a unit test) or a wrong expectation (expectation fixed).
 - Titles are the reminder subject after wrapper phrases (`remind me`, `yaad dilana`, `kindly`, ...), schedule tokens, and adjacent connectors are removed.
-- Fail-closed anchor check: after a successful parse, any leftover title token that is a temporal anchor (weekday names/short forms, month+day, numeric dates, `aaj`/`kal`/`parso`, `N din/hafte baad`, `N days later`, `every <weekday>`) yields `ambiguous_date` instead of a schedule. `on/ko <Weekday> <exact date>` anchors to the date when they agree and clarifies when they conflict.
+- Fail-closed leftover check (deliberately broad: a clarifying question is cheap, a silent wrong-day reminder is not): after a successful parse, any leftover title token that contains a digit (`25/12`, `25th`, `5 tarikh`, `10:30`), or that is in the temporal vocabulary (weekday names and `mon-fri` style ranges, month names, `aaj`/`kal`/`parso`, `every`/`har`/`roz`/`daily`/`weekday(s)`/`weekend(s)`, `alternate`/`doosre`, `baad`/`later`/`ago`, `week`/`month` words, `tarikh`, `from`/`se` next to a temporal word, `year`/`saal` next to a modifier, Devanagari equivalents) yields `ambiguous_date`; leftover clock tokens (`am`/`pm`/`baje`, `10:30`, `5 PM`) and day-parts (`subah`/`shaam`/`raat`/`dopahar`, `morning`/`evening`/`night`/`tonight`/`noon`) with no date-class leftover yield `ambiguous_time`. Consequence: digits or words like `month` in a reminder title now ask a question instead of scheduling (e.g. `mahine ka hisab banana`). `on/ko <Weekday> <exact date>` anchors to the date when they agree and clarifies when they conflict.
+- `ambiguous_time`: a second clock time or day-part left over after the schedule was built (`kal 9 AM call 5 PM`, `kal 9 AM call shaam ko`, `tonight 9 PM call`)
 - Not covered on purpose: weeks/months as relative offsets, year-less dates, `raat 12 baje` (midnight date is genuinely unclear), and festival names.
 
 ## Held-out Split (provisional)

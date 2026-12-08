@@ -21,13 +21,16 @@
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources (Quiet Intelligence redesign, PR #5) are covered by a green CI run of the current commit. Pending: no such run yet; the earlier 6194f3c run no longer covers these files.",
+      "claim": "Android app sources (Quiet Intelligence redesign) are unchanged since the CI run that built, linted and tested them at 6e4ec9b on API 26 and API 36 emulators. Main has the same apps/android content (squash 71ac40a).",
       "globs": [
         "apps/android/**"
       ],
-      "status": "Planned",
-      "evidence": {},
-      "covered_digest": null
+      "status": "Tested",
+      "evidence": {
+        "ci_run": 47976339256,
+        "commit": "6e4ec9bc550b100e3fd5a1df7e7adccbc0af5c9d"
+      },
+      "covered_digest": "01ee4f4bf695545ce99ed6f3b3aa9ec83ddf330d0ad7c39e9c979df6fb4f1e0f"
     },
     {
       "id": "g1-foundation",

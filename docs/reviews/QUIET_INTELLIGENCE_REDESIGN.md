@@ -68,3 +68,18 @@ The commands and results are recorded in `../EXECUTION_LEDGER.md` under 2026-12-
 - Attending motion on screen
 - physical devices
 - themed monochrome icon rendering
+
+## CI result and follow-ups
+
+- **CI:** PR #5 passed all five jobs (`rust`, `android`, `android-runtime (26)`, `android-runtime (36)`, `cloud-container`) at `6e4ec9b`, run `47976339256`, and was squash-merged as `71ac40a` with identical `apps/android` content. The `android-app-ci` entry in `releases/evidence_map.json` cites this run at status `Tested`.
+- **What the first CI run found:**
+  - The `rust` job failed on new `serde_json` advisories and a yanked `pin-project-lite`; the lockfile was updated.
+  - Both `android-runtime` jobs failed because the Companion home opened at the top of a lazy list on CI's 320x640 screens, which left "Connect a provider" off screen. Today is now a scroll column that opens at its end.
+  - Neither was visible on the larger local emulator. A small-screen local run is now part of the checks.
+- **Open follow-ups, none done:**
+  - 200% font scale, tablet or rail layout and TalkBack walkthroughs.
+  - A conversation transcript captured with a real provider. This needs credentials supplied by the owner.
+  - A unit test over the palette contrast values, so the figures in DESIGN.md are enforced, not just documented.
+  - The unused `material-icons-core` dependency.
+  - Mobbin reference research. The connector needs to be authorized.
+  - Owner approval of the brand direction. The review above was by a different model but is not the B06 independent review.

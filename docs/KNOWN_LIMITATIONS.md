@@ -6,7 +6,7 @@ The code is a functional development foundation, not the finalized WINGMAN-MASTE
 
 | Area | Current behavior | Remaining release-critical work |
 | --- | --- | --- |
-| Android | Native companion/conversation/memory/reminder/activity/settings; Keystore; WorkManager; two native ABIs | Complete onboarding/accessibility/device UX, state restoration, rich text/attachments, voice, knowledge and integrations |
+| Android | Native companion/memory/reminder/activity/settings under the Quiet Intelligence design system; Keystore; WorkManager; two native ABIs | Complete onboarding/accessibility/device UX, state restoration, rich text/attachments, voice, knowledge and integrations |
 | Gateway | Real protocols, discovery, streaming, cancellation and limits; zero-price OpenRouter generation only | Two eligible live providers; more native capabilities; tool/structured/vision/embedding support; authorized paid routing; usage UI |
 | Identity | Stored independently of provider; name/style/instructions/history | Avatar/voice/responsibilities; authorized device sync; live provider-switch proof |
 | Memory | Six record types, source/confidence, edits, exact dedupe, retention/pin/archive, FTS, sensitive filtering, deletion/export | Extraction/review, consolidation, embeddings/migration, knowledge ingestion, relationships, replica deletion and backup/restore |

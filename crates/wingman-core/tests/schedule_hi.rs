@@ -100,16 +100,25 @@ fn end_of_day_for(date_str: &str, timezone: &str) -> i64 {
         .as_second()
 }
 
-#[test]
-fn eval_schedule_hi_seed_meets_accuracy_and_clarification_bars() {
-    let raw = include_str!("../../../evals/schedule-hi/seed.json");
-    let seed: SeedFile = serde_json::from_str(raw).expect("valid seed.json");
+/// Runs one eval split and enforces the accuracy / clarification bars.
+fn evaluate_split(raw: &str, label: &str, min_cases: usize, min_clarify: usize) {
+    let seed: SeedFile = serde_json::from_str(raw).expect("valid eval json");
     assert_eq!(seed.version, 1);
     assert!(
-        seed.cases.len() >= 150,
-        "seed set must have at least 150 utterances, got {}",
+        seed.cases.len() >= min_cases,
+        "{label} must have at least {min_cases} utterances, got {}",
         seed.cases.len()
     );
+    let mut ids = std::collections::HashSet::new();
+    let mut utterances = std::collections::HashSet::new();
+    for case in &seed.cases {
+        assert!(ids.insert(case.id.as_str()), "duplicate id {}", case.id);
+        assert!(
+            utterances.insert(case.utterance.as_str()),
+            "duplicate utterance {:?}",
+            case.utterance
+        );
+    }
 
     let mut parsed_total = 0usize;
     let mut parsed_exact = 0usize;
@@ -351,8 +360,8 @@ fn eval_schedule_hi_seed_meets_accuracy_and_clarification_bars() {
     }
 
     assert!(
-        clarify_total >= 30,
-        "ambiguous subset must have at least 30 cases, got {clarify_total}"
+        clarify_total >= min_clarify,
+        "{label}: ambiguous subset must have at least {min_clarify} cases, got {clarify_total}"
     );
     assert!(
         mismatches.is_empty(),
@@ -368,8 +377,34 @@ fn eval_schedule_hi_seed_meets_accuracy_and_clarification_bars() {
     );
     assert_eq!(
         clarify_exact, clarify_total,
-        "ambiguous set must be 100% clarifying questions ({clarify_exact}/{clarify_total})"
+        "{label}: ambiguous set must be 100% clarifying questions ({clarify_exact}/{clarify_total})"
     );
+    eprintln!(
+        "{label}: parsed {parsed_exact}/{parsed_total}, clarify {clarify_exact}/{clarify_total}"
+    );
+}
+
+#[test]
+fn eval_schedule_hi_seed_meets_accuracy_and_clarification_bars() {
+    evaluate_split(
+        include_str!("../../../evals/schedule-hi/seed.json"),
+        "seed",
+        400,
+        100,
+    );
+}
+
+/// Provisional held-out split. It is Claude-authored, so it does NOT satisfy the
+/// plan's requirement that the held-out set come from a different model family;
+/// the file's metadata says so. Same bars apply.
+#[test]
+fn eval_schedule_hi_heldout_provisional_meets_accuracy_and_clarification_bars() {
+    let raw = include_str!("../../../evals/schedule-hi/heldout.json");
+    let meta: serde_json::Value = serde_json::from_str(raw).expect("valid heldout.json");
+    assert_eq!(meta["split"], "heldout");
+    assert_eq!(meta["authorship"], "claude-authored provisional");
+    assert_eq!(meta["provisional"], true);
+    evaluate_split(raw, "heldout", 60, 20);
 }
 
 #[test]

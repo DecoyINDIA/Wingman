@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.os.Build
 import android.view.View
 import android.view.ViewTreeObserver
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.semantics.Role
@@ -54,6 +55,12 @@ class CompanionJourneyTest {
         scenario.onActivity { activity ->
             WindowCompat.getInsetsController(activity.window, activity.window.decorView)
                 .hide(WindowInsetsCompat.Type.ime())
+            // API 30 does not reliably honour the insets-controller IME hide (the
+            // keyboard stayed visible on the low-RAM 320dp profile), so also ask the
+            // input method manager directly. The wait below still requires it hidden.
+            val focused = activity.currentFocus ?: activity.window.decorView
+            activity.getSystemService(InputMethodManager::class.java)
+                ?.hideSoftInputFromWindow(focused.windowToken, 0)
         }
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.mainClock.advanceTimeByFrame()

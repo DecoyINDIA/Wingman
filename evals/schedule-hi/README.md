@@ -4,7 +4,7 @@ Deterministic evaluation dataset for `wingman_core::schedule::propose_with_clari
 
 ## Coverage
 
-- **Total utterances:** 553 in `seed.json` (332 unambiguous parsed cases + 221 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 635 across both files.
+- **Total utterances:** 556 in `seed.json` (332 unambiguous parsed cases + 224 ambiguous clarification cases), plus 82 in the provisional `heldout.json` (54 + 28). 638 across both files.
 - **Languages:** Hinglish, Devanagari Hindi, English (including Indian-English phrasings such as `Kindly remind me ...`, `Please set a reminder for ...`)
 - **Trigger kinds:**
   - `once` (relative offsets in minutes/hours/days, including `dedh`/`dhai ghante`; absolute dates as `YYYY-MM-DD`, `DD/MM/YYYY`, `DD-MM-YYYY`, and `DD Month YYYY` with English or Devanagari month names; one-off weekday anchors such as `somvaar ko`, `is shanivaar`, `on Friday`, or a bare full weekday name; relative days `aaj`/`kal`/`parso`; Hindi clock idioms `baje`, `sava`, `saade`, `paune`, `dedh`, `dhai`, `bajkar`; Devanagari digits `०`–`९` and number words `ek`–`ikattis`)

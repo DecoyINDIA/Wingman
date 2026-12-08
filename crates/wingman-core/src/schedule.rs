@@ -753,7 +753,9 @@ pub fn propose_with_clarification(
                 // "next Wednesday" said on Tuesday could mean this week's or the following
                 // week's Wednesday: ask. Today's weekday means the one a week away, and an
                 // earlier weekday can only be next week's.
-                if weekday > current_wd {
+                // On a Sunday, calendars that start the week on Sunday make every
+                // "next <weekday>" ambiguous between this coming one and the one after: ask.
+                if weekday > current_wd || (current_wd == 7 && weekday != 7) {
                     return Ok(clarify(
                         ClarificationReason::AmbiguousDate,
                         "Do you mean that weekday this week or the one next week? Please give the date (for example, 'on 16 December 2026').",
@@ -835,7 +837,7 @@ fn consume_today_base(tokens: &mut [Token]) {
 fn relative_day_offset(norm: &str) -> Option<i64> {
     match norm {
         "aaj" | "today" | "आज" => Some(0),
-        "kal" | "kl" | "kall" | "tomorrow" | "tmrw" | "tmr" | "tmrrw" | "tomo" | "tommorow"
+        "kal" | "kall" | "tomorrow" | "tmrw" | "tmr" | "tmrrw" | "tomo" | "tommorow"
         | "tomorow" | "tommorrow" | "tmorrow" | "2moro" | "कल" => Some(1),
         "parso" | "parsoo" | "parsu" | "parsoon" | "parson" | "परसों" | "परसो" => {
             Some(2)
@@ -845,7 +847,9 @@ fn relative_day_offset(norm: &str) -> Option<i64> {
 }
 
 fn is_relative_day_word(norm: &str) -> bool {
-    relative_day_offset(norm).is_some()
+    // "kl" is not aliased to kal (it collides with KL abbreviations), but a leftover
+    // "kl" still fails closed rather than silently scheduling today.
+    relative_day_offset(norm).is_some() || norm == "kl"
 }
 
 fn is_day_or_longer_unit(norm: &str) -> bool {

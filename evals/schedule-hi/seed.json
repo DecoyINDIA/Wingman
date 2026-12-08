@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (332 unambiguous + 221 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (332 unambiguous + 224 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -7732,17 +7732,13 @@
     {
       "id": "alias-10",
       "language": "hinglish",
-      "category": "relative_day_once",
+      "category": "ambiguous_date",
       "utterance": "kl 11 AM call mom",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "call mom",
-        "trigger": {
-          "kind": "once",
-          "local_datetime": "2026-12-09T11:00:00"
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -8319,6 +8315,46 @@
       "expected": {
         "status": "clarify",
         "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "alias-kl-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "book KL hotel 11 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-next-sun-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Saturday 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-13T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-next-sun-02",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Sunday 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-13T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-20T09:00:00"
+        }
       }
     }
   ]

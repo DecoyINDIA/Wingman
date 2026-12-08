@@ -82,5 +82,6 @@ Briefs for I6, I8, I10, I11 and I12 are written when their predecessors merge, f
 | Item | Status |
 |---|---|
 | Plan v2.1 | `Planned`, on `main` at `7eb9b6a`; not independently reviewed |
-| Steps 1–6 | `Planned`; nothing started |
+| Step 1 (I2: `store.rs` split, E1: daily brief v0 core) | `Implemented` locally on `main` (73 local workspace tests passed, same-family `Gemini 4 Hydrogen (XHigh)` reviews in `docs/reviews/{I2,E1_CORE}_REVIEW.md`); CI pending push, B06 different-family review pending |
+| Steps 2–6 | `Planned`; nothing started |
 | Owner actions | Not started |

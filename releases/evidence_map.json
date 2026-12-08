@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin are unchanged since the CI run that built, audited and tested them at 0e77491.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Step 1 (I2 store split + E1 brief core) implemented and locally tested on Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -12,12 +12,9 @@
         "Cargo.lock",
         "rust-toolchain.toml"
       ],
-      "status": "Tested",
-      "evidence": {
-        "ci_run": 47829852947,
-        "commit": "0e774913b59ade15c7b441b02e133db5fc679dac"
-      },
-      "covered_digest": "4d8c222753d054ccb2b0516ab713b4be6f1501970f16ca27862aeea9a6f8141f"
+      "status": "Implemented",
+      "evidence": {},
+      "covered_digest": "1fa7761052aec3b68bfbbc3f6eec2aa1f3aa74318383128068b249716311478e"
     },
     {
       "id": "android-app-ci",

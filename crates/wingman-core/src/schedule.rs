@@ -199,6 +199,61 @@ pub fn day_key(at: i64, timezone: &str) -> Result<String> {
     Ok(t.date().to_string())
 }
 
+/// Returns `[start_of_day, next_day_start)` in epoch seconds for `at` in `timezone`.
+pub fn local_day_bounds(at: i64, timezone: &str) -> Result<(i64, i64)> {
+    let zone =
+        TimeZone::get(timezone).map_err(|_| CoreError::Invalid("Unknown time zone".into()))?;
+    let local = Timestamp::from_second(at)
+        .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
+        .to_zoned_datetime(zone.clone());
+    let start = local
+        .start_of_day()
+        .map_err(|_| CoreError::Limit)?
+        .timestamp()
+        .as_second();
+    let end = local
+        .date()
+        .tomorrow()
+        .map_err(|_| CoreError::Limit)?
+        .to_zoned_datetime(zone)
+        .map_err(|_| CoreError::Limit)?
+        .timestamp()
+        .as_second();
+    Ok((start, end))
+}
+
+/// Build a deterministic `Daily` proposal for the device-local daily brief.
+pub fn propose_daily_brief(
+    timezone: &str,
+    brief_time_minutes: u16,
+    now: i64,
+) -> Result<TaskProposal> {
+    if brief_time_minutes >= 24 * 60 {
+        return Err(CoreError::Invalid(
+            "Brief time must be within 00:00 to 23:59".into(),
+        ));
+    }
+    TimeZone::get(timezone).map_err(|_| CoreError::Invalid("Use a valid IANA time zone".into()))?;
+    let hour = (brief_time_minutes / 60) as u8;
+    let minute = (brief_time_minutes % 60) as u8;
+    let trigger = Trigger::Daily { hour, minute };
+    let next_run_at = trigger
+        .next_after(now, timezone)?
+        .ok_or_else(|| CoreError::Invalid("The brief time must be in the future".into()))?;
+    Ok(TaskProposal {
+        title: "Daily brief".into(),
+        instructions: "Compose deterministic daily brief from local Wingman state".into(),
+        timezone: timezone.into(),
+        trigger,
+        next_run_at,
+        action: "brief".into(),
+        execution_authority: "device".into(),
+        interpretation: format!(
+            "Daily brief at {hour:02}:{minute:02} in {timezone}. Composed locally with no model or network call."
+        ),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

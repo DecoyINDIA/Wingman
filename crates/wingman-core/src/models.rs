@@ -109,6 +109,20 @@ pub struct Settings {
     pub remote_ai_enabled: bool,
     pub free_only: bool,
     pub autonomy: String,
+    #[serde(default)]
+    pub brief_enabled: bool,
+    #[serde(default = "default_brief_time_minutes")]
+    pub brief_time_minutes: u16,
+    #[serde(default = "default_language")]
+    pub language: String,
+}
+
+fn default_brief_time_minutes() -> u16 {
+    8 * 60
+}
+
+fn default_language() -> String {
+    "en".into()
 }
 
 impl Default for Settings {
@@ -125,6 +139,9 @@ impl Default for Settings {
             remote_ai_enabled: false,
             free_only: true,
             autonomy: "manual".into(),
+            brief_enabled: false,
+            brief_time_minutes: default_brief_time_minutes(),
+            language: default_language(),
         }
     }
 }

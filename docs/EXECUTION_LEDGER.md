@@ -233,3 +233,33 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
   - `python -m unittest discover -s tests/release -p "test_*.py"`: 54 tests, the same 2 known Windows-only failures as the v2 entry.
   - `python scripts/check-source.py`: passed.
 - **Not done:** no implementation, no CI run for this commit, and no independent review of v2 or v2.1 yet.
+
+## 2026-12-08 — Step 1: I2 (store.rs split) and E1 core (daily brief v0)
+
+- **Status:** `Implemented` locally on `main`; not `Tested` (no CI run yet) and not `Independently verified` under B06 (reviews used same-model-family `Gemini 4 Hydrogen (XHigh)` because no separate model family was available in this runtime).
+- **Stream A (I2, `step1-i2-store-split`, `2320cb0210baca86b7582796ef709f241734ff77`):**
+  - Mechanically split `crates/wingman-core/src/store.rs` into `migrate.rs`, `memory.rs`, `conversation.rs`, `context.rs`, and `export.rs`, keeping `Engine`, `decode`, public signatures, and re-exports unchanged (`lib.rs` exports the 5 new modules).
+  - Added deterministic export test `export::tests::export_is_byte_and_sha256_identical_to_presplit_format` (verified pre-split SHA-256 `6224e958b8918cf9e9bc2a487eea6b9a393d998eff3de3d1ee503829d9ca7e91`).
+  - Review record: `docs/reviews/I2_REVIEW.md` (`APPROVED` by `Gemini 4 Hydrogen (XHigh)`).
+- **Stream B (E1 core, `step1-e1-brief-core`, `20d94c9883880563eac4edda74ef2c90cb3c46cc` -> fixed at `da05958b9d04dec2a489cb90fa6d33ffbb0584b4`):**
+  - Added `crates/wingman-core/src/brief.rs` and `crates/wingman-core/tests/brief.rs` implementing deterministic offline daily brief v0 (today's reminders, unacknowledged/blocked notifications, paused/failed tasks, completed work since last brief) in English, Hindi, and Hinglish with English fallback, with no model or network calls.
+  - Extended `Settings` (`models.rs`) with serde-defaulted `brief_enabled` (`false`), `brief_time_minutes` (`480`), and `language` (`"en"`). Extended `schedule.rs` (`local_day_bounds`, `propose_daily_brief` using `Trigger::Daily`) and `tasks.rs` (`save_task` allows `"reminder" | "brief"` with `execution_authority = "device"`, `finish_brief`, `run_due` dispatch storing `NotificationCandidate` JSON in `task_runs.result`).
+  - Enforces 1 brief per local day, quiet hours, daily notification cap, empty-day suppression (excluding unacknowledged prior brief tasks), and restart/lease recovery without duplicate delivery.
+  - Review record: `docs/reviews/E1_CORE_REVIEW.md` (`APPROVED` after fixing 3 blocking findings on `da05958b9d04dec2a489cb90fa6d33ffbb0584b4` by `Gemini 4 Hydrogen (XHigh)`).
+- **Integration adjustments on `main`:**
+  - Merged `lib.rs` to expose both `brief` and the 5 store modules (`context`, `conversation`, `export`, `memory`, `migrate`).
+  - `crates/wingman-core/src/store.rs` (`save_settings`): added `brief_time_minutes < 1440` validation, with regression test `save_settings_rejects_invalid_brief_time_minutes` in `crates/wingman-core/tests/brief.rs`.
+  - `crates/wingman-core/src/export.rs`: updated `export_is_byte_and_sha256_identical_to_presplit_format` to assert both the deterministic Step 1 export SHA-256 (`98ab91b3a3ddb0441f6d081b6f5952ebcdd9ee6f37c844a5861107e5d27f59b4`) with E1's `Settings` fields and byte/SHA-256 parity with `PRESPLIT_EXPORT_SHA256` (`6224e958b8918cf9e9bc2a487eea6b9a393d998eff3de3d1ee503829d9ca7e91`) when those three fields are removed.
+  - `releases/evidence_map.json`: updated `rust-workspace-tests` to `Implemented` (`evidence: {}`, `covered_digest: 1fa7761052aec3b68bfbbc3f6eec2aa1f3aa74318383128068b249716311478e`).
+- **Environment & checks on integrated `main`:**
+  - Host: Windows 11, `rustc 1.100.1 (20ddd0171 2026-11-25)`, `cargo 1.100.1 (3acc79c0c 2026-11-05)`, `Python 3.14.5`.
+  - `cargo fmt --all -- --check`: passed (exit 0).
+  - `cargo clippy --locked -p wingman-core -p wingman-providers -p wingman-ffi --all-targets -- -D warnings`: passed (exit 0).
+  - `cargo test --locked --workspace --lib --bins --tests`: passed (exit 0) — 73 passed, 0 failed, 12 ignored (`wingman-core` lib: 7; `brief`: 15; `independent_core`: 7; `state`: 6; `wingman-ffi`: 2; `wingman-providers`: 29; `wingman-service` lib: 7; `postgres.rs`: 12 ignored).
+  - `python scripts/check-source.py`: passed (exit 0).
+  - `python scripts/evidence_map.py --check --strict`: passed (exit 0; 3 entries, 0 stale).
+  - `python -m unittest discover -s tests/release -p "test_*.py"`: 54 tests ran with 2 pre-existing Windows CRLF failures (`test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_license_evidence_hashes_real_text_and_rejects_path_escape`, documented in `docs/KNOWN_LIMITATIONS.md`).
+- **Limitations:**
+  - Local Windows host checks only; not CI evidence.
+  - Full workspace `cargo clippy --locked --workspace --all-targets -- -D warnings` fails on Windows only at `services/api/src/store.rs:102` (`unreachable_patterns`, documented in `docs/KNOWN_LIMITATIONS.md`).
+  - 12 PostgreSQL integration tests in `services/api/tests/postgres.rs` were ignored (no disposable PostgreSQL); Android builds/lint/emulator tests were not run (`apps/android/` unchanged); Step 1 FFI and Android UI (`E1 app`) belong to Step 2 and are not started; B06 different-model-family review and CI run remain pending push.

@@ -1,6 +1,12 @@
 #![forbid(unsafe_code)]
 //! Provider-independent companion state and deterministic policy.
 
+pub mod brief;
+pub mod context;
+pub mod conversation;
+pub mod export;
+pub mod memory;
+pub mod migrate;
 pub mod models;
 pub mod policy;
 pub mod schedule;

@@ -1,10 +1,10 @@
 use crate::{
-    CoreError, Engine, Result, now, policy,
-    schedule::{TaskProposal, Trigger, day_key},
+    CoreError, Engine, Result, Settings, brief, now, policy,
+    schedule::{TaskProposal, Trigger, day_key, local_day_bounds},
     store::decode,
     text_valid,
 };
-use rusqlite::{OptionalExtension, TransactionBehavior, params};
+use rusqlite::{OptionalExtension, Transaction, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -50,9 +50,11 @@ impl Engine {
     pub fn save_task(&mut self, proposal: TaskProposal) -> Result<Task> {
         text_valid(&proposal.title, 256, "Task title")?;
         text_valid(&proposal.instructions, 4096, "Task instructions")?;
-        if proposal.action != "reminder" || proposal.execution_authority != "device" {
+        if !matches!(proposal.action.as_str(), "reminder" | "brief")
+            || proposal.execution_authority != "device"
+        {
             return Err(CoreError::Denied(
-                "Only device reminders can be scheduled in this build".into(),
+                "Only device reminders and daily briefs can be scheduled in this build".into(),
             ));
         }
         let at = now();
@@ -82,11 +84,12 @@ impl Engine {
             last_result: None,
         };
         self.conn.execute("INSERT INTO tasks(id,state,next_run_at,body,version,authority) VALUES(?1,?2,?3,?4,?5,?6)",params![t.id,t.state,t.next_run_at,serde_json::to_string(&t)?,t.version,t.execution_authority])?;
-        self.activity(
-            "task_scheduled",
-            "A local reminder was scheduled; delivery is subject to Android background limits",
-            Some(&t.id),
-        )?;
+        let summary = if t.action == "brief" {
+            "A local daily brief was scheduled; delivery is subject to Android background limits"
+        } else {
+            "A local reminder was scheduled; delivery is subject to Android background limits"
+        };
+        self.activity("task_scheduled", summary, Some(&t.id))?;
         Ok(t)
     }
 
@@ -189,6 +192,7 @@ impl Engine {
             task.last_result =
                 Some("Retry budget exhausted or inconsistent occurrence. Review required.".into());
             task.version += 1;
+            task.updated_at = at;
             tx.execute(
                 "UPDATE tasks SET state='failed',body=?1,version=?2 WHERE id=?3",
                 params![serde_json::to_string(&task)?, task.version, task.id],
@@ -226,25 +230,8 @@ impl Engine {
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let active:bool=tx.query_row("SELECT EXISTS(SELECT 1 FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE r.id=?1 AND r.lease_token=?2 AND r.state='running' AND r.lease_expires_at>?3 AND t.state='running' AND t.authority='device' AND (SELECT value FROM metadata WHERE key='stop_epoch')=0)",params![lease.run_id,lease.token,at],|r|r.get(0))?;
-        if !active {
-            return Err(CoreError::Conflict);
-        }
-        let current:String=tx.query_row("SELECT t.body FROM tasks t JOIN task_runs r ON r.task_id=t.id WHERE r.id=?1 AND r.lease_token=?2 AND r.occurrence_at=?3",params![lease.run_id,lease.token,lease.occurrence_at],|r|r.get(0))?;
-        let mut task: Task = decode(current)?;
-        if task.id != lease.task.id || task.action != "reminder" {
-            return Err(CoreError::Denied(
-                "Lease does not match its trusted task".into(),
-            ));
-        }
-        let settings = tx
-            .query_row("SELECT body FROM settings WHERE id=1", [], |r| {
-                r.get::<_, String>(0)
-            })
-            .optional()?
-            .map(decode::<crate::Settings>)
-            .transpose()?
-            .unwrap_or_default();
+        let mut task = load_active_lease_task(&tx, lease, at, "reminder")?;
+        let settings = load_settings_tx(&tx)?;
         let day = day_key(at, &settings.timezone)?;
         let count: u32 = tx.query_row(
             "SELECT COUNT(*) FROM notifications WHERE day_key=?1 AND eligible=1",
@@ -265,31 +252,146 @@ impl Engine {
             eligible: reason == "eligible",
             reason: reason.into(),
         };
-        task.next_run_at = task.trigger.next_after(at, &task.timezone)?;
-        task.state = if task.next_run_at.is_some() {
-            "scheduled"
-        } else {
-            "completed"
-        }
-        .into();
-        task.version += 1;
-        task.updated_at = at;
         task.last_result = Some(task.title.clone());
-        tx.execute("UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",params![serde_json::to_string(&candidate)?,at,lease.run_id,lease.token])?;
+        advance_and_persist_task(&tx, &mut task, at)?;
         tx.execute(
-            "UPDATE tasks SET state=?1,next_run_at=?2,body=?3,version=?4 WHERE id=?5",
+            "UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",
             params![
-                task.state,
-                task.next_run_at,
-                serde_json::to_string(&task)?,
-                task.version,
+                serde_json::to_string(&candidate)?,
+                at,
+                lease.run_id,
+                lease.token
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO notifications(id,task_id,day_key,eligible,reason,created_at) VALUES(?1,?2,?3,?4,?5,?6)",
+            params![candidate.id, task.id, day, candidate.eligible, reason, at],
+        )?;
+        tx.execute(
+            "INSERT INTO activity(id,kind,summary,created_at,entity_id) VALUES(?1,'reminder_completed',?2,?3,?4)",
+            params![
+                Uuid::new_v4().to_string(),
+                format!("Reminder ready; notification policy: {reason}"),
+                at,
                 task.id
             ],
         )?;
-        tx.execute("INSERT INTO notifications(id,task_id,day_key,eligible,reason,created_at) VALUES(?1,?2,?3,?4,?5,?6)",params![candidate.id,task.id,day,candidate.eligible,reason,at])?;
-        tx.execute("INSERT INTO activity(id,kind,summary,created_at,entity_id) VALUES(?1,'reminder_completed',?2,?3,?4)",params![Uuid::new_v4().to_string(),format!("Reminder ready; notification policy: {reason}"),at,task.id])?;
         tx.commit()?;
         Ok(candidate)
+    }
+
+    pub fn finish_brief(
+        &mut self,
+        lease: &Lease,
+        at: i64,
+    ) -> Result<Option<NotificationCandidate>> {
+        let tx = self
+            .conn
+            .transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut task = load_active_lease_task(&tx, lease, at, "brief")?;
+        let settings = load_settings_tx(&tx)?;
+        let day = day_key(at, &settings.timezone)?;
+        if !settings.brief_enabled {
+            task.state = "cancelled".into();
+            task.next_run_at = None;
+            task.version += 1;
+            task.updated_at = at;
+            tx.execute(
+                "UPDATE tasks SET state='cancelled',next_run_at=NULL,body=?1,version=?2 WHERE id=?3",
+                params![serde_json::to_string(&task)?, task.version, task.id],
+            )?;
+            record_brief_skip_tx(
+                &tx,
+                &task.id,
+                lease,
+                &day,
+                at,
+                "disabled",
+                "Daily brief skipped; daily brief is disabled in settings",
+            )?;
+            tx.commit()?;
+            return Ok(None);
+        }
+
+        let duplicate_id: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM notifications WHERE id=?1)",
+            [&lease.run_id],
+            |r| r.get(0),
+        )?;
+        let already_brief_today =
+            duplicate_id || brief::has_brief_for_day_conn(&tx, &day, Some(&lease.run_id))?;
+
+        if already_brief_today {
+            advance_and_persist_task(&tx, &mut task, at)?;
+            record_brief_skip_tx(
+                &tx,
+                &task.id,
+                lease,
+                &day,
+                at,
+                "duplicate",
+                "Daily brief skipped; already recorded for this local day",
+            )?;
+            tx.commit()?;
+            return Ok(None);
+        }
+
+        let Some(composed) = brief::compose_from_conn(&tx, &settings, at, Some(&lease.run_id))?
+        else {
+            advance_and_persist_task(&tx, &mut task, at)?;
+            record_brief_skip_tx(
+                &tx,
+                &task.id,
+                lease,
+                &day,
+                at,
+                "nothing_due",
+                "Daily brief skipped; nothing due or to report",
+            )?;
+            tx.commit()?;
+            return Ok(None);
+        };
+
+        let count: u32 = tx.query_row(
+            "SELECT COUNT(*) FROM notifications WHERE day_key=?1 AND eligible=1",
+            [&day],
+            |r| r.get(0),
+        )?;
+        let reason = policy::notification_reason(&settings, at, count, false)?;
+        let candidate = NotificationCandidate {
+            id: lease.run_id.clone(),
+            task_id: task.id.clone(),
+            title: composed.title,
+            body: composed.body.clone(),
+            eligible: reason == "eligible",
+            reason: reason.into(),
+        };
+        task.last_result = Some(composed.body);
+        advance_and_persist_task(&tx, &mut task, at)?;
+        tx.execute(
+            "UPDATE task_runs SET state='completed',result=?1,completed_at=?2 WHERE id=?3 AND lease_token=?4",
+            params![
+                serde_json::to_string(&candidate)?,
+                at,
+                lease.run_id,
+                lease.token
+            ],
+        )?;
+        tx.execute(
+            "INSERT INTO notifications(id,task_id,day_key,eligible,reason,created_at) VALUES(?1,?2,?3,?4,?5,?6)",
+            params![candidate.id, task.id, day, candidate.eligible, reason, at],
+        )?;
+        tx.execute(
+            "INSERT INTO activity(id,kind,summary,created_at,entity_id) VALUES(?1,'brief_completed',?2,?3,?4)",
+            params![
+                Uuid::new_v4().to_string(),
+                format!("Daily brief ready; notification policy: {reason}"),
+                at,
+                task.id
+            ],
+        )?;
+        tx.commit()?;
+        Ok(Some(candidate))
     }
 
     pub fn run_due(&mut self, at: i64) -> Result<Vec<NotificationCandidate>> {
@@ -297,7 +399,19 @@ impl Engine {
             let Some(lease) = self.claim_due(at)? else {
                 break;
             };
-            self.finish_reminder(&lease, at)?;
+            match lease.task.action.as_str() {
+                "reminder" => {
+                    self.finish_reminder(&lease, at)?;
+                }
+                "brief" => {
+                    self.finish_brief(&lease, at)?;
+                }
+                _ => {
+                    return Err(CoreError::Denied(
+                        "Lease does not match its trusted task".into(),
+                    ));
+                }
+            }
         }
         self.pending_notifications_at(at)
     }
@@ -314,24 +428,7 @@ impl Engine {
             [],
             |r| r.get(0),
         )?;
-        let zone = jiff::tz::TimeZone::get(&settings.timezone)
-            .map_err(|_| CoreError::Invalid("Unknown time zone".into()))?;
-        let local = jiff::Timestamp::from_second(at)
-            .map_err(|_| CoreError::Invalid("Invalid timestamp".into()))?
-            .to_zoned_datetime(zone.clone());
-        let start = local
-            .start_of_day()
-            .map_err(|_| CoreError::Limit)?
-            .timestamp()
-            .as_second();
-        let end = local
-            .date()
-            .tomorrow()
-            .map_err(|_| CoreError::Limit)?
-            .to_zoned_datetime(zone)
-            .map_err(|_| CoreError::Limit)?
-            .timestamp()
-            .as_second();
+        let (start, end) = local_day_bounds(at, &settings.timezone)?;
         // Eligibility at creation is not a delivery-day quota. Old outbox items,
         // a changed time zone, or a reduced limit must share today's actual allowance.
         let delivered: u32 = tx.query_row(
@@ -507,4 +604,90 @@ impl Engine {
         tx.commit()?;
         Ok(())
     }
+}
+
+fn load_active_lease_task(
+    tx: &Transaction<'_>,
+    lease: &Lease,
+    at: i64,
+    expected_action: &str,
+) -> Result<Task> {
+    let active: bool = tx.query_row(
+        "SELECT EXISTS(SELECT 1 FROM task_runs r JOIN tasks t ON t.id=r.task_id WHERE r.id=?1 AND r.lease_token=?2 AND r.state='running' AND r.lease_expires_at>?3 AND t.state='running' AND t.authority='device' AND (SELECT value FROM metadata WHERE key='stop_epoch')=0)",
+        params![lease.run_id, lease.token, at],
+        |r| r.get(0),
+    )?;
+    if !active {
+        return Err(CoreError::Conflict);
+    }
+    let current: String = tx.query_row(
+        "SELECT t.body FROM tasks t JOIN task_runs r ON r.task_id=t.id WHERE r.id=?1 AND r.lease_token=?2 AND r.occurrence_at=?3",
+        params![lease.run_id, lease.token, lease.occurrence_at],
+        |r| r.get(0),
+    )?;
+    let task: Task = decode(current)?;
+    if task.id != lease.task.id || task.action != expected_action {
+        return Err(CoreError::Denied(
+            "Lease does not match its trusted task".into(),
+        ));
+    }
+    Ok(task)
+}
+
+fn load_settings_tx(tx: &Transaction<'_>) -> Result<Settings> {
+    Ok(tx
+        .query_row("SELECT body FROM settings WHERE id=1", [], |r| {
+            r.get::<_, String>(0)
+        })
+        .optional()?
+        .map(decode::<Settings>)
+        .transpose()?
+        .unwrap_or_default())
+}
+
+fn advance_and_persist_task(tx: &Transaction<'_>, task: &mut Task, at: i64) -> Result<()> {
+    task.next_run_at = task.trigger.next_after(at, &task.timezone)?;
+    task.state = if task.next_run_at.is_some() {
+        "scheduled"
+    } else {
+        "completed"
+    }
+    .into();
+    task.version += 1;
+    task.updated_at = at;
+    tx.execute(
+        "UPDATE tasks SET state=?1,next_run_at=?2,body=?3,version=?4 WHERE id=?5",
+        params![
+            task.state,
+            task.next_run_at,
+            serde_json::to_string(task)?,
+            task.version,
+            task.id
+        ],
+    )?;
+    Ok(())
+}
+
+fn record_brief_skip_tx(
+    tx: &Transaction<'_>,
+    task_id: &str,
+    lease: &Lease,
+    day: &str,
+    at: i64,
+    reason: &str,
+    summary: &str,
+) -> Result<()> {
+    tx.execute(
+        "UPDATE task_runs SET state='completed',result=NULL,completed_at=?1 WHERE id=?2 AND lease_token=?3",
+        params![at, lease.run_id, lease.token],
+    )?;
+    tx.execute(
+        "INSERT INTO notifications(id,task_id,day_key,eligible,reason,created_at) VALUES(?1,?2,?3,0,?4,?5)",
+        params![lease.run_id, task_id, day, reason, at],
+    )?;
+    tx.execute(
+        "INSERT INTO activity(id,kind,summary,created_at,entity_id) VALUES(?1,'brief_skipped',?2,?3,?4)",
+        params![Uuid::new_v4().to_string(), summary, at, task_id],
+    )?;
+    Ok(())
 }

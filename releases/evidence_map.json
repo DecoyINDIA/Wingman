@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI; the S19 restore module (crates/wingman-core/src/restore.rs, export size cap, FFI) and its review fixes passed cargo fmt, clippy -D warnings and cargo test --workspace --locked on the Windows host, pending CI and independent review.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI; the S19 restore module (crates/wingman-core/src/restore.rs, export size cap, FFI) and its review fixes passed cargo fmt, clippy -D warnings and cargo test --workspace --locked on the Windows host, pending CI and independent review; the 2026-12-09 context-aware leftover classifier (ws/clarify: content vs scheduling ambiguity) also passed the same commands on the Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,7 +14,7 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "bef05550ca385f6a44512ad9883a71e00ef294520680472ac964bbb120f6dce9"
+      "covered_digest": "7b6acafbab6d945588930b4ea6c8da249d4abd27fe6b34cfa0389d111683c9f9"
     },
     {
       "id": "android-app-ci",

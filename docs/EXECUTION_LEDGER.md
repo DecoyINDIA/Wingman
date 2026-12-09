@@ -467,3 +467,66 @@ G2 remains blocked by a second eligible consumer generation route and its accoun
 - Fixes that got there: the Reminder health status label was squeezed to zero width on narrow rows (real layout bug, assertion unchanged); the share-sheet helpline selector was made unique; the low-RAM profile block moved to `scripts/android-profile-check.sh` because the emulator runner executes each script line in its own shell; the companion journey also hides the IME through `InputMethodManager`, which API 30 needed.
 - The branch also carries the D35 scope-aware gate and closed-track channel (D35 authority still `proposed`), CI/portability work, the in-app L1 deferral list, and the schedule parser fail-closed hardening (seed 556 = 332 parsed + 224 clarify; held-out 82, Claude-authored, provisional). Remaining parser gaps found by review are backlog, not claimed fixed.
 - Not yet: merge to `main` (owner go-ahead), owner D35/S19 decisions, B01/B02/B05/B06/B12/B13, different-family held-out split.
+
+## 2026-12-09 — Owner decisions executed: PR #6 merged, D35 accepted, S19 restore, clarification, fuzz soak, B06 package
+
+Branch `SJ/l1-restore-and-hardening`, draft PR #7. Owner instruction of 2026-12-09: merge PR #6 once green, accept D35, reconsider S19 (restore before public release unless blocked), refine reminder clarification, run and fix the fuzz soak, prepare the different-family review package, document owner-only actions.
+
+- **PR #6:** merged to `main` at 2026-12-09T01:56:26Z (`322e2d9`) after CI run `48156260000` passed every job.
+- **D35:** `releases/release_scopes.json` `authority.status` is now `accepted` (commit `a321f5f`). Tests that need a proposed table build one in a fixture (`proposed_table()`); the cwd-table test uses a forged table.
+- **S19 restore — `Implemented`, `Tested` (CI), not `Independently verified`.** No technical blocker was found, so restore ships at L1 and the S19 deferral is removed (L1 deferrals 18 → 17).
+  - Core: `crates/wingman-core/src/restore.rs`. Preview then confirm, bound by a digest, with fail-closed validation and a 32 MiB cap.
+  - Merge rules:
+    - Tombstones are applied last and never resurrect deleted items.
+    - Expired memories are skipped.
+    - A memory replaces the local copy only when its version is newer.
+    - Messages are restored only into conversations the restore creates.
+    - Past one-time reminders are paused; exhausted recurring ones are completed.
+    - Settings can never loosen a privacy flag.
+    - Profile replacement is opt-in.
+  - FFI: `nativeRestorePreview` and `nativeRestore`.
+  - Android: settings dialog (EN and HI), cache copy with a size cap, controller state.
+  - Tests: 17 core tests, including a 500-case generated test; a fuzz smoke case; a new `fuzz_restore` target; JVM `RestoreControllerTest`; instrumented `NativeRestoreTest`.
+  - Review: two same-family (Claude) review passes, with 14 findings fixed.
+- **Reminder clarification — `Implemented`, `Tested`.** `crates/wingman-core/src/schedule.rs` now separates reminder content from scheduling ambiguity:
+  - Units, currency, phone numbers, version-like tokens and day-part words that fit the hour are content.
+  - 4-digit clock times, compact dates, glued time letters, compound ordinals, conflicting frequency words, `kaal` and `fortnight` ask for clarification.
+  - Seed: 725 cases (395 parsed, 330 clarify), all pass. Held-out: 54/54 parsed and 28/28 clarify; the held-out file was not edited.
+  - Review: same-family only, with 4 findings fixed.
+- **Fuzz soak — executed; one failure found and resolved.**
+  - Run `48209549086` (`bb04f63`, 900 s/target): `fuzz_ffi_json`, `fuzz_sse` and `fuzz_schedule` passed. **`fuzz_sensitive` failed** on `assertion failed: !debug.contains(raw)`.
+  - Reproduced locally from the uploaded crash file. The cause is a **false positive in the test oracle, not a privacy leak.**
+    - `RedactionResult`'s `Debug` printed `redacted_len: 1131` while the input contained the `mpin`-cued PIN `1131`.
+    - All 45 detected spans were redacted. The unflagged `1131` occurrences have no word-boundary cue (`tpinmpin1131`, `55in11318`), which is the intended precision rule.
+  - The oracle (fuzz target and `fuzz_smoke.rs`) now checks exact outputs, which is strictly stronger:
+    - The redacted text equals the input with exactly the detected spans replaced.
+    - `Debug` equals its fixed four-field shape.
+    - The notice equals `notice_for_kinds`.
+  - The crash input is a regression fixture: `tests/fixtures/fuzz/sensitive-debug-length-collision.bin`.
+  - Run `48218467581` (`7db905f`, 840 s/target, all five targets including `fuzz_restore`): all passed, with the old oracle.
+  - Targeted re-soak `48228943206` (`fuzz_sensitive` and `fuzz_restore`, 1800 s each) on the new oracle: result recorded in the PR #7 thread; see the next ledger update.
+  - Workflow changes:
+    - `cargo-fuzz` is built with stable, because locked `rustix` 0.36.5 fails on nightly.
+    - A `targets` input selects which targets run.
+    - Failure tails and small reproducers are printed to the job log.
+- **CI fixes on PR #7:**
+  - `cargo audit --deny warnings` failed because `serde`, `serde_core` and `serde_derive` 1.0.229 were yanked upstream; the lockfile is now on 1.0.230.
+  - `RestoreControllerTest` tests returned `runBlocking`'s value, which JUnit rejects (`InvalidTestClassError`); they now return `Unit`.
+  - CI run `48218438111` (`7db905f`) passed every job: `rust`, `android`, `cloud-container`, and `android-runtime` on API 26, 30 low-RAM, 34 and 36.
+  - That emulator job runs every instrumented class except the companion journey, so `NativeRestoreTest` ran there.
+- **Independent review support:**
+  - `independent_review.reviewed_commit` lets the B06 report bind the commit it reviewed. The release commit may differ from it only in evidence-record paths, checked by `verify_review_delta`; 4 tests use temporary git repos.
+  - `docs/launch/independent-review/` holds the brief, `REPORT_TEMPLATE.md` and `HELDOUT_EVAL_KIT.md`.
+  - `schedule_hi.rs` gains a test that enforces provenance and size for `evals/schedule-hi/heldout_independent.json` when that file exists. Without the file the test passes and prints "NOT met".
+- **B01 tooling:** `crates/wingman-providers/examples/live_receipt.rs` and `scripts/check-live-receipt.py`. Exercised only with a dummy key, which returned `Unauthorized`. No live call has been made.
+- **Owner runbook:** `docs/launch/OWNER_ACTIONS.md` covers B01, B02, B05, B06, the different-family held-out split, B12 and B13: what to provide, exact commands, dependencies and acceptance criteria.
+- **Local checks** (Windows 11, rustc 1.100.1, Python 3.14.5):
+  - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, `cargo test --workspace --locked` (189 passed, 0 failed), `cargo audit --deny warnings` (clean), `python scripts/check-source.py`, `python scripts/evidence_map.py --check --strict` (0 stale), and `python -m unittest discover -s tests/release` (119 tests, OK) all passed.
+  - `fuzz/` cannot build on Windows (`libfuzzer-sys` build script); the soak is the only compile of the fuzz targets.
+- **Not verified / remains:**
+  - Restore and clarification have only same-family (Claude) review; **B06 is open**.
+  - The `schedule-hi` held-out split is still Claude-authored and provisional.
+  - No live OpenRouter receipt (B01).
+  - No physical-device run; emulator results are correctness evidence only.
+  - Open product question: MASTER_PLAN's "0 sensitive memories in exports/restores" versus export including memories flagged sensitive. Restore preserves the flag and does not drop such memories.
+  - PR #7 is not merged; it needs the owner's go-ahead.

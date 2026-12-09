@@ -14,7 +14,7 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "c3ed8a2d92efc9a348af34b01a68b728a0c4e95f5a42088cf11dc58b53ef1aca"
+      "covered_digest": "846918e035ee2e402284737ed3b1ff8269e99b76965f46c745c3930ec6475e19"
     },
     {
       "id": "android-app-ci",

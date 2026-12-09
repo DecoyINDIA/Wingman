@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI; the 2026-12-09 context-aware leftover classifier (ws/clarify: content vs scheduling ambiguity) also passed cargo fmt --check, cargo clippy --workspace --all-targets --locked -D warnings and cargo test --workspace --locked on the Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,7 +14,7 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "510bf3b6df3c75a269e0e222bc7588f9bb6b5bc3e63cb0cc63085c2826af172d"
+      "covered_digest": "16f9ef976255373f3d5791a0fb02b96f81014aec84437e6446395fced9420d37"
     },
     {
       "id": "android-app-ci",

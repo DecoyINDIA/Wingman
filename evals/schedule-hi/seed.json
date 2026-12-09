@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (332 unambiguous + 224 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (395 unambiguous + 272 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -1552,14 +1552,21 @@
     {
       "id": "wk-21",
       "language": "english",
-      "category": "ambiguous_date",
+      "category": "weekly",
       "utterance": "every Friday at 5:30 PM send weekly update",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "clarify",
-        "reason": "ambiguous_date"
-      }
+        "status": "parsed",
+        "title": "send weekly update",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 5,
+          "hour": 17,
+          "minute": 30
+        }
+      },
+      "note": "flipped clarify->parsed: weekly is content next to a parsed weekly recurrence"
     },
     {
       "id": "wk-22",
@@ -1968,14 +1975,21 @@
     {
       "id": "mon-21",
       "language": "english",
-      "category": "ambiguous_date",
+      "category": "monthly_on_day",
       "utterance": "every month on 31 at 6 PM close monthly ledger",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "clarify",
-        "reason": "ambiguous_date"
-      }
+        "status": "parsed",
+        "title": "close monthly ledger",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 31,
+          "hour": 18,
+          "minute": 0
+        }
+      },
+      "note": "flipped clarify->parsed: monthly is content next to a parsed monthly recurrence"
     },
     {
       "id": "mon-22",
@@ -8048,14 +8062,19 @@
     {
       "id": "spell-04",
       "language": "english",
-      "category": "ambiguous_date",
+      "category": "relative_day_once",
       "utterance": "kal 9 AM first call",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "clarify",
-        "reason": "ambiguous_date"
-      }
+        "status": "parsed",
+        "title": "first call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      },
+      "note": "flipped clarify->parsed: first is an ordinal adjective with no date context"
     },
     {
       "id": "spell-05",
@@ -8355,6 +8374,1702 @@
           "kind": "once",
           "local_datetime": "2026-12-20T09:00:00"
         }
+      }
+    },
+    {
+      "id": "cnt-en-01",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM room 302 meeting",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "room number after a content noun",
+      "expected": {
+        "status": "parsed",
+        "title": "room 302 meeting",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-02",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 6 PM pay 500 rs to landlord",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "amount followed by a currency word",
+      "expected": {
+        "status": "parsed",
+        "title": "pay 500 rs to landlord",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-03",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM claim 50% discount",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "percent token",
+      "expected": {
+        "status": "parsed",
+        "title": "claim 50% discount",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-04",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM call 9876543210",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "10-digit phone number",
+      "expected": {
+        "status": "parsed",
+        "title": "call 9876543210",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-05",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM prepare Q3 report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "mixed alphanumeric product/quarter code",
+      "expected": {
+        "status": "parsed",
+        "title": "prepare Q3 report",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-06",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 6 PM buy 2 kg rice",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with unit",
+      "expected": {
+        "status": "parsed",
+        "title": "buy 2 kg rice",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-07",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM first aid kit check",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "ordinal word as content",
+      "expected": {
+        "status": "parsed",
+        "title": "first aid kit check",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-08",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "morning walk tomorrow at 7 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "day-part consistent with 7 AM",
+      "expected": {
+        "status": "parsed",
+        "title": "morning walk",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T07:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-09",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "every Monday at 10 AM send weekly update",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "frequency adjective is content once a recurrence parsed",
+      "expected": {
+        "status": "parsed",
+        "title": "send weekly update",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-en-10",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "every day at 9 AM daily standup notes",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "daily adjective content next to parsed daily recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "daily standup notes",
+        "trigger": {
+          "kind": "daily",
+          "hour": 9,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-en-11",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "evening prayer tomorrow at 8 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "evening window includes 20:00",
+      "expected": {
+        "status": "parsed",
+        "title": "evening prayer",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T20:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-12",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "night medicine tomorrow at 9 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "night window 19-23",
+      "expected": {
+        "status": "parsed",
+        "title": "night medicine",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T21:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-13",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "afternoon nap tomorrow at 2 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "afternoon window 12-16",
+      "expected": {
+        "status": "parsed",
+        "title": "afternoon nap",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-14",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 9 AM Rs 1500 rent",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "amount after a currency marker, HHMM-shaped but not after 'at'",
+      "expected": {
+        "status": "parsed",
+        "title": "Rs 1500 rent",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-15",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM ₹500 recharge",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "rupee-prefixed amount",
+      "expected": {
+        "status": "parsed",
+        "title": "₹500 recharge",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-16",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM flat 12 maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "unit number after flat",
+      "expected": {
+        "status": "parsed",
+        "title": "flat 12 maintenance",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-17",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM install v2 update",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "version code",
+      "expected": {
+        "status": "parsed",
+        "title": "install v2 update",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-18",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM buy 4k monitor",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "digit+letter product spec",
+      "expected": {
+        "status": "parsed",
+        "title": "buy 4k monitor",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-19",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM covid19 test report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "word+digits name",
+      "expected": {
+        "status": "parsed",
+        "title": "covid19 test report",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-20",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM check 3 pcs delivery",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with pcs",
+      "expected": {
+        "status": "parsed",
+        "title": "check 3 pcs delivery",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-21",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM book 4 people table",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with people",
+      "expected": {
+        "status": "parsed",
+        "title": "book 4 people table",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-22",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM take 2 tablets",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with tablets",
+      "expected": {
+        "status": "parsed",
+        "title": "take 2 tablets",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-23",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 6 PM second hand car check",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "second as ordinal adjective, no date context",
+      "expected": {
+        "status": "parsed",
+        "title": "second hand car check",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-24",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM third party audit",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "third as ordinal adjective",
+      "expected": {
+        "status": "parsed",
+        "title": "third party audit",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-25",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow at 5 PM meet on the first floor",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "the first + content noun floor",
+      "expected": {
+        "status": "parsed",
+        "title": "meet on the first floor",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-26",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "weekly update every Monday at 10 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "frequency adjective before the recurrence phrase",
+      "expected": {
+        "status": "parsed",
+        "title": "weekly update",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-en-27",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "monthly report every Monday at 10 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "monthly adjective must not hide the later weekly recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "monthly report",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-en-28",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM order 4521 status",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "identifier after order",
+      "expected": {
+        "status": "parsed",
+        "title": "order 4521 status",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-29",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM pay 1200 rupees",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "currency word",
+      "expected": {
+        "status": "parsed",
+        "title": "pay 1200 rupees",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-en-30",
+      "language": "english",
+      "category": "leftover_content",
+      "utterance": "tomorrow 9 AM buy 3x notebooks",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "digit+x quantity",
+      "expected": {
+        "status": "parsed",
+        "title": "buy 3x notebooks",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-01",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal shaam 6 baje room 302 mein meeting",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "room number",
+      "expected": {
+        "status": "parsed",
+        "title": "room 302 mein meeting",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-02",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 8 baje 500 rs dena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "amount with rs",
+      "expected": {
+        "status": "parsed",
+        "title": "500 rs dena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-03",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 9 baje 2 kg chawal lana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with kg",
+      "expected": {
+        "status": "parsed",
+        "title": "2 kg chawal lana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-04",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 9 baje 9876543210 pe call karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "phone number",
+      "expected": {
+        "status": "parsed",
+        "title": "9876543210 pe call karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-05",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "subah ki walk kal subah 7 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "day-part word in title consistent with hour",
+      "expected": {
+        "status": "parsed",
+        "title": "subah ki walk",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T07:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-06",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "shaam ki chai kal shaam 6 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "evening day-part content",
+      "expected": {
+        "status": "parsed",
+        "title": "shaam ki chai",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-07",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "raat ki dawai kal raat 9 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "night day-part content",
+      "expected": {
+        "status": "parsed",
+        "title": "raat ki dawai",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T21:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-08",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 8 baje pehli baar doctor se milna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "Hindi ordinal + baar is content",
+      "expected": {
+        "status": "parsed",
+        "title": "pehli baar doctor se milna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-09",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "har somvaar subah 10 baje weekly report bhejna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "weekly adjective with parsed weekly recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "weekly report bhejna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-10",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "har roz subah 9 baje dainik jagran padhna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "dainik is a newspaper name next to a parsed recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "dainik jagran padhna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 9,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-11",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 9 baje Q3 report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quarter code",
+      "expected": {
+        "status": "parsed",
+        "title": "Q3 report",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-12",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal shaam 5 baje 50% discount wali dukaan",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "percent token",
+      "expected": {
+        "status": "parsed",
+        "title": "50% discount wali dukaan",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-13",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal 5 baje shaam teesri manzil pe jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "Hindi ordinal adjective without date context",
+      "expected": {
+        "status": "parsed",
+        "title": "teesri manzil pe jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-14",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 8 baje doosri gali mein dukaan",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "Hindi ordinal adjective without date context",
+      "expected": {
+        "status": "parsed",
+        "title": "doosri gali mein dukaan",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-15",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "kal subah 9 baje Rs 250 ka recharge",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "amount after Rs",
+      "expected": {
+        "status": "parsed",
+        "title": "Rs 250 ka recharge",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-16",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "tmw 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "tmw is tomorrow",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-17",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "tmrow 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "tmrow is tomorrow",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-hi-18",
+      "language": "hinglish",
+      "category": "leftover_content",
+      "utterance": "parsun 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "parsun is the day after tomorrow",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-01",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 8 बजे कमरा 302 में मीटिंग",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "कमरा + room number",
+      "expected": {
+        "status": "parsed",
+        "title": "कमरा 302 में मीटिंग",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-02",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 9 बजे 500 रुपये देना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "amount with रुपये",
+      "expected": {
+        "status": "parsed",
+        "title": "500 रुपये देना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-03",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल शाम 6 बजे 2 किलो चावल लाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quantity with किलो",
+      "expected": {
+        "status": "parsed",
+        "title": "2 किलो चावल लाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-04",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 9 बजे 9876543210 पर कॉल करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "phone number",
+      "expected": {
+        "status": "parsed",
+        "title": "9876543210 पर कॉल करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-05",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "सुबह की सैर कल सुबह 7 बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "day-part content consistent with hour",
+      "expected": {
+        "status": "parsed",
+        "title": "सुबह की सैर",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T07:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-06",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "रात की दवाई कल रात 9 बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "night day-part content",
+      "expected": {
+        "status": "parsed",
+        "title": "रात की दवाई",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T21:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-07",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 9 बजे 50% छूट वाली दुकान",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "percent token",
+      "expected": {
+        "status": "parsed",
+        "title": "50% छूट वाली दुकान",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-08",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 9 बजे पहली बार डॉक्टर से मिलना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "Hindi ordinal + बार content",
+      "expected": {
+        "status": "parsed",
+        "title": "पहली बार डॉक्टर से मिलना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-09",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "हर रोज सुबह 7 बजे दैनिक जागरण पढ़ना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "दैनिक newspaper name next to parsed recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "दैनिक जागरण पढ़ना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 7,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-10",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "हर सोमवार सुबह 10 बजे साप्ताहिक रिपोर्ट भेजना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "साप्ताहिक adjective with parsed weekly recurrence",
+      "expected": {
+        "status": "parsed",
+        "title": "साप्ताहिक रिपोर्ट भेजना",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-11",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "दोपहर का खाना कल दोपहर 2 बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "afternoon day-part content",
+      "expected": {
+        "status": "parsed",
+        "title": "दोपहर का खाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "cnt-dv-12",
+      "language": "hindi",
+      "category": "leftover_content",
+      "utterance": "कल सुबह 9 बजे Q3 रिपोर्ट",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quarter code",
+      "expected": {
+        "status": "parsed",
+        "title": "Q3 रिपोर्ट",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "amb2-en-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "weekly report at 5pm",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "frequency adjective without a parsed recurrence may mean repeat",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM quarterly review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quarterly without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-03",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "night walk tomorrow at 7 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "night conflicts with 7 AM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-04",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "morning walk tomorrow at 7 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "morning conflicts with 7 PM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-05",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "evening class tomorrow at 5 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "evening conflicts with 5 AM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-06",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM half past five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "half past five is a second clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-07",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM quarter past five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quarter past five is a second clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call on the first",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "the first is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM first of the month",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "first of is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-10",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "9 AM call first monday",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "first monday is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-11",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM fortnightly review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "fortnightly without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-12",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call fortnight",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "fortnight is a time span",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-13",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM annual report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "annual without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-14",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM meet on 12",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "bare day number after on",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-15",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM call at 930",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "HHMM after at is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-16",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM call 2 hours",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "hour offset left in title",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-17",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call 3 days",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "day offset left in title",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-18",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM check 2026 plan",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "year-like number",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-19",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM meet 2nd floor",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "digit ordinal stays temporal",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-20",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 12/05",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "slash date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-21",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM 25dec call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "joined day+month",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-22",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM call 10:30",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "clock token",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-23",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM call 5 o'clock",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "o'clock token",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-24",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday at 9 AM send report monthly",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "adjective with no noun after it",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-en-25",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tomorrow 9 AM quarter to six",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "quarter to six is a second clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-en-26",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call Q3 twenty-fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "high ordinal always date-like",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-01",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "raat ki dawai kal subah 8 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "night word conflicts with 8 AM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-02",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "subah ki chai kal shaam 6 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "morning word conflicts with 6 PM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-03",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal subah 9 baje saade paanch",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "saade paanch is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-04",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM paune chaar",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "paune chaar is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-05",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM sava paanch",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "sava paanch is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-06",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM dedh baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "dedh baje is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-hi-07",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pehli ko call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "pehli ko is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-08",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM paanchvi ko call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "paanchvi ko is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-09",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM dainik report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "dainik without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM masik hisab",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "masik without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-11",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM saptahik report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "saptahik without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-12",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kaal 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "kaal may be kal or the word time; do not guess",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-13",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM parsun call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "second relative day",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-14",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pandrahvi ko call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "pandrahvi is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-hi-15",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "shaam ki chai kal subah 7 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "evening word conflicts with 7 AM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-dv-01",
+      "language": "hindi",
+      "category": "ambiguous_time",
+      "utterance": "रात की दवाई कल सुबह 8 बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "रात conflicts with 8 AM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-dv-02",
+      "language": "hindi",
+      "category": "ambiguous_time",
+      "utterance": "सुबह की सैर कल शाम 6 बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "सुबह conflicts with 6 PM",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-dv-03",
+      "language": "hindi",
+      "category": "ambiguous_time",
+      "utterance": "कल सुबह 9 बजे साढ़े पांच",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "साढ़े पांच is a second time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "amb2-dv-04",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM पहली को कॉल",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "पहली को is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-05",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM पांचवीं को कॉल",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "पांचवीं को is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-06",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM दूसरी तारीख को कॉल",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "दूसरी तारीख is a date",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-07",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM साप्ताहिक रिपोर्ट",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "साप्ताहिक without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-08",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM मासिक बैठक",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "मासिक without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-09",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM दैनिक रिपोर्ट",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "दैनिक without recurrence",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb2-dv-10",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "कल 9 AM पखवाड़ा रिपोर्ट",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "fortnight word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     }
   ]

@@ -407,6 +407,43 @@ fn eval_schedule_hi_heldout_provisional_meets_accuracy_and_clarification_bars() 
     evaluate_split(raw, "heldout", 60, 20);
 }
 
+/// Independent held-out split written by a different model family than the grammar
+/// author (PRODUCTION_RELEASE_PLAN Phase 2, docs/launch/independent-review/HELDOUT_EVAL_KIT.md).
+/// The owner supplies `heldout_independent.json`; until then this test only reports that the
+/// requirement is not met. When present it must carry provenance and meet the same bars.
+#[test]
+fn eval_schedule_hi_independent_heldout_when_present() {
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../evals/schedule-hi/heldout_independent.json");
+    let Ok(raw) = std::fs::read_to_string(&path) else {
+        eprintln!(
+            "heldout_independent.json not provided: the different-model-family held-out requirement is NOT met"
+        );
+        return;
+    };
+    let meta: serde_json::Value =
+        serde_json::from_str(&raw).expect("valid heldout_independent.json");
+    assert_eq!(meta["split"], "heldout_independent");
+    assert_eq!(meta["provisional"], false);
+    let family = meta["authored_by_model_family"]
+        .as_str()
+        .expect("authored_by_model_family is required")
+        .to_lowercase();
+    assert!(
+        !family.trim().is_empty() && !family.contains("claude") && !family.contains("anthropic"),
+        "the independent split must come from a different model family than Claude"
+    );
+    for key in ["author", "authored_on", "seed_not_consulted"] {
+        assert!(
+            meta[key].as_str().is_some_and(|v| !v.trim().is_empty())
+                || meta[key].as_bool() == Some(true),
+            "provenance field {key} is required"
+        );
+    }
+    assert_eq!(meta["seed_not_consulted"], true);
+    evaluate_split(&raw, "heldout_independent", 60, 20);
+}
+
 #[test]
 fn monthly_on_day_clamps_month_ends_including_leap_years() {
     let tz = "Asia/Kolkata";

@@ -115,10 +115,15 @@ pub fn normalize_blocked_reason(reason: Option<&str>) -> Option<&'static str> {
     })
 }
 
+/// Task title/instruction limits shared by `save_task` and restore-from-export.
+pub(crate) fn validate_task_text(title: &str, instructions: &str) -> Result<()> {
+    text_valid(title, 256, "Task title")?;
+    text_valid(instructions, 4096, "Task instructions")
+}
+
 impl Engine {
     pub fn save_task(&mut self, proposal: TaskProposal) -> Result<Task> {
-        text_valid(&proposal.title, 256, "Task title")?;
-        text_valid(&proposal.instructions, 4096, "Task instructions")?;
+        validate_task_text(&proposal.title, &proposal.instructions)?;
         if !matches!(proposal.action.as_str(), "reminder" | "brief")
             || proposal.execution_authority != "device"
         {

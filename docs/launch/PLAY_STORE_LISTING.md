@@ -46,8 +46,8 @@ YOUR PRIVACY ON YOUR PHONE
 IMPORTANT LIMITATIONS & CAVEATS (L1 LAUNCH)
 • 18+ only: Wingman 1.0 is strictly for adults aged 18 and above under India’s DPDP rules.
 • Reminder delivery depends on your phone: Android exact-alarm permissions and phone-maker battery/autostart restrictions can delay or stop background reminders. Reminders never fire when your phone is switched off. Use the in-app Reminder health screen to adjust settings for your device.
-• Local-only storage (pre-U3): L1 stores your database locally without automatic cloud backup or SQLCipher database encryption (planned for update U3). Losing, resetting, or uninstalling your phone will erase unexported local data. Use Settings -> Export my data to keep a manual JSON copy.
-• Coming in monthly updates (U1–U5) & R3: On-device AI model & voice (U1), conversation search/incognito/spaces (U2), encrypted database & automatic backup (U3), restoring from an export file (U3), tools/outputs/skills (U4), proactivity & images (U5), and optional cloud sync while the phone is off (R3). The complete 1.0 feature set arrives with U5; cloud sync stays planned for R3.
+• Local-only storage (pre-U3): L1 stores your database locally without automatic cloud backup or SQLCipher database encryption (planned for update U3). Losing, resetting, or uninstalling your phone will erase unexported local data. Use Settings -> Export my data to keep a manual JSON copy, and Settings -> Restore from export to bring it back.
+• Coming in monthly updates (U1–U5) & R3: On-device AI model & voice (U1), conversation search/incognito/spaces (U2), encrypted database & automatic backup (U3), tools/outputs/skills (U4), proactivity & images (U5), and optional cloud sync while the phone is off (R3). The complete 1.0 feature set arrives with U5; cloud sync stays planned for R3.
 • Speed and battery use are so far tested only on emulators (and cloud test phones where available), not measured on real budget phones. Real-phone measurements are planned by U5.
 • Provided "as is" without warranties; do not rely on reminders or scam checks as your sole safeguard for critical financial, legal, or medical obligations.
 ```
@@ -91,8 +91,8 @@ Wingman भारत में वयस्कों (18+) के लिए ए�
 महत्वपूर्ण सीमाएँ और चेतावनियाँ (L1 रिलीज़)
 • केवल 18+ वयस्कों के लिए: भारत के DPDP नियमों के अनुसार Wingman 1.0 केवल 18 वर्ष या अधिक उम्र के उपयोगकर्ताओं के लिए है।
 • रिमाइंडर डिलीवरी फ़ोन की सेटिंग्स पर निर्भर है: Android की सटीक अलार्म अनुमति और फ़ोन निर्माता की बैटरी/ऑटोस्टार्ट पाबंदियाँ रिमाइंडर में देरी कर सकती हैं या उन्हें रोक सकती हैं। फ़ोन बंद होने पर रिमाइंडर कभी नहीं चलते। अपने फ़ोन की स्थिति देखने के लिए 'रिमाइंडर स्वास्थ्य' पृष्ठ देखें।
-• केवल स्थानीय स्टोरेज (U3 से पहले): L1 में डेटा बिना स्वचालित क्लाउड बैकअप और बिना SQLCipher डेटाबेस एन्क्रिप्शन के फ़ोन में सहेजा जाता है (यह सुविधा अपडेट U3 में आएगी)। फ़ोन खोने, रीसेट होने या ऐप हटाने पर बिना निर्यात किया डेटा मिट जाएगा। बैकअप कॉपी रखने के लिए सेटिंग्स -> मेरा डेटा निर्यात करें उपयोग करें।
-• आगामी मासिक अपडेट (U1–U5) और R3: ऑन-डिवाइस AI और वॉइस (U1), बातचीत खोज/इन्कॉग्निटो/स्पेसेस (U2), एन्क्रिप्टेड डेटाबेस और स्वचालित बैकअप (U3), निर्यात फ़ाइल से डेटा वापस लाना (U3), टूल्स/आउटपुट/स्किल्स (U4), सक्रिय सुझाव और इमेज (U5), और फ़ोन बंद होने पर वैकल्पिक क्लाउड सिंक (R3)। पूरा 1.0 फ़ीचर सेट U5 के साथ आएगा; क्लाउड सुविधाएँ R3 के लिए तय हैं।
+• केवल स्थानीय स्टोरेज (U3 से पहले): L1 में डेटा बिना स्वचालित क्लाउड बैकअप और बिना SQLCipher डेटाबेस एन्क्रिप्शन के फ़ोन में सहेजा जाता है (यह सुविधा अपडेट U3 में आएगी)। फ़ोन खोने, रीसेट होने या ऐप हटाने पर बिना निर्यात किया डेटा मिट जाएगा। बैकअप कॉपी रखने के लिए सेटिंग्स -> मेरा डेटा निर्यात करें उपयोग करें, और उसे वापस लाने के लिए सेटिंग्स -> निर्यात से वापस लाएँ।
+• आगामी मासिक अपडेट (U1–U5) और R3: ऑन-डिवाइस AI और वॉइस (U1), बातचीत खोज/इन्कॉग्निटो/स्पेसेस (U2), एन्क्रिप्टेड डेटाबेस और स्वचालित बैकअप (U3), टूल्स/आउटपुट/स्किल्स (U4), सक्रिय सुझाव और इमेज (U5), और फ़ोन बंद होने पर वैकल्पिक क्लाउड सिंक (R3)। पूरा 1.0 फ़ीचर सेट U5 के साथ आएगा; क्लाउड सुविधाएँ R3 के लिए तय हैं।
 • गति और बैटरी खपत अभी केवल एमुलेटर (और जहाँ उपलब्ध हो, क्लाउड टेस्ट फ़ोन) पर जाँची गई है, असली बजट फ़ोनों पर मापी नहीं गई। असली फ़ोन पर माप U5 तक तय हैं।
 • यह ऐप बिना किसी वारंटी के उपलब्ध है; महत्वपूर्ण वित्तीय, कानूनी या चिकित्सकीय कार्यों के लिए केवल रिमाइंडर या घोटाला जाँच पर निर्भर न रहें।
 ```
@@ -108,7 +108,7 @@ The store copy above and the in-app known-limitations dialog disclose every L1 d
 | G2, S06: on-device AI and switching one companion between two AI routes | U1 | D32 | known_limitations_item_ondevice |
 | G3 (voice part): voice | U1 | D32 | known_limitations_item_voice |
 | G3: past-conversation search, incognito mode, spaces | U2 | D32 | known_limitations_item_spaces |
-| G4, S19 (restore part): memory suggestions, restoring from an export file, SQLCipher encryption, encrypted automatic backup | U3 | D32 | known_limitations_item_encryption |
+| G4: memory suggestions, SQLCipher encryption, encrypted automatic backup | U3 | D32 | known_limitations_item_encryption |
 | G5: multi-step tasks, tools, outputs, skills | U4 | D32 | known_limitations_item_tools_proactivity |
 | G7, G8, G9, S07: proactive nudges, calendar and email-draft tools, image input | U5 | D32 | known_limitations_item_tools_proactivity |
 | S21, S22: speed and battery on real phones (today measured only on emulators) | U5 | D28 | known_limitations_item_device_testing |

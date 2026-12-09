@@ -56,7 +56,7 @@ Android background scheduling is approximate. Battery restrictions, unavailable 
 
 ## Export, disconnect and erase
 
-Use **Settings → Export my data** to choose a destination with Android's document picker. The JSON contains private companion/history/memory/task data and excludes API keys. Keep it somewhere you control. Export allows at most 100,000 combined memory, message, conversation, task, activity and run records. Tombstones are additional. Each exported record section has a 32 MiB source-body limit; exceeding a bound produces an error. Automated import and restore are not available.
+Use **Settings → Export my data** to choose a destination with Android's document picker. The JSON contains private companion/history/memory/task data and excludes API keys. Keep it somewhere you control. Export allows at most 100,000 combined memory, message, conversation, task, activity and run records. Tombstones are additional. Each exported record section has a 32 MiB source-body limit, and the whole export must stay under 30 MiB so that restore can always read it back; exceeding a bound produces an error at export time rather than a file that cannot be restored. To bring data back, use **Settings → Restore from export** and choose a Wingman export file (up to 32 MiB). Wingman shows what would be added, skipped or removed before anything changes, and only applies it when you confirm. Restore merges into the data already on the phone: a memory is replaced only by a copy with a higher version that is not an older edit, an expired newer copy retires the older live one, and messages are only added to conversations that are new to the phone. The "also restore companion and settings" box is off by default; a file never switches remote AI on or turns off keep-sensitive-local or prefer-on-device. It does not restore API keys, notifications or daily-brief schedules (the brief is re-created from your settings).
 
 Disconnecting a provider removes the saved credential from this app. It does not revoke the key at the provider; use the provider's account controls for revocation. To erase all local Wingman app data, use Android's app storage controls. This also removes local history and reminders. Previously exported files and provider-held copies remain separate.
 
@@ -70,7 +70,7 @@ Disconnecting a provider removes the saved credential from this app. It does not
 | Network or interrupted response | Keep the partial response; retry deliberately. The provider may already have processed the request. |
 | Saved key cannot be unlocked | Reset/reconnect the saved connection. Identity and memories are stored separately. |
 | Reminder completed but no alert | Check Activity, notification permission, quiet hours, daily limit and Android battery restrictions. |
-| Export limit reached | Preserve the existing app data; streaming export/restore is not yet implemented. |
+| Export limit reached | Preserve the existing app data; streaming export is not yet implemented. |
 
 When reporting a defect, include the app version, Android version, reproducible steps and a redacted error. Do not include API keys, personal exports, unredacted provider responses or unrelated personal data. [Maintenance and investigation procedures](SOP.md) cover developer diagnostics.
 

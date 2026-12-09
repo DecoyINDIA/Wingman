@@ -46,4 +46,16 @@ class KnownLimitationsDialogTest {
             }
         }
     }
+
+    @Test fun restoreShipsAtL1SoTheEncryptionEntryNoLongerDefersIt() {
+        for ((dir, term) in listOf("values" to "restoring from an export", "values-hi" to "निर्यात फ़ाइल से डेटा वापस")) {
+            val xml = find(
+                "src/main/res/$dir/strings.xml",
+                "apps/android/app/src/main/res/$dir/strings.xml",
+            ).readText()
+            val entry = Regex("<string name=\"known_limitations_item_encryption\">([^<]+)</string>").find(xml)!!.groupValues[1]
+            assertTrue("$dir encryption entry must not defer restore", !entry.contains(term))
+            assertTrue("$dir encryption entry must still name SQLCipher", entry.contains("SQLCipher"))
+        }
+    }
 }

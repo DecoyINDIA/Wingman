@@ -8,10 +8,10 @@ import xml.etree.ElementTree as ET
 from release_fixtures import COMMIT, ROOT, TAG, accepted_table, contract, make_record, real_table
 
 NEVER = {"G0", "G1", "G10", "S01", "S02", "S03", "S04", "S05", "S08", "S09", "S12", "S13", "S14", "S15",
-         "S18", "S20", "S23"}
+         "S18", "S19", "S20", "S23"}
 L1_EXPECTED = {("G2", None), ("G3", None), ("G4", None), ("G5", None), ("G6", None), ("G7", None), ("G8", None),
                ("G9", None), ("G11", None), ("S06", None), ("S07", None), ("S10", None), ("S11", None),
-               ("S16", "cloud"), ("S17", "cloud"), ("S19", "restore"), ("S21", None), ("S22", None)}
+               ("S16", "cloud"), ("S17", "cloud"), ("S21", None), ("S22", None)}
 
 # Explicit spec: exact evidence for EVERY never-deferrable item (not derived from the JSON).
 NEVER_EVIDENCE = {
@@ -102,7 +102,7 @@ class ScopeTableTests(unittest.TestCase):
     def test_golden_l1_allowances(self):
         table = real_table()
         self.assertEqual(allowance_items(table, "L1"), L1_EXPECTED)
-        self.assertEqual(len(L1_EXPECTED), 18)
+        self.assertEqual(len(L1_EXPECTED), 17)
 
     def test_golden_r3_targets_and_cloud_decision(self):
         table = real_table()

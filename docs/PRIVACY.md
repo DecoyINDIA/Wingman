@@ -27,7 +27,7 @@ Users can inspect, correct, search, pin and delete structured memories. Logical 
 
 Disconnecting a provider removes its stored app credential and stops the current response. Provider-side revocation remains an account action. Android's clear-app-data controls remove the local application data. Saved exports, files held by other document providers and previously transmitted provider data are separate copies. There is no remote Wingman account or synchronized replica to delete in the Android development build.
 
-Export includes private data in readable JSON and has documented size bounds. Restore and encrypted export are not implemented. Do not treat an untested export as a complete backup/recovery system.
+Export includes private data in readable JSON and has documented size bounds. Restore from an export file is local only and merges into existing data; encrypted export is not implemented. Do not treat an untested export as a complete backup/recovery system.
 
 ## Optional self-hosted reminder service
 

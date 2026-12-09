@@ -164,7 +164,7 @@ class RestoreControllerTest {
         assertEquals("/cache/two.json", r.controller.ui.value.pendingRestore!!.path)
     }
 
-    private fun failingPreview(code: String): Pair<String?, List<String>> = runBlocking<Unit> {
+    private fun failingPreview(code: String): Pair<String?, List<String>> = runBlocking {
         val gw = Gateway().apply { previewFailure = WingmanException(code, "engine said no") }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.previewRestore { "/cache/bad.json" }?.join()

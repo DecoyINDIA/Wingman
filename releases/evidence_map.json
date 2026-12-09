@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI; the S19 restore module (crates/wingman-core/src/restore.rs, export size cap, FFI) and its review fixes passed cargo fmt, clippy -D warnings and cargo test --workspace --locked on the Windows host, pending CI and independent review.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,17 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "d4f21aba5d5903c7a82b2fef91f400667b24b559ef9db6bd70802b95d634340e"
+      "covered_digest": "bef05550ca385f6a44512ad9883a71e00ef294520680472ac964bbb120f6dce9"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI; the later D35 edits (known-limitations device-testing string and the release-channel version-name check in build.gradle.kts) were NOT rebuilt locally because Gradle dependency verification fails on this Windows host, so they await CI; the 2026-12-09 Reminder health row layout fix (status label no longer squeezed to zero width) and the scoped instrumented-test selectors are likewise uncompiled locally and await CI.",
+      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI; the later D35 edits (known-limitations device-testing string and the release-channel version-name check in build.gradle.kts) were NOT rebuilt locally because Gradle dependency verification fails on this Windows host, so they await CI; the 2026-12-09 Reminder health row layout fix (status label no longer squeezed to zero width) and the scoped instrumented-test selectors are likewise uncompiled locally and await CI; the S19 restore UI (Settings dialog, WingmanController/WingmanViewModel restore flow, Models, strings, compact export) and its JVM/instrumentation tests were also NOT compiled or run locally (no Kotlin toolchain or Gradle run on this host) and await CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "65ec45a651c5561ea9effb87be82dc8fe378f8c90baf28b4aa82a7e156ba564c"
+      "covered_digest": "80b1e49065dda7eb792c11999b3cb6fef065558ab89f695066c9c62a18ff04de"
     },
     {
       "id": "g1-foundation",

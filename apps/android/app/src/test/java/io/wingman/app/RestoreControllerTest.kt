@@ -2,8 +2,10 @@ package io.wingman.app
 
 import io.wingman.app.core.*
 import io.wingman.app.security.ProviderConnection
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -35,6 +37,7 @@ class RestoreControllerTest {
         var previewDigest = "abc123"
         val calls = mutableListOf<String>()
         var restoredMemories = listOf<Memory>()
+        var restoreGate: CompletableDeferred<Unit>? = null
 
         override suspend fun restorePreview(importPath: String, replaceProfile: Boolean): RestorePreview {
             calls += "preview:$importPath:$replaceProfile"
@@ -47,6 +50,7 @@ class RestoreControllerTest {
         }
         override suspend fun restore(importPath: String, replaceProfile: Boolean, digest: String): RestoreReport {
             calls += "restore:$importPath:$replaceProfile:$digest"
+            restoreGate?.await()
             restoreFailure?.let { throw it }
             return RestoreReport.from(JSONObject("""{"applied_at":9,"memories":{"add":3},"conversations":{"add":1},"tasks":{"add":2}}"""))
         }
@@ -174,6 +178,7 @@ class RestoreControllerTest {
             "invalid_input" to "doesn’t look like a Wingman export",
             "data_error" to "doesn’t look like a Wingman export",
             "resource_limit" to "too large",
+            "permission_denied" to "doesn’t look like a Wingman export",
             "conflict" to "changed after you previewed"
         )
         for ((code, fragment) in expected) {
@@ -218,5 +223,47 @@ class RestoreControllerTest {
         r.controller.previewRestore { "/cache/a.json" }?.join()
         assertEquals("Disk is full.", r.controller.ui.value.error)
         assertEquals(listOf("/cache/a.json"), r.deleted)
+    }
+
+    @Test fun replacementsAreReportedSeparatelyAndNeverCountedAsAdditions() {
+        val c = counts("""{"memories":{"add":2,"replace":3,"skip_existing":1}}""")
+        assertEquals(2L, c.summary.addedMemories)
+        assertEquals(3L, c.summary.replacedMemories)
+    }
+
+    @Test fun cancelIsIgnoredWhileRestoreRunsAndTempFileSurvivesUntilItFinishes() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val r = rig(CoroutineScope(coroutineContext), Gateway().apply { restoreGate = gate })
+        r.controller.previewRestore { "/cache/a.json" }?.join()
+        val job = r.controller.confirmRestore(false)
+        yield()
+        assertTrue(r.controller.ui.value.busy)
+        r.controller.cancelRestore()
+        assertNotNull("dialog state must survive a dismiss while busy", r.controller.ui.value.pendingRestore)
+        assertTrue(r.deleted.isEmpty())
+        gate.complete(Unit)
+        job?.join()
+        assertEquals(listOf("/cache/a.json"), r.deleted)
+        assertNull(r.controller.ui.value.error)
+    }
+
+    @Test fun pickingAFileWhileBusyReportsInsteadOfDroppingItSilently() = runBlocking {
+        val gate = CompletableDeferred<Unit>()
+        val r = rig(CoroutineScope(coroutineContext), Gateway().apply { restoreGate = gate })
+        r.controller.previewRestore { "/cache/a.json" }?.join()
+        val job = r.controller.confirmRestore(false)
+        yield()
+        assertNull(r.controller.previewRestore { "/cache/b.json" })
+        assertTrue(r.controller.ui.value.error!!.contains("busy"))
+        gate.complete(Unit)
+        job?.join()
+    }
+
+    @Test fun releasingPendingRestoreDeletesTheTempCopy() = runBlocking {
+        val r = rig(CoroutineScope(coroutineContext))
+        r.controller.previewRestore { "/cache/a.json" }?.join()
+        r.controller.releasePendingRestore()
+        assertEquals(listOf("/cache/a.json"), r.deleted)
+        assertNull(r.controller.ui.value.pendingRestore)
     }
 }

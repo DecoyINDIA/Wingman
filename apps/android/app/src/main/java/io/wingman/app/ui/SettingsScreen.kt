@@ -485,10 +485,12 @@ import java.time.ZoneId
     onCancel: () -> Unit
 ) {
     val p = Wingman.palette
-    var restoreProfile by remember { mutableStateOf(true) }
+    // Off by default: replacing settings is the only part of a restore that overwrites local choices.
+    var restoreProfile by remember { mutableStateOf(false) }
     WingmanDialog(
         wingmanString(R.string.restore_dialog_title),
-        onCancel,
+        // Tapping outside or pressing Back must not discard the file while the restore is reading it.
+        { if (!busy) onCancel() },
         confirm = { QuietAction(wingmanString(R.string.restore_confirm), { onConfirm(restoreProfile) }, enabled = !busy, color = p.sageInk) },
         dismiss = { QuietAction(wingmanString(R.string.restore_cancel), onCancel, enabled = !busy) }
     ) {
@@ -501,6 +503,7 @@ import java.time.ZoneId
             @Composable fun line(res: Int, n: Long, always: Boolean = false) {
                 if (always || n > 0) Text(wingmanString(res, n), style = MaterialTheme.typography.bodyMedium, color = p.ink)
             }
+            line(R.string.restore_summary_replaced, summary.replacedMemories)
             line(R.string.restore_summary_present, summary.alreadyPresent, always = true)
             line(R.string.restore_summary_deleted, summary.skippedDeleted)
             line(R.string.restore_summary_expired, summary.skippedExpired)

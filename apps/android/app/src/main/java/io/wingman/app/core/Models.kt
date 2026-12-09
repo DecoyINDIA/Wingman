@@ -53,7 +53,9 @@ data class RestoreKindCounts(
 data class RestoreSummary(
     val addedMemories: Long, val addedConversations: Long, val addedReminders: Long,
     val alreadyPresent: Long, val skippedDeleted: Long, val skippedExpired: Long,
-    val pastOneTimePaused: Long, val removedByDeletion: Long, val unsupported: Long
+    val pastOneTimePaused: Long, val removedByDeletion: Long, val unsupported: Long,
+    /** Memories on this phone that the file replaces with its own newer copy. Not an addition. */
+    val replacedMemories: Long = 0
 )
 
 /** Counts parsed from either a restore preview or a restore report. */
@@ -65,7 +67,7 @@ data class RestoreCounts(
 ) {
     val summary: RestoreSummary
         get() = RestoreSummary(
-            addedMemories = memories.add + memories.replace,
+            addedMemories = memories.add,
             addedConversations = conversations.add + conversations.replace,
             addedReminders = tasks.add + tasks.replace,
             alreadyPresent = listOf(memories, conversations, tasks).sumOf { it.skipExisting + it.skipDuplicate },
@@ -73,7 +75,8 @@ data class RestoreCounts(
             skippedExpired = memories.skipExpired,
             pastOneTimePaused = pastOneTimePaused,
             removedByDeletion = deletedByTombstone,
-            unsupported = tasks.skipUnsupported + tombstones.skipUnsupported
+            unsupported = tasks.skipUnsupported + tombstones.skipUnsupported,
+            replacedMemories = memories.replace
         )
 
     companion object {

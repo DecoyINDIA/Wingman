@@ -548,7 +548,9 @@ fn local_newer_memory_version_is_kept_and_older_is_replaced() {
     assert_eq!(e.memory(&m.id).unwrap().content, "local text edited");
 
     let mut newer = minimal();
-    newer["memories"] = json!([memory_json(&m.id, "imported newer", 5)]);
+    let mut imported_newer = memory_json(&m.id, "imported newer", 5);
+    imported_newer["updated_at"] = json!(now() + 60);
+    newer["memories"] = json!([imported_newer]);
     let r = restore_ok(&mut e, &newer, &KEEP);
     assert_eq!(r.memories.replace, 1);
     let got = e.memory(&m.id).unwrap();
@@ -648,6 +650,222 @@ fn duplicate_fingerprint_is_skipped_and_tasks_never_burst() {
         assert!(task.next_run_at.is_none_or(|n| n > t), "{task:?}");
     }
     assert!(e.claim_due(t + 1).unwrap().is_none());
+}
+
+// ---- Review fixes -------------------------------------------------------------------------
+
+fn settings_without(keys: &[&str]) -> Value {
+    let mut v = serde_json::to_value(Settings::default()).unwrap();
+    for k in keys {
+        v.as_object_mut().unwrap().remove(*k);
+    }
+    v
+}
+
+#[test]
+fn old_export_without_newer_settings_keys_keeps_local_privacy_and_routing_settings() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let s = Settings {
+        keep_sensitive_local: true,
+        auto_fallback_on_limit: true,
+        prefer_on_device: true,
+        ..Settings::default()
+    };
+    e.save_settings(s).unwrap();
+    let mut v = minimal();
+    let mut st = settings_without(&[
+        "keep_sensitive_local",
+        "prefer_on_device",
+        "auto_fallback_on_limit",
+    ]);
+    st["remote_ai_enabled"] = json!(true);
+    st["quiet_end_hour"] = json!(9);
+    v["settings"] = st;
+    let r = restore_ok(&mut e, &v, &REPLACE);
+    assert_eq!(r.settings, "replace");
+    let got = e.settings().unwrap();
+    assert!(got.keep_sensitive_local, "privacy flag must survive");
+    assert!(got.auto_fallback_on_limit, "missing key keeps local value");
+    assert!(got.prefer_on_device);
+    assert!(!got.remote_ai_enabled, "a file cannot switch remote AI on");
+    assert_eq!(got.quiet_end_hour, 9, "present keys are still restored");
+}
+
+#[test]
+fn explicit_file_values_cannot_loosen_privacy_but_can_tighten_it() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let s = Settings {
+        keep_sensitive_local: true,
+        prefer_on_device: true,
+        ..Settings::default()
+    };
+    e.save_settings(s).unwrap();
+    let mut v = minimal();
+    v["settings"]["keep_sensitive_local"] = json!(false);
+    v["settings"]["prefer_on_device"] = json!(false);
+    restore_ok(&mut e, &v, &REPLACE);
+    let got = e.settings().unwrap();
+    assert!(got.keep_sensitive_local && got.prefer_on_device);
+
+    let mut fresh = Engine::open(":memory:").unwrap();
+    let mut v = minimal();
+    v["settings"]["keep_sensitive_local"] = json!(true);
+    restore_ok(&mut fresh, &v, &REPLACE);
+    assert!(fresh.settings().unwrap().keep_sensitive_local);
+}
+
+#[test]
+fn replacement_does_not_overwrite_a_later_local_edit_and_expiry_is_honoured() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let m = e.save_memory(memory_input("moved to Pune")).unwrap();
+    // Imported copy has a higher counter but an older edit time and different text.
+    let mut older_edit = memory_json(&m.id, "lives in Delhi", 3);
+    older_edit["updated_at"] = json!(m.updated_at - 1000);
+    let mut v = minimal();
+    v["memories"] = json!([older_edit]);
+    let r = restore_ok(&mut e, &v, &KEEP);
+    assert_eq!((r.memories.replace, r.memories.skip_existing), (0, 1));
+    assert_eq!(e.memory(&m.id).unwrap().content, "moved to Pune");
+
+    // A newer version that has expired retires the older live local copy.
+    let mut x = memory_json("x", "old live content", 1);
+    x["updated_at"] = json!(1);
+    let mut v = minimal();
+    v["memories"] = json!([x]);
+    restore_ok(&mut e, &v, &KEEP);
+    let mut expired = memory_json("x", "new content", 2);
+    expired["updated_at"] = json!(2);
+    expired["expires_at"] = json!(now() - 10);
+    let mut v = minimal();
+    v["memories"] = json!([expired]);
+    let r = restore_ok(&mut e, &v, &KEEP);
+    assert_eq!(r.memories.skip_expired, 1);
+    assert!(e.memory("x").is_err(), "stale live copy must be gone");
+    assert!(
+        e.search_memories("old", 10, 0, true, now())
+            .unwrap()
+            .is_empty()
+    );
+    // Second restore is a no-op.
+    let before = stable_export(&e);
+    restore_ok(&mut e, &v, &KEEP);
+    assert_eq!(stable_export(&e), before);
+}
+
+#[test]
+fn messages_never_merge_into_a_conversation_that_already_exists_locally() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let c = e.create_conversation("Local").unwrap();
+    e.append_message(&c.id, Role::User, "local newest", "complete", None)
+        .unwrap();
+    let mut v = minimal();
+    v["conversations"] = json!([{"id": c.id, "title": "Local", "created_at": 1, "updated_at": 1}]);
+    v["messages"] = json!([
+        {"id":"old","conversation_id": c.id,"role":"user","content":"imported OLD from 2020","status":"complete","created_at":1_600_000_000_i64},
+    ]);
+    let r = restore_ok(&mut e, &v, &KEEP);
+    assert_eq!((r.messages.add, r.messages.skip_existing), (0, 1));
+    let msgs = e.messages(&c.id, 0, 50).unwrap();
+    assert_eq!(msgs.len(), 1);
+    assert_eq!(msgs[0].content, "local newest");
+}
+
+#[test]
+fn imported_runs_at_or_after_the_rescheduled_occurrence_are_dropped() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let t = now();
+    let task = mk_task(
+        "t1",
+        "scheduled",
+        Trigger::Once { at: t + 5 },
+        Some(t + 5),
+        "reminder",
+        "device",
+    );
+    let mut v = minimal();
+    v["tasks"] = json!([serde_json::to_value(&task).unwrap()]);
+    v["runs"] = json!([{"id":"r1","task_id":"t1","occurrence_at":t + 5,"state":"completed","attempts":1,"result":"ok","completed_at":t}]);
+    let r = restore_ok(&mut e, &v, &KEEP);
+    assert_eq!((r.tasks.add, r.runs.add, r.runs.skip_duplicate), (1, 0, 1));
+    let lease = e.claim_due(t + 6).unwrap();
+    assert!(lease.is_some(), "the reminder must still be deliverable");
+}
+
+#[test]
+fn exhausted_recurring_reminder_restores_as_completed_not_stuck_paused() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let mut task = mk_task(
+        "t1",
+        "scheduled",
+        Trigger::Weekly {
+            weekday: 1,
+            hour: 8,
+            minute: 0,
+            end_at: None,
+            remaining_runs: Some(0),
+        },
+        Some(now() + 100),
+        "reminder",
+        "device",
+    );
+    task.version = 1;
+    let mut v = minimal();
+    v["tasks"] = json!([serde_json::to_value(&task).unwrap()]);
+    let r = restore_ok(&mut e, &v, &KEEP);
+    assert_eq!(r.past_one_time_paused, 0);
+    let got = e
+        .tasks()
+        .unwrap()
+        .into_iter()
+        .find(|x| x.id == "t1")
+        .unwrap();
+    assert_eq!(got.state, "completed");
+    assert!(got.next_run_at.is_none());
+}
+
+#[test]
+fn tombstones_do_not_count_toward_the_record_cap_and_record_cap_is_enforced_while_parsing() {
+    let e = Engine::open(":memory:").unwrap();
+    // Exactly what export allows: 100_000 records plus a tombstone beyond it.
+    let mut v = minimal();
+    v["memories"] = json!([memory_json("m0", "only", 1)]);
+    let tombs: Vec<Value> = (0..100_001)
+        .map(|i| json!({"entity_type":"memory","entity_id":format!("g{i}"),"deleted_at":1,"version":1}))
+        .collect();
+    v["tombstones"] = json!(tombs);
+    let b = bytes(&v);
+    assert!(e.restore_preview(&b, &KEEP).is_ok());
+
+    let convs: Vec<Value> = (0..100_001)
+        .map(|i| json!({"id":format!("c{i}"),"title":"t","created_at":1,"updated_at":1}))
+        .collect();
+    let mut v = minimal();
+    v["conversations"] = json!(convs);
+    assert!(matches!(
+        e.restore_preview(&bytes(&v), &KEEP),
+        Err(CoreError::Limit)
+    ));
+
+    // A file that is mostly tiny junk elements is rejected at the first bad element.
+    let mut junk = br#"{"schema_version":1,"exported_at":1,"companion":null,"settings":{},"conversations":[],"messages":["#.to_vec();
+    while junk.len() < MAX_RESTORE_BYTES - 1000 {
+        junk.extend_from_slice(b"[],");
+    }
+    junk.extend_from_slice(br#"[]],"memories":[],"tasks":[],"activity":[],"runs":[],"tombstones":[],"credentials_included":false,"scope":"x"}"#);
+    assert!(junk.len() <= MAX_RESTORE_BYTES);
+    assert!(e.restore_preview(&junk, &KEEP).is_err());
+}
+
+#[test]
+fn export_refuses_a_file_that_restore_would_reject() {
+    let mut e = Engine::open(":memory:").unwrap();
+    let c = e.create_conversation("Big").unwrap();
+    let body = "x".repeat(256 * 1024);
+    for _ in 0..125 {
+        e.append_message(&c.id, Role::User, &body, "complete", None)
+            .unwrap();
+    }
+    assert!(matches!(e.export(), Err(CoreError::Limit)));
 }
 
 struct Lcg(u64);

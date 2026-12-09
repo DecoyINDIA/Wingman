@@ -224,8 +224,9 @@
     <string name="settings_restore_action">निर्यात से वापस लाएँ</string>
     <string name="settings_restore_note">Wingman निर्यात फ़ाइल (JSON) चुनें। कुछ भी लागू होने से पहले आप देखेंगे कि क्या बदलेगा।</string>
     <string name="restore_dialog_title">निर्यात से डेटा वापस लाएँ?</string>
-    <string name="restore_dialog_intro">अभी कुछ नहीं बदला है। वापस लाने पर इस फ़ाइल का डेटा इस फ़ोन पर पहले से मौजूद डेटा में जोड़ा जाता है। सूचनाएँ और API कुंजियाँ वापस नहीं आतीं।</string>
+    <string name="restore_dialog_intro">अभी कुछ नहीं बदला है। वापस लाने पर इस फ़ाइल का डेटा इस फ़ोन पर पहले से मौजूद डेटा में जोड़ा जाता है। जिस याद की नई प्रति फ़ाइल में है, वह उसी से बदल दी जाती है; नीचे का बॉक्स चुने बिना इस फ़ोन की और कोई चीज़ नहीं बदलती। सूचनाएँ और API कुंजियाँ वापस नहीं आतीं।</string>
     <string name="restore_summary_add">जोड़ने के लिए: %1$d यादें, %2$d बातचीत, %3$d रिमाइंडर</string>
+    <string name="restore_summary_replaced">इस फ़ोन की जो यादें फ़ाइल की नई प्रति से बदली जाएँगी: %1$d</string>
     <string name="restore_summary_present">इस फ़ोन पर पहले से हैं, जैसे हैं वैसे रहेंगे: %1$d</string>
     <string name="restore_summary_deleted">छोड़े गए क्योंकि आपने उन्हें हटाया था: %1$d</string>
     <string name="restore_summary_expired">छोड़े गए क्योंकि उनकी अवधि पूरी हो चुकी है: %1$d</string>
@@ -233,7 +234,7 @@
     <string name="restore_summary_removed">फ़ाइल में दर्ज हटाव के कारण स्थानीय यादें हटेंगी: %1$d</string>
     <string name="restore_summary_unsupported">छोड़े गए क्योंकि यह संस्करण उन्हें वापस नहीं ला सकता: %1$d</string>
     <string name="restore_profile_checkbox">साथी का नाम, व्यक्तित्व और सेटिंग्स भी वापस लाएँ</string>
-    <string name="restore_profile_detail">इससे आपके मौजूदा साथी का नाम, व्यक्तित्व और सेटिंग्स फ़ाइल वाले से बदल जाएँगे।</string>
+    <string name="restore_profile_detail">इससे आपके मौजूदा साथी का नाम, व्यक्तित्व और सेटिंग्स फ़ाइल वाले से बदल जाएँगे। जो गोपनीयता सुरक्षा इस फ़ोन पर पहले से ज़्यादा सख़्त है वह बनी रहती है, और फ़ाइल से रिमोट AI कभी चालू नहीं होता।</string>
     <string name="restore_confirm">वापस लाएँ</string>
     <string name="restore_cancel">रद्द करें</string>
     <string name="settings_open_android_settings">Android ऐप सेटिंग्स खोलें</string>

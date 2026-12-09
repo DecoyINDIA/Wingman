@@ -26,7 +26,7 @@ impl Engine {
             }
             Ok(values)
         }
-        Ok(serde_json::json!({
+        let export = serde_json::json!({
             "schema_version": 1,
             "exported_at": now(),
             "companion": self.companion()?,
@@ -40,7 +40,14 @@ impl Engine {
             "tombstones": all(&self.conn, "SELECT json_object('entity_type',entity_type,'entity_id',entity_id,'deleted_at',deleted_at,'version',version) FROM tombstones ORDER BY entity_type,entity_id")?,
             "credentials_included": false,
             "scope": "local device only; third-party retention and cloud copies are separate"
-        }))
+        });
+        // Refuse here, while the user can still act, rather than write a backup that restore
+        // would later reject. Kept below the restore cap to leave room for the app's own
+        // JSON escaping of the same content.
+        if serde_json::to_vec(&export)?.len() > crate::restore::MAX_EXPORT_BYTES {
+            return Err(CoreError::Limit);
+        }
+        Ok(export)
     }
 }
 

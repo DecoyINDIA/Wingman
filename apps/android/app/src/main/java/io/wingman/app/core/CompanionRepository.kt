@@ -109,7 +109,8 @@ class CompanionRepository(context: Context) : CompanionGateway {
     override suspend fun deleteMemory(memory: Memory) = call {
         Envelope.value(NativeCore.nativeDeleteMemory(databasePath, memory.id, memory.version)); Unit
     }
-    override suspend fun export() = call { Envelope.obj(NativeCore.nativeExport(databasePath)).toString(2) }
+    // Compact on purpose: pretty-printing can push a valid export past the size restore accepts.
+    override suspend fun export() = call { Envelope.obj(NativeCore.nativeExport(databasePath)).toString() }
     override suspend fun restorePreview(importPath: String, replaceProfile: Boolean) = call {
         RestorePreview.from(Envelope.obj(NativeCore.nativeRestorePreview(databasePath, importPath, replaceProfile)))
     }

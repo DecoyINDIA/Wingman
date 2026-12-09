@@ -5,6 +5,7 @@
 //! transaction). Preview and restore share `build_plan`, so preview counts and applied counts
 //! cannot drift. Local data is never silently lost and deleted data is never resurrected.
 use crate::memory::{memory_fingerprint, validate_memory_fields};
+use crate::schedule::Trigger;
 use crate::store::{validate_companion_fields, validate_settings};
 use crate::tasks::{Task, validate_task_text};
 use crate::*;
@@ -17,22 +18,12 @@ use uuid::Uuid;
 
 /// Hard cap on the size of an import file.
 pub const MAX_RESTORE_BYTES: usize = 32 * 1024 * 1024;
+/// Largest export the app will write. It is below [`MAX_RESTORE_BYTES`] so that the platform's own
+/// JSON writer (which escapes slightly more than serde) cannot push a file over the restore cap.
+pub const MAX_EXPORT_BYTES: usize = 30 * 1024 * 1024;
 const MAX_RECORDS: usize = 100_000;
-const TOP_LEVEL_KEYS: [&str; 13] = [
-    "schema_version",
-    "exported_at",
-    "companion",
-    "settings",
-    "conversations",
-    "messages",
-    "memories",
-    "tasks",
-    "activity",
-    "runs",
-    "tombstones",
-    "credentials_included",
-    "scope",
-];
+/// Tombstones are not counted against `MAX_RECORDS` on export, so restore gives them their own cap.
+const MAX_TOMBSTONES: usize = 1_000_000;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct RestoreOptions {
@@ -133,11 +124,41 @@ struct ImportedTombstone {
     version: i64,
 }
 
+/// Overlay the keys present in an imported settings object onto the local settings (`Null` means
+/// the defaults). Keys missing from an older export keep their local value, and a restore never
+/// loosens a privacy protection the phone already has: remote AI cannot be switched on, and
+/// keep-sensitive-local / prefer-on-device cannot be switched off, by a file.
+fn merge_settings(local: Value, imported: &Map<String, Value>) -> Result<Settings> {
+    let local = match local {
+        Value::Object(o) => o,
+        _ => match serde_json::to_value(Settings::default())? {
+            Value::Object(o) => o,
+            _ => unreachable!("settings serialize as an object"),
+        },
+    };
+    let mut merged = local.clone();
+    for (k, v) in imported {
+        merged.insert(k.clone(), v.clone());
+    }
+    let flag = |o: &Map<String, Value>, k: &str| o.get(k).and_then(Value::as_bool);
+    if flag(&local, "remote_ai_enabled") != Some(true) {
+        merged.insert("remote_ai_enabled".into(), false.into());
+    }
+    for k in ["keep_sensitive_local", "prefer_on_device"] {
+        if flag(&local, k) == Some(true) {
+            merged.insert(k.into(), true.into());
+        }
+    }
+    let settings: Settings = serde_json::from_value(Value::Object(merged))?;
+    validate_settings(&settings)?;
+    Ok(settings)
+}
+
 struct Parsed {
     digest: String,
     exported_at: i64,
     companion: Option<Companion>,
-    settings: Settings,
+    settings: Map<String, Value>,
     conversations: Vec<Conversation>,
     messages: Vec<Message>,
     memories: Vec<Memory>,
@@ -177,18 +198,80 @@ fn unique<'a>(ids: impl Iterator<Item = &'a str>, what: &str) -> Result<()> {
     Ok(())
 }
 
-fn take_array(obj: &mut Map<String, Value>, key: &str) -> Result<Vec<Value>> {
-    match obj.remove(key) {
-        Some(Value::Array(a)) => Ok(a),
-        _ => Err(CoreError::Invalid(format!("{key} must be a list"))),
+/// Marker carried by the error a [`Bounded`] list raises when it has too many elements.
+const LIMIT_MARKER: &str = "wingman-restore-record-limit";
+
+/// A JSON list that stops deserializing as soon as it holds more than `MAX` elements, so a hostile
+/// file made of millions of tiny elements is rejected before it can exhaust memory.
+struct Bounded<T, const MAX: usize>(Vec<T>);
+
+impl<'de, T: Deserialize<'de>, const MAX: usize> Deserialize<'de> for Bounded<T, MAX> {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> std::result::Result<Self, D::Error> {
+        struct V<T, const MAX: usize>(std::marker::PhantomData<T>);
+        impl<'de, T: Deserialize<'de>, const MAX: usize> serde::de::Visitor<'de> for V<T, MAX> {
+            type Value = Bounded<T, MAX>;
+            fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str("a list")
+            }
+            fn visit_seq<A: serde::de::SeqAccess<'de>>(
+                self,
+                mut seq: A,
+            ) -> std::result::Result<Self::Value, A::Error> {
+                let mut out = Vec::new();
+                while let Some(item) = seq.next_element::<T>()? {
+                    if out.len() >= MAX {
+                        return Err(serde::de::Error::custom(LIMIT_MARKER));
+                    }
+                    out.push(item);
+                }
+                Ok(Bounded(out))
+            }
+        }
+        d.deserialize_seq(V::<T, MAX>(std::marker::PhantomData))
     }
 }
 
-fn records<T: serde::de::DeserializeOwned>(values: Vec<Value>) -> Result<Vec<T>> {
-    values
-        .into_iter()
-        .map(|v| serde_json::from_value(v).map_err(CoreError::from))
-        .collect()
+fn present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    Option::<T>::deserialize(d)
+}
+
+/// The whole file, deserialized once with element counts enforced while parsing.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawExport {
+    #[serde(rename = "schema_version")]
+    _schema_version: u64,
+    exported_at: i64,
+    #[serde(deserialize_with = "present")]
+    companion: Option<Companion>,
+    settings: Map<String, Value>,
+    conversations: Bounded<Conversation, MAX_RECORDS>,
+    messages: Bounded<Message, MAX_RECORDS>,
+    memories: Bounded<Memory, MAX_RECORDS>,
+    tasks: Bounded<Task, MAX_RECORDS>,
+    activity: Bounded<Activity, MAX_RECORDS>,
+    runs: Bounded<ImportedRun, MAX_RECORDS>,
+    tombstones: Bounded<ImportedTombstone, MAX_TOMBSTONES>,
+    credentials_included: bool,
+    scope: String,
+}
+
+#[derive(Deserialize)]
+struct Head {
+    schema_version: Option<Value>,
+}
+
+fn structural(e: serde_json::Error) -> CoreError {
+    use serde_json::error::Category;
+    if e.to_string().contains(LIMIT_MARKER) {
+        CoreError::Limit
+    } else if e.classify() == Category::Data {
+        invalid("The file is not a valid Wingman export")
+    } else {
+        CoreError::from(e)
+    }
 }
 
 /// Validate the whole file. Any violation rejects it; nothing is written here.
@@ -197,54 +280,46 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
         return Err(CoreError::Limit);
     }
     let digest = digest_hex(bytes);
-    let Value::Object(mut obj) = serde_json::from_slice::<Value>(bytes)? else {
-        return Err(invalid("The file is not a Wingman export"));
-    };
-    match obj.get("schema_version").map(Value::as_u64) {
+    // Only an object can be a struct here (serde would also accept a list for a struct).
+    match bytes.iter().find(|b| !b.is_ascii_whitespace()) {
+        Some(b'{') => {}
+        _ => {
+            serde_json::from_slice::<serde::de::IgnoredAny>(bytes)?;
+            return Err(invalid("The file is not a Wingman export"));
+        }
+    }
+    // First pass skips everything but the version without allocating, so a newer or unsupported
+    // file is classified before its (possibly different) record shapes are looked at.
+    let head: Head = serde_json::from_slice(bytes)?;
+    match head.schema_version.as_ref().map(Value::as_u64) {
         Some(Some(1)) => {}
         Some(Some(v)) if v > 1 => return Err(CoreError::NewerSchema),
         _ => return Err(invalid("Unsupported export schema version")),
     }
-    if obj.keys().any(|k| !TOP_LEVEL_KEYS.contains(&k.as_str())) {
-        return Err(invalid("The export contains an unknown top-level key"));
-    }
-    if let Some(k) = TOP_LEVEL_KEYS.iter().find(|k| !obj.contains_key(**k)) {
-        return Err(CoreError::Invalid(format!("The export is missing {k}")));
-    }
-    if obj.get("credentials_included") != Some(&Value::Bool(false)) {
+    let raw: RawExport = serde_json::from_slice(bytes).map_err(structural)?;
+    if raw.credentials_included {
         return Err(invalid("Exports containing credentials are not accepted"));
     }
-    if !obj.get("scope").is_some_and(Value::is_string) {
-        return Err(invalid("The export scope is invalid"));
-    }
-    let exported_at = obj
-        .get("exported_at")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| invalid("exported_at must be an integer"))?;
-
-    let conversations = take_array(&mut obj, "conversations")?;
-    let messages = take_array(&mut obj, "messages")?;
-    let memories = take_array(&mut obj, "memories")?;
-    let tasks = take_array(&mut obj, "tasks")?;
-    let activity = take_array(&mut obj, "activity")?;
-    let runs = take_array(&mut obj, "runs")?;
-    let tombstones = take_array(&mut obj, "tombstones")?;
+    let _ = raw.scope;
+    let exported_at = raw.exported_at;
+    let conversations = raw.conversations.0;
+    let messages = raw.messages.0;
+    let memories = raw.memories.0;
+    let tasks = raw.tasks.0;
+    let activity = raw.activity.0;
+    let runs = raw.runs.0;
+    let tombstones = raw.tombstones.0;
     let total = conversations.len()
         + messages.len()
         + memories.len()
         + tasks.len()
         + activity.len()
-        + runs.len()
-        + tombstones.len();
+        + runs.len();
     if total > MAX_RECORDS {
         return Err(CoreError::Limit);
     }
 
-    let companion = match obj.remove("companion") {
-        Some(Value::Null) => None,
-        Some(v) => Some(serde_json::from_value::<Companion>(v)?),
-        None => None,
-    };
+    let companion = raw.companion;
     if let Some(c) = &companion {
         valid_id(&c.id, "Companion")?;
         validate_companion_fields(&c.name, &c.personality, &c.instructions)?;
@@ -252,19 +327,15 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             return Err(invalid("Companion version must be positive"));
         }
     }
-    let settings_value = obj.remove("settings").unwrap_or(Value::Null);
-    if !settings_value.is_object() {
-        return Err(invalid("settings must be an object"));
-    }
-    let settings: Settings = serde_json::from_value(settings_value)?;
-    validate_settings(&settings)?;
+    // Validated stand-alone (missing keys take their defaults) here; the real merge onto the local
+    // settings happens in `build_plan`, where missing keys keep the local value instead.
+    merge_settings(Value::Null, &raw.settings)?;
+    let settings = raw.settings;
 
-    let conversations: Vec<Conversation> = records(conversations)?;
     unique(conversations.iter().map(|c| c.id.as_str()), "Conversation")?;
     for c in &conversations {
         text_valid(&c.title, 160, "Conversation title")?;
     }
-    let messages: Vec<Message> = records(messages)?;
     unique(messages.iter().map(|m| m.id.as_str()), "Message")?;
     for m in &messages {
         valid_id(&m.conversation_id, "Conversation")?;
@@ -277,7 +348,6 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             return Err(invalid("Invalid message or status"));
         }
     }
-    let memories: Vec<Memory> = records(memories)?;
     unique(memories.iter().map(|m| m.id.as_str()), "Memory")?;
     for m in &memories {
         validate_memory_fields(&m.content, &m.source, m.confidence)?;
@@ -285,7 +355,6 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             return Err(invalid("Memory version must be positive"));
         }
     }
-    let tasks: Vec<Task> = records(tasks)?;
     unique(tasks.iter().map(|t| t.id.as_str()), "Task")?;
     for t in &tasks {
         validate_task_text(&t.title, &t.instructions)?;
@@ -309,7 +378,6 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             return Err(invalid("Invalid task"));
         }
     }
-    let activity: Vec<Activity> = records(activity)?;
     unique(activity.iter().map(|a| a.id.as_str()), "Activity")?;
     for a in &activity {
         text_valid(&a.kind, 80, "Activity kind")?;
@@ -318,7 +386,6 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             valid_id(e, "Entity")?;
         }
     }
-    let runs: Vec<ImportedRun> = records(runs)?;
     unique(runs.iter().map(|r| r.id.as_str()), "Run")?;
     let task_ids: HashSet<&str> = tasks.iter().map(|t| t.id.as_str()).collect();
     for r in &runs {
@@ -334,7 +401,6 @@ fn parse(bytes: &[u8], at: i64) -> Result<Parsed> {
             return Err(invalid("Invalid run"));
         }
     }
-    let tombstones: Vec<ImportedTombstone> = records(tombstones)?;
     let mut seen = HashSet::new();
     for t in &tombstones {
         valid_id(&t.entity_id, "Tombstone")?;
@@ -376,12 +442,26 @@ struct Plan {
     activity: Vec<Activity>,
     tombstones: Vec<ImportedTombstone>,
     delete_memories: Vec<String>,
+    expire_memories: Vec<String>,
     companion: Option<Companion>,
     settings: Option<Settings>,
 }
 
 fn row_exists(conn: &Connection, sql: &str, id: &str) -> Result<bool> {
     Ok(conn.query_row(sql, [id], |r| r.get::<_, bool>(0))?)
+}
+
+struct LocalMemory {
+    version: i64,
+    updated_at: i64,
+    content: String,
+}
+
+/// Version numbers are per-phone counters, so a higher imported version alone does not prove it is
+/// the later edit. An imported copy replaces the local one only when it has a higher version and
+/// is not older than the local edit (or says the same thing).
+fn import_wins(local: &LocalMemory, m: &Memory) -> bool {
+    m.version > local.version && (m.updated_at >= local.updated_at || m.content == local.content)
 }
 
 fn newer(a: (i64, i64), b: (i64, i64)) -> bool {
@@ -442,12 +522,17 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
 
     // Conversations and messages.
     let file_conversations: HashSet<&str> = p.conversations.iter().map(|c| c.id.as_str()).collect();
+    // Messages are ordered by insertion, so merging older messages into a conversation that already
+    // has newer local ones would show them as the latest turns. Only conversations this restore
+    // creates receive messages; for existing ones the local copy is kept as it is.
+    let mut existing_conversations: HashSet<&str> = HashSet::new();
     for c in &p.conversations {
         if row_exists(
             conn,
             "SELECT EXISTS(SELECT 1 FROM conversations WHERE id=?1)",
             &c.id,
         )? {
+            existing_conversations.insert(&c.id);
             counts.conversations.skip_existing += 1;
         } else {
             counts.conversations.add += 1;
@@ -469,6 +554,12 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
             "SELECT EXISTS(SELECT 1 FROM messages WHERE id=?1)",
             &m.id,
         )? {
+            counts.messages.skip_existing += 1;
+            continue;
+        }
+        let local_conversation = existing_conversations.contains(m.conversation_id.as_str())
+            || (!file_conversations.contains(m.conversation_id.as_str()));
+        if local_conversation {
             counts.messages.skip_existing += 1;
             continue;
         }
@@ -518,18 +609,27 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
     // So work out the replaced/deleted local ids first, and compare against the post-merge state.
     let mut excluded: HashSet<String> = plan.delete_memories.iter().cloned().collect();
     let mut active_fingerprints: HashSet<String> = HashSet::new();
-    let mut local_versions: HashMap<&str, Option<i64>> = HashMap::new();
+    let mut local_rows: HashMap<&str, Option<LocalMemory>> = HashMap::new();
     for m in &p.memories {
-        let local: Option<i64> = conn
-            .query_row("SELECT version FROM memories WHERE id=?1", [&m.id], |r| {
-                r.get(0)
-            })
+        let local: Option<LocalMemory> = conn
+            .query_row(
+                "SELECT version,updated_at,content FROM memories WHERE id=?1",
+                [&m.id],
+                |r| {
+                    Ok(LocalMemory {
+                        version: r.get(0)?,
+                        updated_at: r.get(1)?,
+                        content: r.get(2)?,
+                    })
+                },
+            )
             .optional()?;
-        local_versions.insert(&m.id, local);
-        let live = !tombstoned(&m.id) && m.expires_at.is_none_or(|e| e > at);
-        if live && local.is_some_and(|v| m.version > v) {
+        let wins = local.as_ref().is_some_and(|l| import_wins(l, m));
+        local_rows.insert(&m.id, local);
+        if !tombstoned(&m.id) && wins {
             excluded.insert(m.id.clone());
-            if !m.archived {
+            let live = m.expires_at.is_none_or(|e| e > at);
+            if live && !m.archived {
                 active_fingerprints.insert(memory_fingerprint(&m.kind, &m.content));
             }
         }
@@ -539,13 +639,19 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
             counts.memories.skip_tombstoned += 1;
             continue;
         }
+        let local = local_rows[m.id.as_str()].as_ref();
         if m.expires_at.is_some_and(|e| e <= at) {
             counts.memories.skip_expired += 1;
+            // A newer version that has since expired must retire the older live local copy,
+            // exactly as a newer tombstone would; otherwise the stale fact stays in use.
+            if local.is_some_and(|l| import_wins(l, m)) {
+                plan.expire_memories.push(m.id.clone());
+            }
             continue;
         }
         let fingerprint = memory_fingerprint(&m.kind, &m.content);
-        match local_versions[m.id.as_str()] {
-            Some(v) if m.version > v => {
+        match local {
+            Some(l) if import_wins(l, m) => {
                 counts.memories.replace += 1;
                 plan.mem_replace.push((m.clone(), fingerprint));
             }
@@ -579,6 +685,7 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
 
     // Tasks: device reminders only. Brief tasks are managed by settings (sync_brief_task).
     let mut disposition: HashMap<&str, Disposition> = HashMap::new();
+    let mut next_run: HashMap<&str, Option<i64>> = HashMap::new();
     for src in &p.tasks {
         if src.execution_authority != "device" || src.action != "reminder" {
             counts.tasks.skip_unsupported += 1;
@@ -606,15 +713,22 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
                         t.state = "scheduled".into();
                     }
                 }
-                None => {
+                None if matches!(t.trigger, Trigger::Once { .. }) => {
                     t.state = "paused".into();
                     t.next_run_at = None;
                     counts.past_one_time_paused += 1;
+                }
+                // A recurring reminder whose end date or run budget is used up has no next
+                // occurrence and can never be resumed, so it is finished, not paused.
+                None => {
+                    t.state = "completed".into();
+                    t.next_run_at = None;
                 }
             },
         }
         counts.tasks.add += 1;
         disposition.insert(&src.id, Disposition::Add);
+        next_run.insert(&src.id, t.next_run_at);
         plan.tasks.push(t);
     }
 
@@ -638,6 +752,18 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
             &r.id,
         )? {
             counts.runs.skip_existing += 1;
+            continue;
+        }
+        // A run at or after the rescheduled next occurrence would make `claim_due` treat that
+        // occurrence as already handled and fail the reminder without delivering it (the exporting
+        // phone's clock can be ahead of this one).
+        if next_run
+            .get(r.task_id.as_str())
+            .copied()
+            .flatten()
+            .is_some_and(|n| r.occurrence_at >= n)
+        {
+            counts.runs.skip_duplicate += 1;
             continue;
         }
         if !seen_occurrence.insert((r.task_id.as_str(), r.occurrence_at)) {
@@ -708,9 +834,10 @@ fn build_plan(conn: &Connection, p: &Parsed, opts: &RestoreOptions, at: i64) -> 
         Some(body) => serde_json::to_value(crate::store::decode::<Settings>(body)?)?,
         None => serde_json::to_value(Settings::default())?,
     };
-    if opts.replace_profile && local_value != serde_json::to_value(&p.settings)? {
+    let merged_settings = merge_settings(local_value.clone(), &p.settings)?;
+    if opts.replace_profile && local_value != serde_json::to_value(&merged_settings)? {
         counts.settings = "replace".into();
-        plan.settings = Some(p.settings.clone());
+        plan.settings = Some(merged_settings);
     }
     plan.counts = Some(counts);
     Ok(plan)
@@ -735,6 +862,7 @@ impl Plan {
         .iter()
         .any(|k| k.add + k.replace > 0)
             || c.deleted_by_tombstone > 0
+            || !self.expire_memories.is_empty()
             || self.companion.is_some()
             || self.settings.is_some()
     }
@@ -850,6 +978,9 @@ fn apply(tx: &Transaction<'_>, plan: &Plan, at: i64) -> Result<()> {
     }
     // Tombstones last, so deletions always win over anything imported above.
     for id in &plan.delete_memories {
+        tx.execute("DELETE FROM memories WHERE id=?1", [id])?;
+    }
+    for id in &plan.expire_memories {
         tx.execute("DELETE FROM memories WHERE id=?1", [id])?;
     }
     for t in &plan.tombstones {

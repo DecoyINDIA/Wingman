@@ -224,8 +224,9 @@
     <string name="settings_restore_action">Restore from export</string>
     <string name="settings_restore_note">Choose a Wingman export file (JSON). You will see what would change before anything is applied.</string>
     <string name="restore_dialog_title">Restore from export?</string>
-    <string name="restore_dialog_intro">Nothing has changed yet. Restoring adds the data in this file to what is already on this phone. Notifications and API keys are not restored.</string>
+    <string name="restore_dialog_intro">Nothing has changed yet. Restoring adds the data in this file to what is already on this phone. A memory that has a newer copy in the file is replaced by that copy; nothing else on this phone is overwritten unless you tick the box below. Notifications and API keys are not restored.</string>
     <string name="restore_summary_add">To add: %1$d memories, %2$d conversations, %3$d reminders</string>
+    <string name="restore_summary_replaced">Memories on this phone replaced by a newer copy from the file: %1$d</string>
     <string name="restore_summary_present">Already on this phone, left as they are: %1$d</string>
     <string name="restore_summary_deleted">Skipped because you deleted them: %1$d</string>
     <string name="restore_summary_expired">Skipped because they expired: %1$d</string>
@@ -233,7 +234,7 @@
     <string name="restore_summary_removed">Local memories removed by deletions in the file: %1$d</string>
     <string name="restore_summary_unsupported">Skipped because this version cannot restore them: %1$d</string>
     <string name="restore_profile_checkbox">Also restore companion name, personality and settings</string>
-    <string name="restore_profile_detail">This replaces your current companion name, personality and settings with the ones in the file.</string>
+    <string name="restore_profile_detail">This replaces your current companion name, personality and settings with the ones in the file. Privacy protections that are already stricter on this phone are kept, and remote AI is never switched on by a file.</string>
     <string name="restore_confirm">Restore</string>
     <string name="restore_cancel">Cancel</string>
     <string name="settings_open_android_settings">Open Android app settings</string>

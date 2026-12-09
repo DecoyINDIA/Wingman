@@ -33,8 +33,13 @@ jobs:
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: fuzz
+      # Build the cargo-fuzz CLI with stable: its locked rustix 0.36 enables
+      # nightly-only attributes when compiled by nightly and fails to build.
+      # The CLI itself still drives the nightly toolchain for the fuzz targets.
       - name: Install cargo-fuzz
-        run: cargo +nightly install cargo-fuzz --version 0.13.1 --locked
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable install cargo-fuzz --version 0.13.1 --locked
       # No fuzz/Cargo.lock is committed: dependency resolution floats on purpose
       # for the soak, so a failure can come from dependency drift.
       - name: Run bounded fuzz soak

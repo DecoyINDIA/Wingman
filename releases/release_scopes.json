@@ -282,14 +282,7 @@
     "S19": {
       "evidence": [
         "end_to_end"
-      ],
-      "parts": {
-        "restore": {
-          "evidence": [
-            "end_to_end"
-          ]
-        }
-      }
+      ]
     },
     "S20": {
       "evidence": [
@@ -332,7 +325,7 @@
     "S23": "D25/D34 independent review every release",
     "S16": "Only part 'cloud' may be deferred; device deletion is a section 6 safety bar",
     "S17": "Only part 'cloud' may be deferred",
-    "S19": "Only part 'restore' may be deferred; export is L1"
+    "S19": "Export and restore from an export both ship at L1 (S19); neither may be deferred"
   },
   "deferrals": [
     {
@@ -591,20 +584,6 @@
       ]
     },
     {
-      "item": "S19",
-      "part": "restore",
-      "scopes": [
-        "L1",
-        "U1",
-        "U2"
-      ],
-      "decision_id": "D32",
-      "target_release": "U3",
-      "disclosures": [
-        "known_limitations_item_encryption"
-      ]
-    },
-    {
       "item": "S21",
       "scopes": [
         "L1",
@@ -677,8 +656,8 @@
         "U3"
       ],
       "store_terms": {
-        "en": "restoring",
-        "hi": "वापस लाना"
+        "en": "SQLCipher",
+        "hi": "SQLCipher"
       }
     },
     "known_limitations_item_tools_proactivity": {

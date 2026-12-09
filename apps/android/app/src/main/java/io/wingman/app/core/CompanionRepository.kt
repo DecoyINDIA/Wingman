@@ -14,6 +14,10 @@ interface CompanionGateway {
     suspend fun saveMemory(json: JSONObject): Memory
     suspend fun deleteMemory(memory: Memory)
     suspend fun export(): String
+    suspend fun restorePreview(importPath: String, replaceProfile: Boolean): RestorePreview =
+        throw UnsupportedOperationException("restorePreview not implemented")
+    suspend fun restore(importPath: String, replaceProfile: Boolean, digest: String): RestoreReport =
+        throw UnsupportedOperationException("restore not implemented")
     suspend fun createConversation(title: String): Conversation
     suspend fun messages(id: String, before: Long = 0): List<ChatMessage>
     suspend fun tasks(): List<CompanionTask>
@@ -106,6 +110,12 @@ class CompanionRepository(context: Context) : CompanionGateway {
         Envelope.value(NativeCore.nativeDeleteMemory(databasePath, memory.id, memory.version)); Unit
     }
     override suspend fun export() = call { Envelope.obj(NativeCore.nativeExport(databasePath)).toString(2) }
+    override suspend fun restorePreview(importPath: String, replaceProfile: Boolean) = call {
+        RestorePreview.from(Envelope.obj(NativeCore.nativeRestorePreview(databasePath, importPath, replaceProfile)))
+    }
+    override suspend fun restore(importPath: String, replaceProfile: Boolean, digest: String) = call {
+        RestoreReport.from(Envelope.obj(NativeCore.nativeRestore(databasePath, importPath, replaceProfile, digest)))
+    }
     override suspend fun createConversation(title: String) = call {
         Conversation.from(Envelope.obj(NativeCore.nativeCreateConversation(databasePath, title)))
     }

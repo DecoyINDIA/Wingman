@@ -82,7 +82,7 @@ class ScopeAwareApprovalTests(unittest.TestCase):
     def test_valid_l1_record_with_exact_allowances_passes(self):
         gate = self.l1()
         self.ok(gate)
-        self.assertEqual(len(contract.deferrals(gate)), 18)
+        self.assertEqual(len(contract.deferrals(gate)), 17)
 
     def test_authority_proposed_rejects_l1_but_accepts_1_0(self):
         proposed = proposed_table()

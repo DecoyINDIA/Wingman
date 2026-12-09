@@ -44,7 +44,7 @@ Status: implemented and green in CI (merged in PR #6). The owner accepted D35 on
 - **Owner acceptance:** a non-full scope fails while `authority.status` is `proposed`. Only the owner may change this field, in a reviewed commit. It was set to `accepted` on 2026-12-09 on the owner's explicit instruction; reverting it to `proposed` blocks every non-full approval again.
 - **Outputs:** `approval.json` and `RELEASE_NOTES.md` record the scope. For non-full scopes, the release notes list each passed item and one line per deferral (`item[.part] -> target (decision)`), with a pointer to the in-app known limitations. The release manifest (schema 1, read by Xolver) is unchanged.
 - **Owner decision on the deferral list:** L1 defers nine of twelve gates. Only G0, G1 and G10 pass, so the owner should accept that knowingly. The full L1 list is in `docs/KNOWN_LIMITATIONS.md`, section "L1 deferrals (D35)".
-- **S19 restore:** `S19.restore` is deferrable to U3, but only as the decision in the table. If import ships at L1, remove that entry.
+- **S19 restore:** restore from an export ships at L1, so there is no `S19.restore` deferral and S19 is never deferrable. S19 still needs `end_to_end` evidence and independent review before it can be recorded as passed.
 
 ## Closed-track channel (D35)
 

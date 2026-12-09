@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (395 unambiguous + 272 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (395 unambiguous + 330 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -10067,6 +10067,760 @@
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "note": "fortnight word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-01",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5p.m.",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-02",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5a.m.",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-03",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 7a.m",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-04",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call at 5p",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-05",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5a",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-06",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5bje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-07",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5baj",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-08",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5bajkar",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-09",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 21h30",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-10",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 9h30",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-11",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5ghante",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-12",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5hrs",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-13",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 2hr",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-14",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 30min",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-15",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 0930",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-16",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 0530",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-17",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 1730",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-18",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM meeting 1530",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-19",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call by 1730",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-20",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call before 1730",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-21",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call till 1730",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-22",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call se 1730",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued or compact clock time",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "rev2-23",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 15ko",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-24",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 15को",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-25",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call १५को",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-26",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 15tak",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-27",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 15se",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-28",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 15tareekh",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-29",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 5d",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-30",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 3din",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-31",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 2weeks",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-32",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 2months",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-33",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 1yr",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-34",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call 2day",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-35",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call 2nite",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-36",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call 2mrw",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-37",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow 9 AM call 2morrow",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-38",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 20261225",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-39",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 25122026",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-40",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 251226",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-41",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call 2512",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-42",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call twenty fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-43",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call thirty first",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-44",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call twenty first",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-45",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call twenty second",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-46",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pay bill tenth tak",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-47",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM rent tenth tak",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-48",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pay rent fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-49",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pay bill third",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-50",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-51",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call tenth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-52",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pay bill third somvar",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-53",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every monday 9 AM daily medicine",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-54",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har somvaar subah 9 baje rozana dawai lena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-55",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every 2 days 9 AM daily medicine",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-56",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every monday 9 AM everyday medicine",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-57",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every monday 9 AM hourly reminder",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "rev2-58",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every month on 5 at 9 AM daily report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "note": "glued date/offset, compact date, compound ordinal or conflicting frequency word",
       "expected": {
         "status": "clarify",
         "reason": "ambiguous_date"

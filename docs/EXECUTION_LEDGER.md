@@ -504,7 +504,7 @@ Branch `SJ/l1-restore-and-hardening`, draft PR #7. Owner instruction of 2026-12-
     - The notice equals `notice_for_kinds`.
   - The crash input is a regression fixture: `tests/fixtures/fuzz/sensitive-debug-length-collision.bin`.
   - Run `48218467581` (`7db905f`, 840 s/target, all five targets including `fuzz_restore`): all passed, with the old oracle.
-  - Targeted re-soak `48228943206` (`fuzz_sensitive` and `fuzz_restore`, 1800 s each) on the new oracle: result recorded in the PR #7 thread; see the next ledger update.
+  - Targeted re-soak `48229514881` (`5f71321`, `fuzz_sensitive` and `fuzz_restore`, 900 s each) on the new oracle: both passed. An earlier dispatch, `48228943206`, was rejected by the workflow's 900 s cap before any fuzzing ran.
   - Workflow changes:
     - `cargo-fuzz` is built with stable, because locked `rustix` 0.36.5 fails on nightly.
     - A `targets` input selects which targets run.
@@ -514,6 +514,7 @@ Branch `SJ/l1-restore-and-hardening`, draft PR #7. Owner instruction of 2026-12-
   - `RestoreControllerTest` tests returned `runBlocking`'s value, which JUnit rejects (`InvalidTestClassError`); they now return `Unit`.
   - CI run `48218438111` (`7db905f`) passed every job: `rust`, `android`, `cloud-container`, and `android-runtime` on API 26, 30 low-RAM, 34 and 36.
   - That emulator job runs every instrumented class except the companion journey, so `NativeRestoreTest` ran there.
+  - CI run `48229278537` (`5f71321`) passed every job. API 36 first failed on a runner download (`curl: (18) transfer closed`) before any test ran; rerunning only the failed job passed.
 - **Independent review support:**
   - `independent_review.reviewed_commit` lets the B06 report bind the commit it reviewed. The release commit may differ from it only in evidence-record paths, checked by `verify_review_delta`; 4 tests use temporary git repos.
   - `docs/launch/independent-review/` holds the brief, `REPORT_TEMPLATE.md` and `HELDOUT_EVAL_KIT.md`.

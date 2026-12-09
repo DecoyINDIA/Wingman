@@ -26,6 +26,12 @@ def accepted_table():
     return table
 
 
+def proposed_table():
+    table = real_table()
+    table["authority"]["status"] = "proposed"
+    return table
+
+
 def make_record(table, scope, passed_items=(), commit=COMMIT, tag=TAG):
     """Valid synthetic approval at `scope`: every allowed deferral taken unless the item is in passed_items."""
     allowances = contract.validate_scope_table(table)

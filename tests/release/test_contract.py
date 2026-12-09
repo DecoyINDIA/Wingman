@@ -6,7 +6,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from release_fixtures import ROOT, accepted_table, clone, contract, make_record, real_table
+from release_fixtures import ROOT, accepted_table, clone, contract, make_record, proposed_table, real_table
 
 class ReleaseContractTests(unittest.TestCase):
     def test_current_repository_cannot_claim_production(self):
@@ -74,8 +74,9 @@ class ScopeAwareApprovalTests(unittest.TestCase):
 
     def test_full_scopes_validate_with_proposed_authority(self):
         for scope in ("1.0", "R3"):
-            gate = make_record(real_table(), scope)
-            contract.validate_gate(gate, "a" * 40, "v1.0.0")
+            proposed = proposed_table()
+            gate = make_record(proposed, scope)
+            contract.validate_gate(gate, "a" * 40, "v1.0.0", proposed)
             self.assertEqual(contract.deferrals(gate), [])
 
     def test_valid_l1_record_with_exact_allowances_passes(self):
@@ -84,7 +85,7 @@ class ScopeAwareApprovalTests(unittest.TestCase):
         self.assertEqual(len(contract.deferrals(gate)), 18)
 
     def test_authority_proposed_rejects_l1_but_accepts_1_0(self):
-        proposed = real_table()
+        proposed = proposed_table()
         check(self, make_record(proposed, "L1"), proposed)
         contract.validate_gate(make_record(proposed, "1.0"), "a" * 40, "v1.0.0", proposed)
 
@@ -247,12 +248,15 @@ class ScopeAwareApprovalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             fake = Path(temporary) / "releases"
             fake.mkdir()
-            (fake / "release_scopes.json").write_text(json.dumps(self.table))
+            # A cwd table that differs from the trusted one: a record bound to it must fail.
+            forged = clone(self.table)
+            forged["decisions"]["D32"] += " (forged)"
+            (fake / "release_scopes.json").write_text(json.dumps(forged))
             previous = os.getcwd()
             os.chdir(temporary)
             try:
                 with self.assertRaises(ValueError):
-                    contract.validate_gate(self.l1(), "a" * 40, "v1.0.0")
+                    contract.validate_gate(make_record(forged, "L1"), "a" * 40, "v1.0.0")
             finally:
                 os.chdir(previous)
         self.assertEqual(contract.SCOPE_TABLE, (Path(contract.__file__).resolve().parents[1] / "releases/release_scopes.json"))

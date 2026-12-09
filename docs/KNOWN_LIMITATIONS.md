@@ -33,7 +33,7 @@ The code is an L1 development candidate, not a production-approved WINGMAN-MASTE
 
 ## L1 deferrals (D35)
 
-Source: `releases/release_scopes.json` (scope table, `authority.status` `proposed` until the owner accepts D35 in a reviewed commit). Every entry below is a permitted L1 deferral, and each must be disclosed in-app and on `docs/launch/PLAY_STORE_LISTING.md`. Deferring fewer items is always allowed; no other item may be deferred at L1.
+Source: `releases/release_scopes.json` (scope table; `authority.status` `accepted`, D35 accepted by the owner on 2026-12-09). Every entry below is a permitted L1 deferral, and each must be disclosed in-app and on `docs/launch/PLAY_STORE_LISTING.md`. Deferring fewer items is always allowed; no other item may be deferred at L1.
 
 | Item (part) | Target | Decision | Disclosure key |
 | --- | --- | --- | --- |

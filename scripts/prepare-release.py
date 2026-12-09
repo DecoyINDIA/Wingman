@@ -15,7 +15,7 @@ import subprocess
 import tempfile
 
 from release_contract import (artifact_name, build_manifest, public_projection, release_notes, validate_gate,
-                              validate_manifest, verify_evidence_files)
+                              validate_manifest, verify_evidence_files, verify_review_delta)
 
 
 def run(arguments, *, binary=False):
@@ -38,6 +38,7 @@ def main():
         raise ValueError("Checked-out source differs from reviewed source")
     if run(["git", "diff", "--name-only", "HEAD"]).strip():
         raise ValueError("Release source has uncommitted changes")
+    verify_review_delta(gate, args.commit, root)
     sdk = Path(os.environ["ANDROID_HOME"])
     build_tools = sdk / "build-tools/36.0.0"
     java_bin = Path(os.environ["JAVA_HOME"]) / "bin"

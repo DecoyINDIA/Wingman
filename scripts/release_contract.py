@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import subprocess
 
 REPOSITORY = "DecoyINDIA/Wingman"
 STABLE = re.compile(r"v(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)\Z")
@@ -226,6 +227,32 @@ def validate_gate(gate: dict, commit: str, tag: str, table: dict | None = None) 
     independent = next(r for r in records if r["category"] == "independent_review")
     if review["report"] != independent["path"]:
         raise ValueError("Independent review must identify the verified evidence file")
+    if "reviewed_commit" in review and (not isinstance(review["reviewed_commit"], str)
+                                        or not COMMIT.fullmatch(review["reviewed_commit"])):
+        raise ValueError("The independently reviewed commit must be a full lowercase commit ID")
+
+def evidence_only_delta(gate: dict, changed_paths: list) -> None:
+    """Between the reviewed commit and the released commit, only the recorded evidence files may change.
+
+    The review report must be inside the released tree, so it cannot exist in the commit it reviews.
+    The reviewer reviews `reviewed_commit`; the owner then commits only evidence files on top of it.
+    """
+    allowed = {record["path"] for record in gate["evidence"]}
+    if any(path not in allowed for path in changed_paths):
+        raise ValueError("Source changed after the independent review beyond the recorded evidence files")
+
+def verify_review_delta(gate: dict, commit: str, root: Path) -> None:
+    reviewed = gate["independent_review"].get("reviewed_commit", commit)
+    if reviewed == commit:
+        return
+    def git(*arguments):
+        return subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True, text=True).stdout
+    try:
+        git("merge-base", "--is-ancestor", reviewed, commit)
+        changed = git("diff", "--name-only", "--no-renames", reviewed, commit).split("\n")
+    except subprocess.CalledProcessError as error:
+        raise ValueError("The reviewed commit must be an ancestor of the released commit") from error
+    evidence_only_delta(gate, [path for path in changed if path])
 
 def deferrals(gate: dict) -> list:
     """(item, part|None, decision_id, target_release) for every deferral, in item order."""
@@ -255,7 +282,8 @@ def public_projection(gate: dict) -> dict:
     result["gates"] = {key: _public_item(gate["gates"][key]) for key in GATE_IDS}
     result["acceptance_scenarios"] = {key: _public_item(gate["acceptance_scenarios"][key]) for key in SCENARIO_IDS}
     result["independent_review"] = {key: gate["independent_review"][key]
-                                    for key in ("status", "source_commit", "report", "release_scope")}
+                                    for key in ("status", "source_commit", "report", "release_scope", "reviewed_commit")
+                                    if key in gate["independent_review"]}
     result["evidence"] = [{key: record[key] for key in ("category", "path", "sha256")} for record in gate["evidence"]]
     return result
 

@@ -2,7 +2,10 @@ use serde_json::Value;
 use wingman_core::schedule::{
     Trigger, day_key, local_day_bounds, propose, propose_daily_brief, propose_with_clarification,
 };
-use wingman_core::sensitive::{detect, luhn_valid, redact, redact_with_language, verhoeff_valid};
+use wingman_core::sensitive::{
+    RedactionResult, SensitiveMatch, detect, luhn_valid, notice_for_kinds, redact,
+    redact_with_language, verhoeff_valid,
+};
 use wingman_core::{CompanionInput, Engine, MemoryInput, Settings};
 
 struct SplitMix64(u64);
@@ -175,6 +178,62 @@ fn fuzz_smoke_schedule_grammar_survives_adversarial_and_seeded_corpus() {
     }
 }
 
+/// The redaction oracle shared with `fuzz/fuzz_targets/fuzz_sensitive.rs`.
+///
+/// Checks exact outputs rather than "the raw digits do not appear anywhere": the same
+/// digits may legitimately remain elsewhere in the text without a cue, or equal a length
+/// printed by `Debug`. The 2026-12-09 soak (run 48209549086) crashed on exactly that
+/// collision (`redacted_len: 1131` vs a redacted PIN `1131`); no raw span leaked.
+fn assert_redaction_invariants(
+    text: &str,
+    lang: &str,
+    matches: &[SensitiveMatch],
+    res: &RedactionResult,
+) {
+    assert_eq!(res.matches, matches);
+    let mut expected = String::with_capacity(text.len());
+    let mut cursor = 0usize;
+    for m in matches {
+        expected.push_str(&text[cursor..m.start]);
+        expected.push_str(m.kind.placeholder());
+        cursor = m.end;
+    }
+    expected.push_str(&text[cursor..]);
+    assert_eq!(
+        res.redacted, expected,
+        "every detected span and only those are replaced"
+    );
+    assert_eq!(
+        format!("{res:?}"),
+        format!(
+            "RedactionResult {{ redacted_len: {}, match_count: {}, kinds: {:?}, has_notice: {} }}",
+            res.redacted.len(),
+            res.matches.len(),
+            res.kinds,
+            res.notice.is_some()
+        ),
+        "Debug carries only derived counts, never text"
+    );
+    assert_eq!(res.notice, notice_for_kinds(&res.kinds, lang));
+}
+
+#[test]
+fn fuzz_regression_sensitive_debug_length_collision() {
+    let data = include_bytes!("fixtures/fuzz/sensitive-debug-length-collision.bin");
+    let text = String::from_utf8_lossy(data);
+    let matches = detect(&text);
+    assert!(!matches.is_empty());
+    for lang in ["en", "hi", "hinglish", "unknown"] {
+        let res = redact_with_language(&text, lang);
+        assert_redaction_invariants(&text, lang, &matches, &res);
+    }
+    // A cue glued inside a word is deliberately not a cue (`tpinmpin1131`): the same
+    // word-boundary rule keeps `spin2024` and `opinion1234` unredacted.
+    assert!(detect("xtpinmpin1131 ").is_empty());
+    assert!(!detect("mpin 1131").is_empty());
+    assert!(!detect("mpin1131").is_empty());
+}
+
 #[test]
 fn fuzz_smoke_sensitive_detector_enforces_bounds_and_redaction_invariants() {
     let curated = [
@@ -213,22 +272,7 @@ fn fuzz_smoke_sensitive_detector_enforces_bounds_and_redaction_invariants() {
 
         for lang in ["en", "hi", "hinglish", "other"] {
             let res = redact_with_language(text, lang);
-            let dbg = format!("{res:?}");
-            for m in &res.matches {
-                let raw = &text[m.start..m.end];
-                if raw.len() >= 4 {
-                    assert!(
-                        !dbg.contains(raw),
-                        "Debug output must never retain raw sensitive span"
-                    );
-                    if let Some(notice) = &res.notice {
-                        assert!(
-                            !notice.contains(raw),
-                            "Notice must never retain raw sensitive span"
-                        );
-                    }
-                }
-            }
+            assert_redaction_invariants(text, lang, &matches, &res);
         }
 
         let _ = verhoeff_valid(text);

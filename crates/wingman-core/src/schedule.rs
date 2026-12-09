@@ -418,7 +418,8 @@ pub fn propose_with_clarification(
             day_offset_anchor = whole_days;
         } else {
             strip_adjacent_connectors(&mut tokens);
-            if let Some(kind) = leftover_temporal_kind(normalized, &tokens) {
+            if let Some(kind) = leftover_temporal_kind(normalized, &tokens, &LeftoverCtx::default())
+            {
                 return Ok(leftover_anchor_clarification(kind));
             }
             let title = extract_title(normalized, &tokens);
@@ -618,7 +619,11 @@ pub fn propose_with_clarification(
 
     // 8. Extract reminder title after stripping adjacent schedule connectors
     strip_adjacent_connectors(&mut tokens);
-    if let Some(kind) = leftover_temporal_kind(normalized, &tokens) {
+    let ctx = LeftoverCtx {
+        hour: Some(hour),
+        recurrence,
+    };
+    if let Some(kind) = leftover_temporal_kind(normalized, &tokens, &ctx) {
         return Ok(leftover_anchor_clarification(kind));
     }
     let title = extract_title(normalized, &tokens);
@@ -838,8 +843,10 @@ fn relative_day_offset(norm: &str) -> Option<i64> {
     match norm {
         "aaj" | "today" | "आज" => Some(0),
         "kal" | "kall" | "tomorrow" | "tmrw" | "tmr" | "tmrrw" | "tomo" | "tommorow"
-        | "tomorow" | "tommorrow" | "tmorrow" | "2moro" | "कल" => Some(1),
-        "parso" | "parsoo" | "parsu" | "parsoon" | "parson" | "परसों" | "परसो" => {
+        | "tomorow" | "tommorrow" | "tmorrow" | "2moro" | "tmw" | "tmrow" | "tmro" | "कल" => {
+            Some(1)
+        }
+        "parso" | "parsoo" | "parsu" | "parsun" | "parsoon" | "parson" | "परसों" | "परसो" => {
             Some(2)
         }
         _ => None,
@@ -849,7 +856,7 @@ fn relative_day_offset(norm: &str) -> Option<i64> {
 fn is_relative_day_word(norm: &str) -> bool {
     // "kl" is not aliased to kal (it collides with KL abbreviations), but a leftover
     // "kl" still fails closed rather than silently scheduling today.
-    relative_day_offset(norm).is_some() || norm == "kl"
+    relative_day_offset(norm).is_some() || matches!(norm, "kl" | "kaal")
 }
 
 fn is_day_or_longer_unit(norm: &str) -> bool {
@@ -883,11 +890,23 @@ enum LeftoverKind {
     Time,
 }
 
-/// Broad fail-closed check: after parsing, no leftover title token may look temporal. A
-/// clarifying question is cheap; silently dropping a day, date, or clock token would
-/// schedule the wrong moment. Any token with a digit, and any word from the temporal
-/// vocabulary below, blocks the schedule. Date-class leftovers win over time-class ones.
-fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> {
+/// Parse-time facts that decide whether a leftover title token is content or a schedule hint.
+#[derive(Clone, Copy, Default)]
+struct LeftoverCtx {
+    /// Resolved 24-hour clock hour, when the reminder has a clock time.
+    hour: Option<u8>,
+    /// The recurrence (daily/weekly/monthly/every-N-days) already parsed, if any.
+    recurrence: Option<RecurrenceKind>,
+}
+
+/// Broad fail-closed check: after parsing, no leftover title token may change WHEN the
+/// reminder fires. A clarifying question is cheap; silently dropping a day, date, or clock
+/// token would schedule the wrong moment. Tokens that clearly cannot be a date or time in
+/// context (`room 302`, `2 kg`, `Rs 500`, `50%`, a phone number, `Q3`, `first aid`, a day-part
+/// word that matches the resolved hour) are content and stay in the title; everything else
+/// that contains a digit or is temporal vocabulary blocks the schedule. Date-class leftovers
+/// win over time-class ones.
+fn leftover_temporal_kind(text: &str, tokens: &[Token], ctx: &LeftoverCtx) -> Option<LeftoverKind> {
     let n = tokens.len();
     let live = |j: usize| j < n && !tokens[j].consumed;
     let mut found = None;
@@ -908,22 +927,25 @@ fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> 
             ""
         };
         let is_clock_word = |t: &str| matches!(t, "am" | "pm" | "baje" | "बजे");
-        let kind = if w.contains(|c: char| c.is_ascii_digit()) {
-            // "10:30", "5 PM", "9 baje" are clock tokens; every other digit token is a date.
-            if w.contains(':') || is_clock_word(next) || w.ends_with("am") || w.ends_with("pm") {
-                Some(LeftoverKind::Time)
-            } else {
-                Some(LeftoverKind::Date)
+        let kind = if w.contains(is_any_digit) {
+            classify_digit_token(&ascii_digits(w), prev, next)
+        } else if let Some(dp) = leftover_day_part(w) {
+            // "morning walk at 7 am" is content; "night walk at 7 am" conflicts with the hour.
+            match ctx.hour {
+                Some(h) if day_part_content_window(dp, h) => None,
+                _ => Some(LeftoverKind::Time),
             }
         } else if is_time_word(w)
+            || is_clock_idiom_leftover(w, prev, next)
             || (parse_number_or_word(w).is_some()
                 && (prev == "at"
                     || is_clock_word(next)
                     || matches!(next, "o'clock" | "oclock" | "o\u{2019}clock")))
         {
-            // A spelled number next to "at"/"baje"/"o'clock" is a second clock time.
+            // A spelled number next to "at"/"baje"/"o'clock", "half past five" or
+            // "saade paanch" is a second clock time.
             Some(LeftoverKind::Time)
-        } else if is_temporal_date_word(text, tokens, i, w, prev, next) {
+        } else if is_temporal_date_word(text, tokens, i, w, prev, next, ctx) {
             Some(LeftoverKind::Date)
         } else {
             None
@@ -935,6 +957,759 @@ fn leftover_temporal_kind(text: &str, tokens: &[Token]) -> Option<LeftoverKind> 
         }
     }
     found
+}
+
+/// Connectors that introduce a date or time ("at 5", "on 12", "ko", "tak", ...).
+fn is_date_connector(t: &str) -> bool {
+    matches!(
+        t,
+        "at" | "on"
+            | "by"
+            | "the"
+            | "till"
+            | "til"
+            | "until"
+            | "before"
+            | "after"
+            | "from"
+            | "in"
+            | "of"
+            | "ko"
+            | "se"
+            | "tak"
+            | "baje"
+            | "को"
+            | "से"
+            | "तक"
+            | "बजे"
+    )
+}
+
+/// Unit, currency, and quantity words that make a preceding number a quantity ("2 kg",
+/// "500 rs", "50 %"). Time units (hours, din, weeks, ...) are deliberately absent.
+fn is_content_unit(t: &str) -> bool {
+    matches!(
+        t,
+        "kg" | "kgs"
+            | "kilo"
+            | "kilos"
+            | "किलो"
+            | "g"
+            | "gm"
+            | "gms"
+            | "gram"
+            | "grams"
+            | "ग्राम"
+            | "mg"
+            | "l"
+            | "ltr"
+            | "litre"
+            | "litres"
+            | "liter"
+            | "liters"
+            | "लीटर"
+            | "ml"
+            | "rs"
+            | "inr"
+            | "rupee"
+            | "rupees"
+            | "rupaye"
+            | "रुपये"
+            | "रुपए"
+            | "रुपया"
+            | "₹"
+            | "$"
+            | "usd"
+            | "dollar"
+            | "dollars"
+            | "%"
+            | "percent"
+            | "प्रतिशत"
+            | "x"
+            | "pcs"
+            | "pc"
+            | "piece"
+            | "pieces"
+            | "पीस"
+            | "nos"
+            | "packet"
+            | "packets"
+            | "item"
+            | "items"
+            | "people"
+            | "person"
+            | "persons"
+            | "लोग"
+            | "log"
+            | "guests"
+            | "members"
+            | "km"
+            | "kms"
+            | "cm"
+            | "mm"
+            | "meter"
+            | "meters"
+            | "metre"
+            | "metres"
+            | "tablet"
+            | "tablets"
+            | "pill"
+            | "pills"
+            | "capsule"
+            | "capsules"
+            | "dose"
+            | "doses"
+            | "copies"
+            | "bottle"
+            | "bottles"
+            | "glass"
+            | "glasses"
+            | "cup"
+            | "cups"
+            | "can"
+            | "cans"
+            | "box"
+            | "boxes"
+            | "bag"
+            | "bags"
+            | "dozen"
+            | "darjan"
+            | "seat"
+            | "seats"
+            | "ticket"
+            | "tickets"
+            | "mb"
+            | "gb"
+            | "tb"
+            | "kb"
+    )
+}
+
+/// Nouns and currency markers that make a following number an identifier or amount
+/// ("room 302", "flat 12", "Rs 500", "invoice 4521").
+fn is_content_noun_before_number(t: &str) -> bool {
+    matches!(
+        t,
+        "room"
+            | "flat"
+            | "floor"
+            | "apt"
+            | "apartment"
+            | "block"
+            | "gate"
+            | "bus"
+            | "route"
+            | "no"
+            | "number"
+            | "nambar"
+            | "नंबर"
+            | "seat"
+            | "table"
+            | "platform"
+            | "plot"
+            | "house"
+            | "shop"
+            | "door"
+            | "cabin"
+            | "ward"
+            | "batch"
+            | "level"
+            | "grade"
+            | "class"
+            | "chapter"
+            | "page"
+            | "pg"
+            | "step"
+            | "unit"
+            | "section"
+            | "item"
+            | "ticket"
+            | "invoice"
+            | "order"
+            | "id"
+            | "ref"
+            | "flight"
+            | "train"
+            | "locker"
+            | "code"
+            | "model"
+            | "version"
+            | "lane"
+            | "building"
+            | "tower"
+            | "wing"
+            | "sector"
+            | "phase"
+            | "exit"
+            | "bay"
+            | "hall"
+            | "pin"
+            | "otp"
+            | "account"
+            | "kamra"
+            | "कमरा"
+            | "फ्लैट"
+            | "rs"
+            | "inr"
+            | "usd"
+            | "rupees"
+            | "rupaye"
+            | "₹"
+            | "$"
+    )
+}
+
+fn is_hour_or_minute_unit(t: &str) -> bool {
+    matches!(
+        t,
+        "hour"
+            | "hours"
+            | "hr"
+            | "hrs"
+            | "ghanta"
+            | "ghante"
+            | "घंटा"
+            | "घंटे"
+            | "minute"
+            | "minutes"
+            | "min"
+            | "mins"
+            | "मिनट"
+            | "second"
+            | "seconds"
+            | "sec"
+            | "secs"
+    )
+}
+
+fn is_year_unit(t: &str) -> bool {
+    matches!(t, "year" | "years" | "saal" | "sal" | "साल")
+}
+
+/// A token containing a digit: a clock or date token, or content (quantity, identifier,
+/// phone number, product code). Returns `None` for content.
+fn classify_digit_token(w: &str, prev: &str, next: &str) -> Option<LeftoverKind> {
+    use LeftoverKind::{Date, Time};
+    let clockish = |s: &str| {
+        !s.is_empty()
+            && s.chars()
+                .all(|c| c.is_ascii_digit() || c == ':' || c == '.')
+    };
+    let clock_word_next = matches!(
+        next,
+        "am" | "pm" | "baje" | "बजे" | "o'clock" | "oclock" | "o\u{2019}clock"
+    );
+    // Clock forms: "10:30", "10am", "9baje", "5 PM", "9 baje".
+    if w.contains(':')
+        || w.strip_suffix("am")
+            .or_else(|| w.strip_suffix("pm"))
+            .or_else(|| w.strip_suffix("baje"))
+            .or_else(|| w.strip_suffix("बजे"))
+            .is_some_and(clockish)
+        || (clockish(w) && clock_word_next)
+    {
+        return Some(Time);
+    }
+    // Symbol-marked quantities and amounts: "50%", "₹500", "$20".
+    if w.contains(['%', '₹', '$']) {
+        return None;
+    }
+    // "2 hours", "3 din", "1 year": another offset, never content.
+    if is_hour_or_minute_unit(next) {
+        return Some(Time);
+    }
+    if is_day_or_longer_unit(next) || is_year_unit(next) {
+        return Some(Date);
+    }
+    let digits_only = w.chars().all(|c| c.is_ascii_digit());
+    let digit_count = w.chars().filter(char::is_ascii_digit).count();
+    let has_letter = w.chars().any(char::is_alphabetic);
+    // Ordinal dates: "2nd", "5th", "22nd".
+    if let Some(stem) = ["st", "nd", "rd", "th"]
+        .iter()
+        .find_map(|s| w.strip_suffix(s))
+        && !stem.is_empty()
+        && stem.chars().all(|c| c.is_ascii_digit())
+    {
+        return Some(Date);
+    }
+    if has_letter {
+        return classify_mixed_alphanumeric(w);
+    }
+    if !digits_only {
+        // "15/12", "2026-12-20", "1.5", "98765-43210", "+919876543210".
+        return if digit_count >= 10 || is_content_unit(next) || is_content_noun_before_number(prev)
+        {
+            None
+        } else {
+            Some(Date)
+        };
+    }
+    let value = w.parse::<u64>().unwrap_or(u64::MAX);
+    if value <= 31 && is_date_connector(prev) {
+        return Some(Date);
+    }
+    if is_content_unit(next) || is_content_noun_before_number(prev) {
+        return None;
+    }
+    // A 10+ digit number is a phone number or account number.
+    if digit_count >= 10 {
+        return None;
+    }
+    // A leading zero on a multi-digit token is never a quantity: "0930", "0530", "05".
+    let hhmm_shaped = (3..=4).contains(&digit_count) && value / 100 <= 23 && value % 100 <= 59;
+    if digit_count >= 2 && w.starts_with('0') {
+        return Some(if hhmm_shaped { Time } else { Date });
+    }
+    // HHMM after "at" or before "hrs": "at 930", "1830 hrs".
+    if hhmm_shaped && (prev == "at" || matches!(next, "hrs" | "hr" | "hours" | "h")) {
+        return Some(Time);
+    }
+    // A bare 4-digit year-like number.
+    if (1900..=2200).contains(&value) {
+        return Some(Date);
+    }
+    // 4-digit 24-hour times ("1730", "by 1730", "se 1730") and any 3-digit HHMM after a
+    // date connector. A bare 3-digit number stays content ("call 100", "500 steps").
+    if hhmm_shaped && (digit_count == 4 || is_date_connector(prev)) {
+        return Some(Time);
+    }
+    // Compact numeric dates: DDMM ("2512"), DDMMYY ("251226"), DDMMYYYY / YYYYMMDD.
+    if compact_date_shaped(w) {
+        return Some(Date);
+    }
+    if value > 31 { None } else { Some(Date) }
+}
+
+/// "2512", "251226", "25122026", "20261225": a day-month(-year) squashed into digits.
+fn compact_date_shaped(w: &str) -> bool {
+    let num = |r: std::ops::Range<usize>| w.get(r).and_then(|p| p.parse::<u32>().ok());
+    let dm = |d: Option<u32>, m: Option<u32>| matches!((d, m), (Some(d), Some(m)) if (1..=31).contains(&d) && (1..=12).contains(&m));
+    match w.len() {
+        4 => dm(num(0..2), num(2..4)),
+        6 => dm(num(0..2), num(2..4)),
+        8 => {
+            dm(num(0..2), num(2..4))
+                || (num(0..4).is_some_and(|y| (1900..=2200).contains(&y))
+                    && dm(num(6..8), num(4..6)))
+        }
+        _ => false,
+    }
+}
+
+fn is_any_digit(c: char) -> bool {
+    c.is_ascii_digit() || ('\u{966}'..='\u{96F}').contains(&c)
+}
+
+/// Devanagari digits mapped to ASCII so `१५को` classifies like `15ko`.
+fn ascii_digits(w: &str) -> String {
+    w.chars()
+        .map(|c| match c {
+            '\u{966}'..='\u{96F}' => char::from(b'0' + (c as u32 - 0x966) as u8),
+            _ => c,
+        })
+        .collect()
+}
+
+/// Letter runs that carry schedule meaning when glued to a number ("5bje", "15ko", "2hr",
+/// "21h30", "2day", "5p.m").
+fn temporal_letter_run(run: &str) -> Option<LeftoverKind> {
+    use LeftoverKind::{Date, Time};
+    if parse_month_name(run).is_some()
+        || parse_weekday(run).is_some()
+        || is_relative_day_word(run)
+        || is_day_or_longer_unit(run)
+        || is_year_unit(run)
+        || is_date_connector(run)
+        || matches!(
+            run,
+            "vi" | "vin"
+                | "va"
+                | "wi"
+                | "win"
+                | "wa"
+                | "वीं"
+                | "वी"
+                | "वां"
+                | "वा"
+                | "tarikh"
+                | "tareekh"
+                | "तारीख"
+                | "d"
+                | "w"
+                | "wk"
+                | "wks"
+                | "yr"
+                | "yrs"
+                | "mo"
+                | "mos"
+                | "ke"
+                | "ki"
+                | "के"
+                | "की"
+                | "nite"
+                | "mrw"
+                | "morrow"
+                | "moro"
+                | "morow"
+                | "tommorow"
+                | "tomorow"
+        )
+    {
+        return Some(Date);
+    }
+    if is_hour_or_minute_unit(run)
+        || matches!(
+            run,
+            "am" | "pm"
+                | "a"
+                | "p"
+                | "h"
+                | "hh"
+                | "baje"
+                | "bje"
+                | "baj"
+                | "bajkar"
+                | "bajke"
+                | "बजे"
+                | "बजकर"
+        )
+    {
+        return Some(Time);
+    }
+    None
+}
+
+/// A token with digits and letters. Fail closed: only a short allow-list of product and
+/// quantity shapes ("Q3", "v2", "i5", "covid19", "4k", "3pcs") is content; any other glued
+/// letter run is a clarification, whatever it spells.
+fn classify_mixed_alphanumeric(w: &str) -> Option<LeftoverKind> {
+    // "5p.m.", "7a.m": dots inside the letter run belong to the clock word.
+    let squashed: String = if w.contains('.') {
+        w.chars().filter(|&c| c != '.').collect()
+    } else {
+        w.to_string()
+    };
+    let is_digit = |c: char| c.is_ascii_digit();
+    let runs: Vec<&str> = squashed
+        .split(is_digit)
+        .map(|r| r.trim_matches(|c: char| c.is_ascii_punctuation()))
+        .filter(|r| !r.is_empty())
+        .collect();
+    let mut kind = None;
+    for run in &runs {
+        match temporal_letter_run(run) {
+            Some(LeftoverKind::Date) => return Some(LeftoverKind::Date),
+            Some(k) => kind = Some(k),
+            None => {}
+        }
+    }
+    if kind.is_some() {
+        return kind;
+    }
+    let first_is_digit = squashed.starts_with(is_digit);
+    let content_suffix = |r: &str| {
+        is_content_unit(r) || matches!(r, "k" | "bhk" | "gb" | "mb" | "tb" | "kb" | "kw" | "mah")
+    };
+    if first_is_digit {
+        // "4k", "3pcs", "2kg": a single trailing quantity unit.
+        if runs.len() == 1 && content_suffix(runs[0]) {
+            return None;
+        }
+        // "5k10": digit-first with an unknown suffix could be anything temporal.
+        return Some(LeftoverKind::Date);
+    }
+    // Letters then digits ("Q3", "v2", "i5", "covid19", "mp3"): one prefix run only.
+    let digits_start = squashed.find(is_digit).unwrap_or(0);
+    let tail_has_letters = squashed[digits_start..].chars().any(char::is_alphabetic);
+    if runs.len() == 1 && !tail_has_letters {
+        None
+    } else {
+        Some(LeftoverKind::Date)
+    }
+}
+
+/// Day-part words that are also clock vocabulary when they are left in the title.
+fn leftover_day_part(w: &str) -> Option<DayPart> {
+    match w {
+        "subah" | "सुबह" | "morning" => Some(DayPart::Morning),
+        "dopahar" | "दोपहर" | "afternoon" => Some(DayPart::Afternoon),
+        "shaam" | "sham" | "शाम" | "evening" => Some(DayPart::Evening),
+        "raat" | "रात" | "night" => Some(DayPart::Night),
+        _ => None,
+    }
+}
+
+/// Hour windows (24h, inclusive) in which a day-part word left in the title is just
+/// content: morning 4-11, afternoon 12-16, evening 16-20, night 19-23 or 0-3.
+fn day_part_content_window(dp: DayPart, hour: u8) -> bool {
+    match dp {
+        DayPart::Morning => (4..=11).contains(&hour),
+        DayPart::Afternoon => (12..=16).contains(&hour),
+        DayPart::Evening => (16..=20).contains(&hour),
+        DayPart::Night => hour >= 19 || hour <= 3,
+    }
+}
+
+/// A second clock time spelled as an idiom: "half past five", "quarter to six",
+/// "saade paanch", "sava do", "paune chaar", "dedh baje".
+fn is_clock_idiom_leftover(w: &str, prev: &str, next: &str) -> bool {
+    match w {
+        "saade" | "sade" | "sadhe" | "साढे" | "sava" | "sawa" | "सवा" | "paune" | "pone" | "पौने" => {
+            parse_hour_1_to_12(next).is_some()
+        }
+        "dedh" | "डेढ" | "डेढ़" | "dhai" | "ढाई" => {
+            matches!(next, "baje" | "बजे")
+        }
+        "half" | "quarter" => matches!(next, "past" | "to"),
+        "past" => {
+            parse_number_or_word(next).is_some()
+                && (matches!(prev, "half" | "quarter") || parse_number_or_word(prev).is_some())
+        }
+        _ => false,
+    }
+}
+
+fn is_schedule_connector(t: &str) -> bool {
+    is_date_connector(t)
+        || matches!(
+            t,
+            "and" | "or" | "aur" | "ya" | "to" | "am" | "pm" | "और" | "या"
+        )
+}
+
+/// Recurrence adjectives. With a recurrence already parsed they describe the task
+/// ("weekly update"); without one they may mean the reminder itself repeats.
+fn is_frequency_adjective(w: &str) -> bool {
+    matches!(
+        w,
+        "weekly"
+            | "nightly"
+            | "yearly"
+            | "annually"
+            | "annual"
+            | "fortnightly"
+            | "biweekly"
+            | "hourly"
+            | "monthly"
+            | "daily"
+            | "everyday"
+            | "quarterly"
+            | "rozana"
+            | "rojana"
+            | "rozaana"
+            | "rojaana"
+            | "dainik"
+            | "दैनिक"
+            | "saptahik"
+            | "सप्ताहिक"
+            | "साप्ताहिक"
+            | "masik"
+            | "मासिक"
+            | "varshik"
+            | "वार्षिक"
+            | "pakshik"
+            | "पाक्षिक"
+            | "रोजाना"
+    )
+}
+
+/// Days between occurrences implied by a frequency adjective (hourly counts as 0).
+fn frequency_period_days(w: &str) -> u32 {
+    match w {
+        "hourly" => 0,
+        "daily" | "everyday" | "nightly" | "rozana" | "rojana" | "rozaana" | "rojaana"
+        | "रोजाना" | "dainik" | "दैनिक" => 1,
+        "weekly" | "saptahik" | "सप्ताहिक" | "साप्ताहिक" => 7,
+        "fortnightly" | "biweekly" | "pakshik" | "पाक्षिक" => 14,
+        "monthly" | "masik" | "मासिक" => 30,
+        "quarterly" => 91,
+        _ => 365,
+    }
+}
+
+fn recurrence_period_days(r: RecurrenceKind) -> u32 {
+    match r {
+        RecurrenceKind::Daily => 1,
+        RecurrenceKind::Weekly { .. } => 7,
+        RecurrenceKind::MonthlyOnDay { .. } => 30,
+        RecurrenceKind::EveryNDays { interval_days } => interval_days,
+    }
+}
+
+/// Fixed noun phrases whose frequency word is part of the name ("daily wage").
+fn is_frequency_compound_noun(adj: &str, next: &str) -> bool {
+    match adj {
+        "daily" | "hourly" => matches!(next, "wage" | "wages" | "rate" | "rates" | "newspaper"),
+        "dainik" | "दैनिक" => matches!(next, "jagran" | "bhaskar" | "जागरण" | "भास्कर"),
+        _ => false,
+    }
+}
+
+/// Hindi ordinals: "pehli", "doosra", "paanchvi", "पहली", "दूसरी", "पांचवीं". The first
+/// four are common content words; `-vi` forms (5th and up) are date-like.
+fn is_hindi_ordinal_low(w: &str) -> bool {
+    matches!(
+        w,
+        "pehli"
+            | "pehla"
+            | "pahli"
+            | "pahla"
+            | "पहली"
+            | "पहला"
+            | "doosri"
+            | "doosra"
+            | "dusri"
+            | "dusra"
+            | "दूसरी"
+            | "दूसरा"
+            | "teesri"
+            | "teesra"
+            | "तीसरी"
+            | "तीसरा"
+            | "chauthi"
+            | "chautha"
+            | "चौथी"
+            | "चौथा"
+    )
+}
+
+fn is_hindi_ordinal_high(w: &str) -> bool {
+    if matches!(w, "chhathi" | "chhatha" | "छठी" | "छठा" | "छठवीं") {
+        return true;
+    }
+    [
+        "vi",
+        "vin",
+        "wi",
+        "win",
+        "va",
+        "wa",
+        "ve",
+        "we",
+        "वीं",
+        "वी",
+        "वां",
+        "वा",
+        "वें",
+        "वे",
+    ]
+    .iter()
+    .any(|suffix| {
+        w.strip_suffix(suffix).is_some_and(|stem| {
+            !stem.is_empty()
+                && !stem.chars().all(|c| c.is_ascii_digit())
+                && parse_number_or_word(stem).is_some_and(|n| n >= 5)
+        })
+    })
+}
+
+fn is_spelled_tens(w: &str) -> bool {
+    matches!(w, "twenty" | "thirty" | "bees" | "tees" | "बीस" | "तीस")
+}
+
+fn is_weekday_or_month(t: &str) -> bool {
+    parse_weekday(t).is_some() || parse_month_name(t).is_some()
+}
+
+/// "the first", "on the 2nd", "first of", "first monday", "pehli ko", "mahine ki pehli",
+/// an ordinal next to a month: date context. "first aid", "second hand" is not.
+fn ordinal_has_date_context(tokens: &[Token], i: usize, prev: &str, next: &str) -> bool {
+    // A weekday or month already consumed as the date anchor ("first monday", "dec first")
+    // still gives the ordinal a date context.
+    let raw_next = tokens.get(i + 1).map_or("", |t| t.norm.as_str());
+    let raw_prev = i.checked_sub(1).map_or("", |j| tokens[j].norm.as_str());
+    let live_prev2 = if i > 1 && !tokens[i - 1].consumed && !tokens[i - 2].consumed {
+        tokens[i - 2].norm.as_str()
+    } else {
+        ""
+    };
+    // "twenty fifth", "thirty first": a spelled tens word makes one compound ordinal.
+    if is_spelled_tens(raw_prev) {
+        return true;
+    }
+    if matches!(
+        next,
+        "of" | "ko"
+            | "को"
+            | "tak"
+            | "se"
+            | "तक"
+            | "से"
+            | "till"
+            | "until"
+            | "by"
+            | "before"
+            | "tarikh"
+            | "tareekh"
+            | "तारीख"
+            | "date"
+            | "tithi"
+            | "week"
+            | "hafte"
+            | "hafta"
+            | "day"
+            | "din"
+            | "दिन"
+            | "month"
+            | "mahine"
+            | "महीने"
+    ) || is_weekday_or_month(raw_next)
+        || is_weekday_or_month(raw_prev)
+    {
+        return true;
+    }
+    // "the first aid kit", "on the first floor": the noun makes the ordinal content.
+    if matches!(
+        next,
+        "aid"
+            | "floor"
+            | "class"
+            | "draft"
+            | "round"
+            | "edition"
+            | "place"
+            | "prize"
+            | "gear"
+            | "step"
+            | "chapter"
+            | "page"
+            | "half"
+            | "term"
+            | "lesson"
+            | "semester"
+            | "person"
+            | "time"
+            | "baar"
+            | "बार"
+    ) {
+        return false;
+    }
+    // A trailing ordinal with nothing after it ("pay rent fifth") is a day of the month.
+    if next.is_empty() {
+        return true;
+    }
+    matches!(
+        prev,
+        "the"
+            | "on"
+            | "of"
+            | "every"
+            | "har"
+            | "हर"
+            | "is"
+            | "इस"
+            | "by"
+            | "till"
+            | "until"
+            | "before"
+            | "after"
+            | "from"
+    ) || (matches!(prev, "ki" | "ke" | "की" | "के")
+        && matches!(
+            live_prev2,
+            "mahine" | "mahina" | "महीने" | "महीना" | "month" | "hafte" | "हफ्ते"
+        ))
 }
 
 fn strip_possessive(w: &str) -> &str {
@@ -1008,6 +1783,7 @@ fn is_temporal_date_word(
     w: &str,
     prev: &str,
     next: &str,
+    ctx: &LeftoverCtx,
 ) -> bool {
     // "sat"/"sun"/"wed" are also ordinary words: only temporal next to another anchor.
     if matches!(w, "sat" | "sun" | "wed") {
@@ -1023,7 +1799,42 @@ fn is_temporal_date_word(
     {
         return true;
     }
-    if is_vocab_date_word(w) || is_ordinal_word(w) {
+    // "weekly update" is content once a recurrence was parsed and a noun follows; without
+    // a parsed recurrence "weekly report at 5pm" may mean the reminder itself repeats.
+    if is_frequency_adjective(w) {
+        let noun_follows = !next.is_empty() && !is_schedule_connector(next);
+        let content = noun_follows
+            && ctx.recurrence.is_some_and(|r| {
+                // "daily medicine" inside a weekly rule conflicts with it; "weekly update"
+                // inside a daily rule, or a known compound noun, is just the task's name.
+                frequency_period_days(w) >= recurrence_period_days(r)
+                    || is_frequency_compound_noun(w, next)
+            });
+        return !content;
+    }
+    // "twenty fifth": the tens word of a space-separated compound ordinal.
+    if is_spelled_tens(w) && (is_ordinal_word(next) || is_hindi_ordinal_high(next)) {
+        return true;
+    }
+    // "first aid kit" is content; "the first", "first of", "pehli ko" are dates. Ordinals
+    // above tenth ("twenty-fifth", "pandrahvi") are always date-like.
+    if is_ordinal_word(w) || is_hindi_ordinal_low(w) || is_hindi_ordinal_high(w) {
+        let low = matches!(
+            w,
+            "first"
+                | "second"
+                | "third"
+                | "fourth"
+                | "fifth"
+                | "sixth"
+                | "seventh"
+                | "eighth"
+                | "ninth"
+                | "tenth"
+        ) || is_hindi_ordinal_low(w);
+        return !low || ordinal_has_date_context(tokens, i, prev, next);
+    }
+    if is_vocab_date_word(w) {
         return true;
     }
     // Spelled numbers are dates only next to a date connector or unit: "paanch ko",
@@ -1086,19 +1897,16 @@ fn is_temporal_date_word(
 
 /// Context-free temporal vocabulary: a leftover token in this set can change the day.
 fn is_vocab_date_word(w: &str) -> bool {
-    parse_weekday(w).is_some()
+    is_frequency_adjective(w)
+        || parse_weekday(w).is_some()
         || parse_month_name(w).is_some()
         || is_relative_day_word(w)
         || matches!(
             w,
-            "weekly"
-                | "nightly"
-                | "yearly"
-                | "annually"
-                | "fortnightly"
-                | "biweekly"
-                | "hourly"
-                | "monthly"
+            "fortnight"
+                | "fortnights"
+                | "pakhwada"
+                | "पखवाडा"
                 | "each"
                 | "pratyek"
                 | "प्रत्येक"
@@ -1114,15 +1922,11 @@ fn is_vocab_date_word(w: &str) -> bool {
                 | "weekdays"
                 | "weekend"
                 | "weekends"
-                | "daily"
-                | "everyday"
                 | "roz"
                 | "roj"
-                | "rozana"
-                | "rojana"
                 | "रोज"
-                | "रोजाना"
                 | "प्रतिदिन"
+                | "pratidin"
                 | "every"
                 | "har"
                 | "हर"
@@ -1532,11 +2336,18 @@ fn parse_number_or_word(norm: &str) -> Option<u32> {
 
 fn parse_weekday(norm: &str) -> Option<u8> {
     match norm {
-        "monday" | "mondays" | "mon" | "somvaar" | "somwar" | "सोमवार" => Some(1),
-        "tuesday" | "tuesdays" | "tue" | "tues" | "mangalvaar" | "mangalwar" | "मंगलवार" => {
-            Some(2)
+        "monday" | "mondays" | "mon" | "somvaar" | "somvar" | "somwar" | "सोमवार" => {
+            Some(1)
         }
-        "wednesday" | "wednesdays" | "wed" | "budhvaar" | "budhwar" | "बुधवार" => {
+        "tuesday"
+        | "tuesdays"
+        | "tue"
+        | "tues"
+        | "mangalvaar"
+        | "mangalvar"
+        | "mangalwar"
+        | "मंगलवार" => Some(2),
+        "wednesday" | "wednesdays" | "wed" | "budhvaar" | "budhvar" | "budhwar" | "बुधवार" => {
             Some(3)
         }
         "thursday"
@@ -1545,6 +2356,7 @@ fn parse_weekday(norm: &str) -> Option<u8> {
         | "thur"
         | "thurs"
         | "guruvaar"
+        | "guruvar"
         | "guruwar"
         | "brihaspativaar"
         | "brihaspatiwar"
@@ -1552,14 +2364,14 @@ fn parse_weekday(norm: &str) -> Option<u8> {
         | "वीरवार"
         | "गुरुवार"
         | "बृहस्पतिवार" => Some(4),
-        "friday" | "fridays" | "fri" | "shukravaar" | "shukrawar" | "शुक्रवार" => {
+        "friday" | "fridays" | "fri" | "shukravaar" | "shukravar" | "shukrawar" | "शुक्रवार" => {
             Some(5)
         }
-        "saturday" | "saturdays" | "sat" | "shanivaar" | "shaniwar" | "शनिवार" => {
+        "saturday" | "saturdays" | "sat" | "shanivaar" | "shanivar" | "shaniwar" | "शनिवार" => {
             Some(6)
         }
-        "sunday" | "sundays" | "sun" | "ravivaar" | "raviwar" | "itvaar" | "itwar" | "रविवार"
-        | "इतवार" => Some(7),
+        "sunday" | "sundays" | "sun" | "ravivaar" | "ravivar" | "raviwar" | "itvaar" | "itwar"
+        | "रविवार" | "इतवार" => Some(7),
         _ => None,
     }
 }
@@ -1906,6 +2718,7 @@ enum RecurrenceParse {
 
 fn extract_recurrence(tokens: &mut [Token]) -> Result<RecurrenceParse> {
     let n = tokens.len();
+    let mut missing_monthly = false;
     for i in 0..n {
         if tokens[i].consumed {
             continue;
@@ -1919,11 +2732,14 @@ fn extract_recurrence(tokens: &mut [Token]) -> Result<RecurrenceParse> {
                 | "everyday"
                 | "rozana"
                 | "rojana"
+                | "rozaana"
+                | "rojaana"
                 | "roz"
                 | "roj"
                 | "रोज"
                 | "रोजाना"
                 | "प्रतिदिन"
+                | "pratidin"
         ) {
             mark_consumed(tokens, i, i + 1);
             return Ok(RecurrenceParse::Found(RecurrenceKind::Daily));
@@ -1945,7 +2761,9 @@ fn extract_recurrence(tokens: &mut [Token]) -> Result<RecurrenceParse> {
                 mark_consumed(tokens, i, end_idx);
                 return Ok(RecurrenceParse::Found(RecurrenceKind::MonthlyOnDay { day }));
             }
-            return Ok(RecurrenceParse::MissingMonthlyDay);
+            // "monthly report every Monday ...": keep scanning, a later recurrence wins.
+            missing_monthly = true;
+            continue;
         }
 
         // Phrases starting with "har" / "every" / "हर"
@@ -2013,7 +2831,11 @@ fn extract_recurrence(tokens: &mut [Token]) -> Result<RecurrenceParse> {
             }
         }
     }
-    Ok(RecurrenceParse::None)
+    Ok(if missing_monthly {
+        RecurrenceParse::MissingMonthlyDay
+    } else {
+        RecurrenceParse::None
+    })
 }
 
 fn parse_monthly_tail(tokens: &[Token], start: usize) -> Result<Option<(u8, usize)>> {
@@ -3413,5 +4235,363 @@ mod tests {
         assert_eq!(parsed_at("kal 9 AM sun salutations").0, "sun salutations");
         assert_eq!(parsed_at("kal 9 AM sat with team").0, "sat with team");
         assert_eq!(parsed_at("on Friday 25 December 2026 9 AM call").0, "call");
+    }
+
+    fn clarify_reason(text: &str) -> ClarificationReason {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        match propose_with_clarification(text, "Asia/Kolkata", now).unwrap() {
+            ScheduleParseOutcome::Clarify { reason, .. } => reason,
+            other => panic!("expected clarify for {text:?}, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn numbers_that_cannot_be_dates_or_times_stay_in_the_title() {
+        for (text, title) in [
+            ("tomorrow at 5 PM room 302 meeting", "room 302 meeting"),
+            ("tomorrow at 5 PM pay 500 rs", "pay 500 rs"),
+            ("tomorrow at 5 PM Rs 1500 rent", "Rs 1500 rent"),
+            ("tomorrow at 5 PM claim 50% discount", "claim 50% discount"),
+            ("tomorrow at 5 PM call 9876543210", "call 9876543210"),
+            ("tomorrow at 5 PM prepare Q3 report", "prepare Q3 report"),
+            ("tomorrow 6 PM buy 2 kg rice", "buy 2 kg rice"),
+            ("tomorrow 6 PM buy 4k monitor v2 i5", "buy 4k monitor v2 i5"),
+            ("kal 9 AM call 40", "call 40"),
+            ("in 10 minutes call room 302", "call room 302"),
+        ] {
+            assert_eq!(parsed_at(text).0, title, "{text}");
+        }
+    }
+
+    #[test]
+    fn numbers_that_could_be_dates_or_times_still_clarify() {
+        for (text, reason) in [
+            ("kal 9 AM call 15", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM call 5 ko", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM meet on 12", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM call 5th", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM call 25dec", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM call 3 days", ClarificationReason::AmbiguousDate),
+            (
+                "kal 9 AM check 2026 plan",
+                ClarificationReason::AmbiguousDate,
+            ),
+            ("kal 9 AM call 12/05", ClarificationReason::AmbiguousDate),
+            ("kal 9 AM call at 930", ClarificationReason::AmbiguousTime),
+            ("kal 9 AM call 10:30", ClarificationReason::AmbiguousTime),
+            ("kal 9 AM call 10am", ClarificationReason::AmbiguousTime),
+            ("kal 9 AM call 2 hours", ClarificationReason::AmbiguousTime),
+            ("kal 9 AM call 5 baje", ClarificationReason::AmbiguousTime),
+            (
+                "kal 9 AM call 5 o'clock",
+                ClarificationReason::AmbiguousTime,
+            ),
+        ] {
+            assert_eq!(clarify_reason(text), reason, "{text}");
+        }
+    }
+
+    #[test]
+    fn glued_clock_date_offset_and_textese_tokens_clarify() {
+        for text in [
+            "kal 9 AM call 5p.m.",
+            "kal 9 AM call 5a.m.",
+            "kal 9 AM call 7a.m",
+            "kal 9 AM call at 5p",
+            "kal 9 AM call 5a",
+            "kal 9 AM call 5bje",
+            "kal 9 AM call 5baj",
+            "kal 9 AM call 5bajkar",
+            "kal 9 AM call 21h30",
+            "kal 9 AM call 9h30",
+            "kal 9 AM call 15ko",
+            "kal 9 AM call 15को",
+            "kal 9 AM call १५को",
+            "kal 9 AM call 15tak",
+            "kal 9 AM call 15se",
+            "kal 9 AM call 15tareekh",
+            "kal 9 AM call 5ghante",
+            "kal 9 AM call 5hrs",
+            "kal 9 AM call 2hr",
+            "kal 9 AM call 30min",
+            "kal 9 AM call 5d",
+            "kal 9 AM call 3din",
+            "kal 9 AM call 2weeks",
+            "kal 9 AM call 2months",
+            "kal 9 AM call 1yr",
+            "tomorrow 9 AM call 2day",
+            "tomorrow 9 AM call 2nite",
+            "tomorrow 9 AM call 2mrw",
+            "tomorrow 9 AM call 2morrow",
+        ] {
+            assert!(
+                matches!(
+                    clarify_reason(text),
+                    ClarificationReason::AmbiguousDate | ClarificationReason::AmbiguousTime
+                ),
+                "{text}"
+            );
+        }
+        for (text, title) in [
+            ("kal 9 AM review Q3 plan", "review Q3 plan"),
+            ("kal 9 AM buy 4k monitor", "buy 4k monitor"),
+            ("kal 9 AM install v2 build", "install v2 build"),
+            ("kal 9 AM covid19 report", "covid19 report"),
+            ("kal 9 AM buy 3pcs", "buy 3pcs"),
+        ] {
+            assert_eq!(parsed_at(text).0, title, "{text}");
+        }
+    }
+
+    #[test]
+    fn four_digit_times_and_compact_dates_clarify_after_any_connector() {
+        for text in [
+            "kal 9 AM call 0930",
+            "kal 9 AM call 0530",
+            "kal 9 AM call 1730",
+            "kal 9 AM meeting 1530",
+            "kal 9 AM call by 1730",
+            "kal 9 AM call before 1730",
+            "kal 9 AM call till 1730",
+            "kal 9 AM call se 1730",
+            "kal 9 AM call 20261225",
+            "kal 9 AM call 25122026",
+            "kal 9 AM call 251226",
+            "kal 9 AM call 2512",
+            "kal 9 AM call 1225",
+        ] {
+            assert!(
+                matches!(
+                    clarify_reason(text),
+                    ClarificationReason::AmbiguousDate | ClarificationReason::AmbiguousTime
+                ),
+                "{text}"
+            );
+        }
+        assert_eq!(
+            parsed_at("kal 9 AM invoice 4521 check").0,
+            "invoice 4521 check"
+        );
+        assert_eq!(
+            parsed_at("kal 9 AM room 1730 meeting").0,
+            "room 1730 meeting"
+        );
+    }
+
+    #[test]
+    fn compound_and_trailing_ordinals_clarify() {
+        for text in [
+            "kal 9 AM call twenty fifth",
+            "kal 9 AM call thirty first",
+            "kal 9 AM call twenty first",
+            "kal 9 AM call twenty second",
+            "kal 9 AM pay bill tenth tak",
+            "kal 9 AM rent tenth tak",
+            "kal 9 AM pay rent fifth",
+            "kal 9 AM pay bill third",
+            "kal 9 AM call fifth",
+            "kal 9 AM call tenth",
+            "kal 9 AM pay bill third somvar",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousDate,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn frequency_adjectives_that_conflict_with_the_recurrence_clarify() {
+        for text in [
+            "every monday 9 AM daily medicine",
+            "har somvaar subah 9 baje rozana dawai lena",
+            "every 2 days 9 AM daily medicine",
+            "every monday 9 AM everyday medicine",
+            "every monday 9 AM hourly reminder",
+            "every month on 5 at 9 AM daily report",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousDate,
+                "{text}"
+            );
+        }
+        assert_eq!(
+            parsed_at_trigger("every day at 9 AM weekly update").0,
+            "weekly update"
+        );
+        assert_eq!(
+            parsed_at_trigger("every Monday at 9 AM daily wage report").0,
+            "daily wage report"
+        );
+    }
+
+    #[test]
+    fn ordinals_are_content_unless_next_to_date_context() {
+        for (text, title) in [
+            (
+                "tomorrow at 5 PM first aid kit check",
+                "first aid kit check",
+            ),
+            ("tomorrow at 5 PM second hand car", "second hand car"),
+            (
+                "tomorrow at 5 PM meet on the first floor",
+                "meet on the first floor",
+            ),
+            ("kal 9 AM teesri manzil pe jana", "teesri manzil pe jana"),
+            ("kal 9 AM pehli baar doctor", "pehli baar doctor"),
+            ("कल 9 AM पहली बार डॉक्टर", "पहली बार डॉक्टर"),
+        ] {
+            assert_eq!(parsed_at(text).0, title, "{text}");
+        }
+        for text in [
+            "kal 9 AM call on the first",
+            "kal 9 AM first of the month",
+            "9 AM call first monday",
+            "kal 9 AM pehli ko call",
+            "kal 9 AM paanchvi ko call",
+            "kal 9 AM mahine ki pehli call",
+            "kal 9 AM twenty-fifth call",
+            "kal 9 AM call dec first",
+            "कल 9 AM पहली को कॉल",
+            "कल 9 AM पांचवीं को कॉल",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousDate,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn frequency_adjectives_are_content_only_with_a_parsed_recurrence() {
+        assert_eq!(
+            parsed_at_trigger("every Monday at 10 AM send weekly update").0,
+            "send weekly update"
+        );
+        assert_eq!(
+            parsed_at_trigger("monthly report every Monday at 10 AM").0,
+            "monthly report"
+        );
+        assert_eq!(
+            parsed_at_trigger("har roz subah 7 baje dainik jagran padhna").0,
+            "dainik jagran padhna"
+        );
+        for text in [
+            "weekly report at 5pm",
+            "kal 9 AM quarterly review",
+            "kal 9 AM dainik report",
+            "kal 9 AM masik hisab",
+            "kal 9 AM saptahik report",
+            "कल 9 AM साप्ताहिक रिपोर्ट",
+            "kal 9 AM fortnightly review",
+            "kal 9 AM call fortnight",
+            // No noun follows, so the adjective may be the reminder's own frequency.
+            "every Monday at 9 AM send report monthly",
+            "monthly report at 5pm",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousDate,
+                "{text}"
+            );
+        }
+    }
+
+    fn parsed_at_trigger(text: &str) -> (String, Trigger) {
+        let now = "2026-12-08T04:30:00Z"
+            .parse::<Timestamp>()
+            .unwrap()
+            .as_second();
+        match propose_with_clarification(text, "Asia/Kolkata", now).unwrap() {
+            ScheduleParseOutcome::Parsed { proposal } => (proposal.title, proposal.trigger),
+            other => panic!("expected parsed for {text:?}, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn day_part_words_are_content_only_when_they_match_the_resolved_hour() {
+        for (text, title) in [
+            ("morning walk tomorrow at 7 AM", "morning walk"),
+            ("morning run tomorrow at 4 AM", "morning run"),
+            ("afternoon nap tomorrow at 2 PM", "afternoon nap"),
+            ("evening prayer tomorrow at 8 PM", "evening prayer"),
+            ("night medicine tomorrow at 11 PM", "night medicine"),
+            ("night owl tomorrow at 2 AM", "night owl"),
+            ("subah ki walk kal subah 7 baje", "subah ki walk"),
+            ("shaam ki chai kal shaam 6 baje", "shaam ki chai"),
+            ("सुबह की सैर कल सुबह 7 बजे", "सुबह की सैर"),
+        ] {
+            assert_eq!(parsed_at(text).0, title, "{text}");
+        }
+        for text in [
+            "night walk tomorrow at 7 AM",
+            "morning walk tomorrow at 7 PM",
+            "morning walk tomorrow at 12 PM",
+            "evening class tomorrow at 5 AM",
+            "afternoon nap tomorrow at 9 PM",
+            "raat ki dawai kal subah 8 baje",
+            "रात की दवाई कल सुबह 8 बजे",
+            "tonight call tomorrow at 7 AM",
+            // No clock hour to compare with.
+            "in 10 minutes morning walk",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousTime,
+                "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn second_clock_idioms_clarify() {
+        for text in [
+            "tomorrow 9 AM half past five",
+            "tomorrow 9 AM quarter past five",
+            "tomorrow 9 AM quarter to six",
+            "kal subah 9 baje saade paanch",
+            "kal 9 AM sava paanch",
+            "kal 9 AM paune chaar",
+            "kal 9 AM dedh baje call",
+            "कल सुबह 9 बजे साढ़े पांच",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousTime,
+                "{text}"
+            );
+        }
+        // "dedh ghante" in the title is a duration, not a clock idiom.
+        assert_eq!(
+            parsed_at("kal 9 AM dedh ghante ka meeting").0,
+            "dedh ghante ka meeting"
+        );
+    }
+
+    #[test]
+    fn misspelled_relative_days_parse_or_clarify() {
+        let (_, tmrw) = parsed_at("tmrw 9 AM call");
+        for text in ["tmw 9 AM call", "tmrow 9 AM call", "tmro 9 AM call"] {
+            assert_eq!(parsed_at(text), ("call".to_string(), tmrw), "{text}");
+        }
+        let (_, parso) = parsed_at("parso 9 AM call");
+        assert_eq!(parsed_at("parsun 9 AM call"), ("call".to_string(), parso));
+        for text in [
+            "kaal 9 AM call mom",
+            "kal 9 AM parsun call",
+            "kal 9 AM tmw call",
+        ] {
+            assert_eq!(
+                clarify_reason(text),
+                ClarificationReason::AmbiguousDate,
+                "{text}"
+            );
+        }
     }
 }

@@ -50,7 +50,8 @@ data class WingmanState(
     val scamCheckResult: ScamCheckResult? = null,
     val scamChecking: Boolean = false,
     val shareReminderProposal: TaskProposal? = null,
-    val shareError: String? = null
+    val shareError: String? = null,
+    val pendingRestore: PendingRestore? = null
 ) {
     val activeBrief: DailyBrief?
         get() = latestBrief?.takeIf { it.runId !in acknowledgedBriefIds }
@@ -86,6 +87,7 @@ class WingmanController(
     private val showNotification: (Notice, String) -> String = { _, _ -> "permission_denied" },
     private val defaultZoneId: () -> String = { ZoneId.systemDefault().id },
     private val clock: () -> Long = { Instant.now().epochSecond },
+    private val deleteTempFile: (String) -> Unit = { path -> runCatching { java.io.File(path).delete() } },
     initialLanguage: String = "en",
     autoRefresh: Boolean = true
 ) {
@@ -930,6 +932,104 @@ class WingmanController(
         }
     }
 
+    /**
+     * Step 1 of restore. [copy] materialises the picked file as an app-private temp file and returns its
+     * absolute path; the engine previews it without changing anything. The temp file is removed on every
+     * path except "preview succeeded and the user has not decided yet".
+     */
+    fun previewRestore(copy: suspend () -> String): Job? {
+        val started = startPreview(copy)
+        // The picked file must not vanish silently when another action (for example the
+        // auto-refresh after process recreation) is still running.
+        if (started == null) {
+            state.update {
+                it.copy(error = if (isHindiUi()) "Wingman अभी व्यस्त है। थोड़ी देर बाद फ़ाइल फिर से चुनें।"
+                    else "Wingman is busy for a moment. Choose the file again in a few seconds.")
+            }
+        }
+        return started
+    }
+
+    private fun startPreview(copy: suspend () -> String): Job? = action {
+        discardPendingRestore()
+        val path = try {
+            copy()
+        } catch (e: WingmanException) {
+            throw restoreError(e)
+        }
+        try {
+            val preview = gateway.restorePreview(path, true)
+            state.update { it.copy(pendingRestore = PendingRestore(preview, path)) }
+        } catch (e: CancellationException) {
+            deleteTempFile(path); throw e
+        } catch (e: WingmanException) {
+            deleteTempFile(path); throw restoreError(e)
+        } catch (e: Throwable) {
+            deleteTempFile(path); throw e
+        }
+    }
+
+    /** Step 2: apply exactly the previewed file (the digest is passed through), then re-sync everything. */
+    fun confirmRestore(replaceProfile: Boolean) = action {
+        val pending = state.value.pendingRestore ?: return@action
+        val report = try {
+            gateway.restore(pending.path, replaceProfile, pending.preview.digest)
+        } catch (e: WingmanException) {
+            discardPendingRestore(); throw restoreError(e)
+        } catch (e: Throwable) {
+            discardPendingRestore(); throw e
+        }
+        discardPendingRestore()
+        val summary = report.counts.summary
+        val memories = runCatching { gateway.memories(state.value.memoryQuery) }.getOrNull()
+        state.update {
+            it.copy(
+                notice = restoredNotice(summary),
+                memories = memories ?: it.memories,
+                moreMemories = memories?.let { m -> m.size == 50 } ?: it.moreMemories
+            )
+        }
+        // Restored reminders must be re-armed with the OS scheduler; refreshNow reloads state and reconciles.
+        refreshNow()
+    }
+
+    /** User-facing cancel. Ignored while a confirmed restore is reading the temp file. */
+    fun cancelRestore() { if (!state.value.busy) discardPendingRestore() }
+
+    /** Unconditional cleanup for when the screen's owner goes away (ViewModel cleared). */
+    fun releasePendingRestore() { discardPendingRestore() }
+
+    private fun discardPendingRestore() {
+        val pending = state.value.pendingRestore ?: return
+        state.update { it.copy(pendingRestore = null) }
+        deleteTempFile(pending.path)
+    }
+
+    private fun restoredNotice(s: RestoreSummary): String = if (isHindiUi()) {
+        "डेटा वापस लाया गया: ${s.addedMemories} यादें, ${s.addedConversations} बातचीत, ${s.addedReminders} रिमाइंडर जोड़े गए।"
+    } else {
+        "Restore complete: added ${s.addedMemories} memories, ${s.addedConversations} conversations and ${s.addedReminders} reminders."
+    }
+
+    /** Maps engine failures to plain, localized messages; generic engine codes are too ambiguous to show raw. */
+    private fun restoreError(e: WingmanException): WingmanException {
+        val hi = isHindiUi()
+        val message = when (e.code) {
+            "newer_schema" -> if (hi) "यह फ़ाइल Wingman के नए संस्करण से बनी है। Wingman अपडेट करके फिर कोशिश करें। कुछ नहीं बदला।"
+                else "This file was made by a newer version of Wingman. Update Wingman and try again. Nothing was changed."
+            // Everything restore can reject about the file's content (including settings the app
+            // refuses, which the engine reports as permission_denied) means "not restorable".
+            "invalid_input", "data_error", "permission_denied" -> if (hi) "यह Wingman निर्यात फ़ाइल नहीं लगती, या ख़राब है। कुछ नहीं बदला।"
+                else "This doesn’t look like a Wingman export, or the file is damaged. Nothing was changed."
+            "resource_limit" -> if (hi) "यह फ़ाइल वापस लाने के लिए बहुत बड़ी है (सीमा 32 MB या 1,00,000 रिकॉर्ड)। कुछ नहीं बदला।"
+                else "This file is too large to restore (limit 32 MB or 100,000 records). Nothing was changed."
+            "conflict" -> if (hi) "पूर्वावलोकन के बाद फ़ाइल बदल गई। उसे दोबारा चुनें। कुछ नहीं बदला।"
+                else "The file changed after you previewed it. Choose it again to preview. Nothing was changed."
+            else -> return e
+        }
+        return WingmanException("restore_${e.code}", message)
+    }
+
     private companion object {
         fun trimChars(source: CharArray): CharArray {
             var start = 0
@@ -1021,5 +1121,58 @@ class WingmanViewModel(application: Application, private val saved: SavedStateHa
                 stream.write(contents.toByteArray(Charsets.UTF_8)); stream.flush()
             } ?: throw WingmanException("export_failed", "The selected destination could not be opened.")
         }
+    }
+    fun restoreFrom(uri: Uri) {
+        controller.previewRestore {
+            withContext(Dispatchers.IO) {
+                // Leftovers from a process that died mid-restore; never touch anything but our own prefix.
+                sweepRestoreTemp()
+                val target = java.io.File.createTempFile(RESTORE_TEMP_PREFIX, ".json", app.cacheDir)
+                try {
+                    val input = app.contentResolver.openInputStream(uri)
+                        ?: throw WingmanException("invalid_input", "The selected file could not be opened.")
+                    input.use { src ->
+                        target.outputStream().use { out ->
+                            val buffer = ByteArray(64 * 1024)
+                            var total = 0L
+                            while (true) {
+                                val n = src.read(buffer)
+                                if (n < 0) break
+                                total += n
+                                if (total > MAX_RESTORE_BYTES) throw WingmanException("resource_limit", "The file is too large.")
+                                out.write(buffer, 0, n)
+                            }
+                        }
+                    }
+                    target.absolutePath
+                } catch (e: Throwable) {
+                    target.delete()
+                    if (e is WingmanException || e is CancellationException) throw e
+                    throw WingmanException("invalid_input", "The selected file could not be read.")
+                }
+            }
+        }
+    }
+    fun confirmRestore(replaceProfile: Boolean) = controller.confirmRestore(replaceProfile)
+    fun cancelRestore() = controller.cancelRestore()
+
+    init {
+        // A plaintext copy of an export must never outlive the dialog it was made for, even if the
+        // process died while the dialog was open.
+        sweepRestoreTemp()
+    }
+
+    override fun onCleared() {
+        controller.releasePendingRestore()
+        super.onCleared()
+    }
+
+    private fun sweepRestoreTemp() {
+        app.cacheDir.listFiles { f -> f.name.startsWith(RESTORE_TEMP_PREFIX) }?.forEach { it.delete() }
+    }
+
+    private companion object {
+        const val RESTORE_TEMP_PREFIX = "wingman-restore-"
+        const val MAX_RESTORE_BYTES = 32L * 1024 * 1024
     }
 }

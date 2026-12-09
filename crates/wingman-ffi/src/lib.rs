@@ -2,7 +2,7 @@
 use jni::{
     JNIEnv,
     objects::{JClass, JString},
-    sys::{jint, jlong, jstring},
+    sys::{jboolean, jint, jlong, jstring},
 };
 use serde_json::{Value, json};
 use std::{
@@ -306,6 +306,90 @@ json_method!(
     save_task,
     false
 );
+
+/// Read an import file with a hard size cap, without trusting the reported length alone.
+fn read_import_file(import_path: &str) -> BridgeResult<Vec<u8>> {
+    use std::io::Read;
+    const CAP: u64 = wingman_core::restore::MAX_RESTORE_BYTES as u64;
+    if import_path.len() > 4096 || !Path::new(import_path).is_absolute() {
+        return Err(error(
+            "invalid_path",
+            "The import file must be an absolute app-private path.",
+        ));
+    }
+    let unreadable = || error("invalid_input", "The import file could not be read.");
+    let meta = std::fs::metadata(import_path).map_err(|_| unreadable())?;
+    if !meta.is_file() {
+        return Err(unreadable());
+    }
+    if meta.len() > CAP {
+        return Err(error("resource_limit", "The import file is too large."));
+    }
+    let mut buf = Vec::new();
+    std::fs::File::open(import_path)
+        .map_err(|_| unreadable())?
+        .take(CAP + 1)
+        .read_to_end(&mut buf)
+        .map_err(|_| unreadable())?;
+    if buf.len() as u64 > CAP {
+        return Err(error("resource_limit", "The import file is too large."));
+    }
+    Ok(buf)
+}
+
+fn restore_preview_op(path: &str, import_path: &str, replace_profile: bool) -> BridgeResult<Value> {
+    let bytes = read_import_file(import_path)?;
+    let options = wingman_core::restore::RestoreOptions { replace_profile };
+    with_engine(path, |e| e.restore_preview(&bytes, &options))
+}
+
+fn restore_op(
+    path: &str,
+    import_path: &str,
+    replace_profile: bool,
+    digest: &str,
+) -> BridgeResult<Value> {
+    let bytes = read_import_file(import_path)?;
+    let options = wingman_core::restore::RestoreOptions { replace_profile };
+    let result = with_engine(path, |e| e.restore(&bytes, &options, digest));
+    if result.is_ok() {
+        // Restored settings and memories may change what in-flight requests may use.
+        cancel_store_requests(path);
+    }
+    result
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeRestorePreview(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    import_path: JString<'_>,
+    replace_profile: jboolean,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        let import_path = read(env, import_path, 4096)?;
+        restore_preview_op(&path, &import_path, replace_profile != 0)
+    })
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeRestore(
+    env: JNIEnv<'_>,
+    _: JClass<'_>,
+    path: JString<'_>,
+    import_path: JString<'_>,
+    replace_profile: jboolean,
+    digest: JString<'_>,
+) -> jstring {
+    call(env, |env| {
+        let path = read(env, path, 4096)?;
+        let import_path = read(env, import_path, 4096)?;
+        let digest = read(env, digest, 128)?;
+        restore_op(&path, &import_path, replace_profile != 0, &digest)
+    })
+}
 
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_io_wingman_app_core_NativeCore_nativeMemories(
@@ -1367,6 +1451,62 @@ mod tests {
         assert!(!result.to_string().contains("secret"));
         assert_eq!(result["ok"], false);
     }
+    #[test]
+    fn restore_bridge_previews_restores_and_caps_the_import_file() {
+        let d = tempfile::tempdir().unwrap();
+        let src = d.path().join("src.db").to_string_lossy().into_owned();
+        let dst = d.path().join("dst.db").to_string_lossy().into_owned();
+        let file = d.path().join("export.json");
+        with_engine(&src, |e| {
+            e.save_memory(wingman_core::MemoryInput {
+                id: None,
+                expected_version: None,
+                kind: wingman_core::MemoryKind::Semantic,
+                content: "Restorable fact".into(),
+                source: "user".into(),
+                confidence: 1.0,
+                confirmed: true,
+                sensitive: false,
+                pinned: false,
+                expires_at: None,
+                archived: false,
+            })
+        })
+        .unwrap();
+        let exported = with_engine(&src, |e| e.export()).unwrap();
+        std::fs::write(&file, serde_json::to_vec(&exported).unwrap()).unwrap();
+        let import = file.to_string_lossy().into_owned();
+
+        let preview = envelope(restore_preview_op(&dst, &import, false));
+        assert_eq!(preview["ok"], true);
+        assert_eq!(preview["data"]["memories"]["add"], 1);
+        let digest = preview["data"]["digest"].as_str().unwrap().to_string();
+        assert!(!preview.to_string().contains("Restorable fact"));
+
+        let bad = envelope(restore_op(&dst, &import, false, "00"));
+        assert_eq!(bad["error"]["code"], "conflict");
+        let done = envelope(restore_op(&dst, &import, false, &digest));
+        assert_eq!(done["ok"], true);
+        assert_eq!(done["data"]["memories"]["add"], 1);
+        let again = envelope(restore_op(&dst, &import, false, &digest));
+        assert_eq!(again["data"]["memories"]["add"], 0);
+
+        let huge = d.path().join("huge.json");
+        let f = std::fs::File::create(&huge).unwrap();
+        f.set_len(wingman_core::restore::MAX_RESTORE_BYTES as u64 + 1)
+            .unwrap();
+        let big = envelope(restore_preview_op(&dst, &huge.to_string_lossy(), false));
+        assert_eq!(big["error"]["code"], "resource_limit");
+        let rel = envelope(restore_preview_op(&dst, "relative.json", false));
+        assert_eq!(rel["error"]["code"], "invalid_path");
+        let missing = envelope(restore_preview_op(
+            &dst,
+            &d.path().join("none.json").to_string_lossy(),
+            false,
+        ));
+        assert_eq!(missing["ok"], false);
+    }
+
     #[test]
     fn named_bridge_uses_one_store_and_recovers_partial_messages() {
         let d = tempfile::tempdir().unwrap();

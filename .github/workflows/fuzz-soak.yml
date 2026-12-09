@@ -10,6 +10,10 @@ on:
         description: 'Fuzz seconds per target (10-900)'
         required: false
         default: '300'
+      targets:
+        description: 'Space-separated fuzz targets (default: all)'
+        required: false
+        default: 'fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive fuzz_restore'
 permissions:
   contents: read
 concurrency:
@@ -23,6 +27,7 @@ jobs:
       # Override the repo-root rust-toolchain.toml pin (1.100.1 + Android targets).
       RUSTUP_TOOLCHAIN: nightly
       SECONDS_PER_TARGET: ${{ github.event.inputs.seconds_per_target || '300' }}
+      TARGETS: ${{ github.event.inputs.targets || 'fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive fuzz_restore' }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -33,8 +38,13 @@ jobs:
       - uses: Swatinem/rust-cache@e9d7b9f1e587218970671bac74e5511ed9506e6a # v2
         with:
           workspaces: fuzz
+      # Build the cargo-fuzz CLI with stable: its locked rustix 0.36 enables
+      # nightly-only attributes when compiled by nightly and fails to build.
+      # The CLI itself still drives the nightly toolchain for the fuzz targets.
       - name: Install cargo-fuzz
-        run: cargo +nightly install cargo-fuzz --version 0.13.1 --locked
+        run: |
+          rustup toolchain install stable --profile minimal
+          cargo +stable install cargo-fuzz --version 0.13.1 --locked
       # No fuzz/Cargo.lock is committed: dependency resolution floats on purpose
       # for the soak, so a failure can come from dependency drift.
       - name: Run bounded fuzz soak
@@ -47,7 +57,8 @@ jobs:
           fi
           mkdir -p ../artifacts/fuzz
           status=0
-          for target in fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive; do
+          for target in $TARGETS; do
+            case "$target" in fuzz_ffi_json|fuzz_sse|fuzz_schedule|fuzz_sensitive|fuzz_restore) ;; *) echo "unknown target" >&2; exit 2;; esac
             start=$(date +%s)
             if cargo +nightly fuzz run "$target" -- -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 \
                 > "../artifacts/fuzz/$target.log" 2>&1; then result=pass; else result=fail; status=1; fi
@@ -55,6 +66,18 @@ jobs:
             printf '%s\t%s\t%ss\n' "$target" "$result" "$((end - start))" >> ../artifacts/fuzz/summary.tsv
           done
           cat ../artifacts/fuzz/summary.tsv
+          # Failure details go to the job log too, so triage needs no artifact download.
+          # Fuzz inputs are synthetic; reproducers are printed as base64 (bounded).
+          for log in ../artifacts/fuzz/*.log; do
+            if grep -qE 'panicked|ERROR: libFuzzer|SUMMARY: ' "$log"; then
+              echo "::group::$(basename "$log") (failure tail)"; tail -n 80 "$log"; echo "::endgroup::"
+            fi
+          done
+          if [ -d artifacts ]; then
+            find artifacts -type f -size -8k | while read -r crash; do
+              echo "reproducer $crash: $(base64 -w0 "$crash")"
+            done
+          fi
           exit "$status"
       - name: Collect crash reproducers
         if: always()

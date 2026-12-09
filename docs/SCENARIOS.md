@@ -2,6 +2,8 @@
 
 Status: **Planned mapping; no scenario or DP row is advanced by I1.** This file only maps the 23 release scenarios (ROADMAP) and the 41 DOT_PARITY rows (DP34–DP41 added 2026-12-08 with ADR-006) to the milestones of MASTER_PLAN section 5. It records no implementation, test or verification evidence. Scenario names, gates, artifacts, capabilities and priorities are copied from `docs/ROADMAP.md` and `docs/DOT_PARITY.md` and are checked for drift by `tests/release/test_planning_tables.py`.
 
+S19 note (2026-12-09): restore from an export ships at L1, so S19 has no deferral (the former `S19.restore` allowance is removed from `releases/release_scopes.json`). Implemented with unit, FFI and JVM tests; the on-device run and independent review are still pending, so S19 is not verified.
+
 Milestone rule: a gate maps to milestones G1 -> M0, G2 -> M2/M3, G3 -> M4, G4 -> M5/M6, G5 -> M7, G6 -> M10, G7 -> M9, G8 -> M8/M11 (G8a = M8), G9 -> M12, G10 -> M13, G11 -> M14. A scenario with several gates lists every milestone. Only P2 DP rows may be deferred, each with a reason; mandatory (P0/P1) scope is never deferred.
 
 ## Release scenarios

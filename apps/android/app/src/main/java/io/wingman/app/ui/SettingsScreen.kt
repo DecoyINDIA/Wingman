@@ -72,6 +72,10 @@ import java.time.ZoneId
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri?.let(vm::exportTo)
     }
+    // application/json first; "*/*" lets pickers that mislabel .json files still offer them.
+    val restoreLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(vm::restoreFrom)
+    }
     val notifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
         notificationDenied = !allowed
         vm.updateSettings(settings.copy(proactiveEnabled = allowed))
@@ -345,6 +349,12 @@ import java.time.ZoneId
                         enabled = !state.busy
                     )
                     Fine(wingmanString(R.string.settings_export_note))
+                    StoneAction(
+                        wingmanString(R.string.settings_restore_action),
+                        { restoreLauncher.launch(arrayOf("application/json", "*/*")) },
+                        enabled = !state.busy
+                    )
+                    Fine(wingmanString(R.string.settings_restore_note))
                     QuietAction(
                         wingmanString(R.string.settings_open_android_settings),
                         {
@@ -457,6 +467,61 @@ import java.time.ZoneId
     }
     if (limitationsOpen) {
         KnownLimitationsDialog { limitationsOpen = false }
+    }
+    state.pendingRestore?.let { pending ->
+        RestoreDialog(
+            summary = pending.preview.counts.summary,
+            busy = state.busy,
+            onConfirm = vm::confirmRestore,
+            onCancel = vm::cancelRestore
+        )
+    }
+}
+
+@Composable private fun RestoreDialog(
+    summary: io.wingman.app.core.RestoreSummary,
+    busy: Boolean,
+    onConfirm: (Boolean) -> Unit,
+    onCancel: () -> Unit
+) {
+    val p = Wingman.palette
+    // Off by default: replacing settings is the only part of a restore that overwrites local choices.
+    var restoreProfile by remember { mutableStateOf(false) }
+    WingmanDialog(
+        wingmanString(R.string.restore_dialog_title),
+        // Tapping outside or pressing Back must not discard the file while the restore is reading it.
+        { if (!busy) onCancel() },
+        confirm = { QuietAction(wingmanString(R.string.restore_confirm), { onConfirm(restoreProfile) }, enabled = !busy, color = p.sageInk) },
+        dismiss = { QuietAction(wingmanString(R.string.restore_cancel), onCancel, enabled = !busy) }
+    ) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(Space.s)) {
+            Text(wingmanString(R.string.restore_dialog_intro), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                wingmanString(R.string.restore_summary_add, summary.addedMemories, summary.addedConversations, summary.addedReminders),
+                style = MaterialTheme.typography.bodyMedium, color = p.ink
+            )
+            @Composable fun line(res: Int, n: Long, always: Boolean = false) {
+                if (always || n > 0) Text(wingmanString(res, n), style = MaterialTheme.typography.bodyMedium, color = p.ink)
+            }
+            line(R.string.restore_summary_replaced, summary.replacedMemories)
+            line(R.string.restore_summary_present, summary.alreadyPresent, always = true)
+            line(R.string.restore_summary_deleted, summary.skippedDeleted)
+            line(R.string.restore_summary_expired, summary.skippedExpired)
+            line(R.string.restore_summary_past_paused, summary.pastOneTimePaused)
+            line(R.string.restore_summary_removed, summary.removedByDeletion)
+            line(R.string.restore_summary_unsupported, summary.unsupported)
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = Space.touch)
+                    .clickable(role = Role.Checkbox) { restoreProfile = !restoreProfile },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Checkbox(restoreProfile, null)
+                Column(Modifier.padding(start = Space.s)) {
+                    Text(wingmanString(R.string.restore_profile_checkbox), style = MaterialTheme.typography.bodyMedium, color = p.ink)
+                    Fine(wingmanString(R.string.restore_profile_detail))
+                }
+            }
+        }
     }
 }
 

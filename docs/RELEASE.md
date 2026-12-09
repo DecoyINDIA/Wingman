@@ -33,7 +33,7 @@ A separate protected publication job receives repository write permission. It re
 
 ### Release scope (D35)
 
-Status: implemented locally on `feat/l1-gate`, pending CI and independent review. The owner has not accepted D35, so `releases/release_scopes.json` carries `"authority": {"decision_id": "D35", "status": "proposed"}`.
+Status: implemented and green in CI (merged in PR #6). The owner accepted D35 on 2026-12-09, so `releases/release_scopes.json` carries `"authority": {"decision_id": "D35", "status": "accepted"}`. Independent review of the gate is part of B06.
 
 - **Scopes:** `L1`, `U1`, `U2`, `U3`, `U4`, `U5`, `1.0` and `R3`. Scope `1.0` means today's rule, with every gate G0–G11 and scenario S01–S23 passed and no deferrals. It is the same bar as `R3`. The MASTER_PLAN phrase "1.0 complete" (D27, section 5.3) means scope `U5`, which is accepted with the D08 items still deferred.
 - **Scope table, `releases/release_scopes.json`:** lists the scopes and the required evidence per scope, the evidence each gate and scenario needs, the never-deferrable items, and every permitted deferral (item, optional part, scope, decision ID and target release). Decisions it may cite are D08, D27, D28 and D32. D09 and D15 are superseded and cannot be used. The table is validated on load; any defect raises an error.
@@ -41,10 +41,10 @@ Status: implemented locally on `feat/l1-gate`, pending CI and independent review
 - **Approval record, schema 2:** the record must contain `schema_version: 2` (schema 1 fails closed), `release_scope`, `scope_table_sha256`, every gate and scenario as an item object, and `independent_review.release_scope`, which the reviewer must attest. Item shapes are strict: `passed` takes `evidence` and optional `deferred_parts`; `deferred` takes exactly `status`, `decision_id` and `target_release`. Any other status fails.
 - **Evidence:** L1 through U4 require five categories: `device_performance`, `end_to_end`, `independent_review`, `live_providers` and `security_review`. U5 adds `battery`. `1.0` and `R3` require all seven, which also adds `cloud_offline_sync`. Battery cannot exist without a physical device (D28), and cloud sync cannot exist before R3 (D08).
 - **Disclosure rule:** for non-full scopes, `disclosed_scope` in the table must equal `release_scope`, so a source tree that discloses L1 cannot approve U1. The check does not apply to `1.0` or `R3`, so a full-scope approval does not bind the in-app known-limitations text. The owner should confirm this exemption.
-- **Owner acceptance:** a non-full scope fails while `authority.status` is `proposed`. The owner changes it to `accepted` in a reviewed commit. Agents must not make that change.
+- **Owner acceptance:** a non-full scope fails while `authority.status` is `proposed`. Only the owner may change this field, in a reviewed commit. It was set to `accepted` on 2026-12-09 on the owner's explicit instruction; reverting it to `proposed` blocks every non-full approval again.
 - **Outputs:** `approval.json` and `RELEASE_NOTES.md` record the scope. For non-full scopes, the release notes list each passed item and one line per deferral (`item[.part] -> target (decision)`), with a pointer to the in-app known limitations. The release manifest (schema 1, read by Xolver) is unchanged.
 - **Owner decision on the deferral list:** L1 defers nine of twelve gates. Only G0, G1 and G10 pass, so the owner should accept that knowingly. The full L1 list is in `docs/KNOWN_LIMITATIONS.md`, section "L1 deferrals (D35)".
-- **S19 restore:** `S19.restore` is deferrable to U3, but only as the decision in the table. If import ships at L1, remove that entry.
+- **S19 restore:** restore from an export ships at L1, so there is no `S19.restore` deferral and S19 is never deferrable. S19 still needs `end_to_end` evidence and independent review before it can be recorded as passed.
 
 ## Closed-track channel (D35)
 

@@ -165,15 +165,16 @@ class L1LaunchPackagingTests(unittest.TestCase):
                     self.assertIn(label, strings[key], f"{key} in {rel} must name {label}")
         en_text = {el.attrib["name"]: (el.text or "") for el in ET.fromstring(
             read_text(ROOT / "apps/android/app/src/main/res/values/strings.xml")).findall("string")}
-        self.assertIn("restoring from an export file", en_text["known_limitations_item_encryption"])
+        self.assertNotIn("restoring from an export file", en_text["known_limitations_item_encryption"])
+        self.assertIn("SQLCipher", en_text["known_limitations_item_encryption"])
         self.assertIn("emulators", en_text["known_limitations_item_device_testing"])
 
         # Store listing must disclose the same deferrals (D35 hand-off; docs own the wording).
         blocks = extract_code_blocks(read_text(LAUNCH_DIR / "PLAY_STORE_LISTING.md"))
         en_full, hi_full = blocks[2], blocks[5]
         for lang, text, terms in (
-            ("EN", en_full, ["restoring from an export file", "emulator", "U5"]),
-            ("HI", hi_full, ["एमुलेटर", "निर्यात फ़ाइल से डेटा वापस लाना", "U5"]),
+            ("EN", en_full, ["SQLCipher", "emulator", "U5"]),
+            ("HI", hi_full, ["एमुलेटर", "SQLCipher", "U5"]),
         ):
             for term in terms:
                 self.assertIn(term, text, f"Store listing ({lang}) must disclose L1 deferral: {term!r}")

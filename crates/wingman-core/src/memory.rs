@@ -26,28 +26,13 @@ impl Engine {
     }
 
     fn save_memory_as(&mut self, input: MemoryInput, user: bool) -> Result<Memory> {
-        text_valid(&input.content, 16 * 1024, "Memory")?;
-        text_valid(&input.source, 512, "Source")?;
-        if !input.confidence.is_finite() || !(0.0..=1.0).contains(&input.confidence) {
-            return Err(CoreError::Invalid(
-                "Confidence must be between zero and one".into(),
-            ));
-        }
+        validate_memory_fields(&input.content, &input.source, input.confidence)?;
         if !user && (input.id.is_some() || input.sensitive) {
             return Err(CoreError::Denied(
                 "Automatic extraction cannot edit memories or store sensitive facts".into(),
             ));
         }
-        let canonical = input
-            .content
-            .split_whitespace()
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase();
-        let fingerprint = format!(
-            "{:x}",
-            Sha256::digest(format!("{:?}:{canonical}", input.kind).as_bytes())
-        );
+        let fingerprint = memory_fingerprint(&input.kind, &input.content);
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -229,6 +214,31 @@ impl Engine {
             |r| r.get::<_, i64>(0),
         )? != 0)
     }
+}
+
+/// Content, source and confidence limits shared by every path that stores a memory.
+pub(crate) fn validate_memory_fields(content: &str, source: &str, confidence: f64) -> Result<()> {
+    text_valid(content, 16 * 1024, "Memory")?;
+    text_valid(source, 512, "Source")?;
+    if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
+        return Err(CoreError::Invalid(
+            "Confidence must be between zero and one".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Duplicate-detection fingerprint: memory kind plus whitespace/case-normalized content.
+pub(crate) fn memory_fingerprint(kind: &MemoryKind, content: &str) -> String {
+    let canonical = content
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase();
+    format!(
+        "{:x}",
+        Sha256::digest(format!("{kind:?}:{canonical}").as_bytes())
+    )
 }
 
 pub(crate) fn fts_query(text: &str) -> String {

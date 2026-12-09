@@ -13,6 +13,47 @@ pub(crate) fn decode<T: DeserializeOwned>(value: String) -> Result<T> {
     Ok(serde_json::from_str(&value)?)
 }
 
+/// Settings validation shared by `save_settings` and restore-from-export.
+pub(crate) fn validate_settings(settings: &Settings) -> Result<()> {
+    if settings.share_sensitive {
+        return Err(CoreError::Denied("Sensitive-memory sharing requires a separately verified provider and downstream data policy; it is disabled in this development build".into()));
+    }
+    jiff::tz::TimeZone::get(&settings.timezone)
+        .map_err(|_| CoreError::Invalid("Use a valid IANA time zone".into()))?;
+    if settings.quiet_start_hour > 23
+        || settings.quiet_end_hour > 23
+        || settings.daily_notification_limit > 100
+        || settings.brief_time_minutes >= 24 * 60
+        || !matches!(
+            settings.autonomy.as_str(),
+            "manual" | "supervised" | "autonomous"
+        )
+    {
+        return Err(CoreError::Invalid(
+            "Invalid attention or autonomy setting".into(),
+        ));
+    }
+    if !settings.free_only {
+        return Err(CoreError::Denied(
+            "Paid inference is unavailable until an approved budget authority is connected".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Companion limits shared by `save_companion` and restore-from-export.
+pub(crate) fn validate_companion_fields(
+    name: &str,
+    personality: &str,
+    instructions: &str,
+) -> Result<()> {
+    text_valid(name, 80, "Companion name")?;
+    if personality.len() > 2048 || instructions.len() > 8192 {
+        return Err(CoreError::Limit);
+    }
+    Ok(())
+}
+
 impl Engine {
     pub fn open(path: impl AsRef<Path>) -> Result<Self> {
         Self::open_with_config(path, crate::migrate::MigrationConfig::default())
@@ -76,30 +117,7 @@ impl Engine {
     }
 
     pub fn save_settings(&mut self, settings: Settings) -> Result<Settings> {
-        if settings.share_sensitive {
-            return Err(CoreError::Denied("Sensitive-memory sharing requires a separately verified provider and downstream data policy; it is disabled in this development build".into()));
-        }
-        jiff::tz::TimeZone::get(&settings.timezone)
-            .map_err(|_| CoreError::Invalid("Use a valid IANA time zone".into()))?;
-        if settings.quiet_start_hour > 23
-            || settings.quiet_end_hour > 23
-            || settings.daily_notification_limit > 100
-            || settings.brief_time_minutes >= 24 * 60
-            || !matches!(
-                settings.autonomy.as_str(),
-                "manual" | "supervised" | "autonomous"
-            )
-        {
-            return Err(CoreError::Invalid(
-                "Invalid attention or autonomy setting".into(),
-            ));
-        }
-        if !settings.free_only {
-            return Err(CoreError::Denied(
-                "Paid inference is unavailable until an approved budget authority is connected"
-                    .into(),
-            ));
-        }
+        validate_settings(&settings)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
@@ -137,10 +155,7 @@ impl Engine {
     }
 
     pub fn save_companion(&mut self, input: CompanionInput) -> Result<Companion> {
-        text_valid(&input.name, 80, "Companion name")?;
-        if input.personality.len() > 2048 || input.instructions.len() > 8192 {
-            return Err(CoreError::Limit);
-        }
+        validate_companion_fields(&input.name, &input.personality, &input.instructions)?;
         let tx = self
             .conn
             .transaction_with_behavior(TransactionBehavior::Immediate)?;

@@ -3,10 +3,11 @@ import importlib.util
 import json
 import hashlib
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
-from release_fixtures import ROOT, accepted_table, clone, contract, make_record, real_table
+from release_fixtures import ROOT, accepted_table, clone, contract, make_record, proposed_table, real_table
 
 class ReleaseContractTests(unittest.TestCase):
     def test_current_repository_cannot_claim_production(self):
@@ -74,17 +75,18 @@ class ScopeAwareApprovalTests(unittest.TestCase):
 
     def test_full_scopes_validate_with_proposed_authority(self):
         for scope in ("1.0", "R3"):
-            gate = make_record(real_table(), scope)
-            contract.validate_gate(gate, "a" * 40, "v1.0.0")
+            proposed = proposed_table()
+            gate = make_record(proposed, scope)
+            contract.validate_gate(gate, "a" * 40, "v1.0.0", proposed)
             self.assertEqual(contract.deferrals(gate), [])
 
     def test_valid_l1_record_with_exact_allowances_passes(self):
         gate = self.l1()
         self.ok(gate)
-        self.assertEqual(len(contract.deferrals(gate)), 18)
+        self.assertEqual(len(contract.deferrals(gate)), 17)
 
     def test_authority_proposed_rejects_l1_but_accepts_1_0(self):
-        proposed = real_table()
+        proposed = proposed_table()
         check(self, make_record(proposed, "L1"), proposed)
         contract.validate_gate(make_record(proposed, "1.0"), "a" * 40, "v1.0.0", proposed)
 
@@ -247,12 +249,15 @@ class ScopeAwareApprovalTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             fake = Path(temporary) / "releases"
             fake.mkdir()
-            (fake / "release_scopes.json").write_text(json.dumps(self.table))
+            # A cwd table that differs from the trusted one: a record bound to it must fail.
+            forged = clone(self.table)
+            forged["decisions"]["D32"] += " (forged)"
+            (fake / "release_scopes.json").write_text(json.dumps(forged))
             previous = os.getcwd()
             os.chdir(temporary)
             try:
                 with self.assertRaises(ValueError):
-                    contract.validate_gate(self.l1(), "a" * 40, "v1.0.0")
+                    contract.validate_gate(make_record(forged, "L1"), "a" * 40, "v1.0.0")
             finally:
                 os.chdir(previous)
         self.assertEqual(contract.SCOPE_TABLE, (Path(contract.__file__).resolve().parents[1] / "releases/release_scopes.json"))
@@ -277,4 +282,76 @@ class ScopeAwareApprovalTests(unittest.TestCase):
 
 
 
-if __name__=="__main__": unittest.main()
+
+
+class ReviewedCommitDeltaTests(unittest.TestCase):
+    """The review report lives in the released tree, so the released commit may add only evidence on top of
+    the reviewed commit."""
+
+    def setUp(self):
+        self.table = accepted_table()
+
+    def repo(self, temporary):
+        root = Path(temporary)
+        def git(*arguments):
+            return subprocess.run(["git", "-C", str(root), *arguments], check=True, capture_output=True,
+                                  text=True).stdout.strip()
+        git("init", "-q")
+        git("config", "user.email", "fixture@example.invalid"); git("config", "user.name", "fixture")
+        git("config", "commit.gpgsign", "false")
+        (root / "src.txt").write_text("code\n")
+        git("add", "-A"); git("commit", "-q", "-m", "candidate")
+        reviewed = git("rev-parse", "HEAD")
+        return root, git, reviewed
+
+    def gate_for(self, reviewed, released, report="releases/evidence/b06-review.md"):
+        gate = make_record(self.table, "L1", commit=released)
+        gate["evidence"] = [dict(r, path=report) if r["category"] == "independent_review" else r for r in gate["evidence"]]
+        gate["independent_review"]["report"] = report
+        gate["independent_review"]["reviewed_commit"] = reviewed
+        return gate
+
+    def test_evidence_only_commit_on_top_of_reviewed_commit_passes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root, git, reviewed = self.repo(temporary)
+            (root / "releases/evidence").mkdir(parents=True)
+            (root / "releases/evidence/b06-review.md").write_text("report\n")
+            git("add", "-A"); git("commit", "-q", "-m", "evidence")
+            released = git("rev-parse", "HEAD")
+            gate = self.gate_for(reviewed, released)
+            contract.validate_gate(gate, released, "v1.0.0", self.table)
+            contract.verify_review_delta(gate, released, root)
+            self.assertEqual(contract.public_projection(gate)["independent_review"]["reviewed_commit"], reviewed)
+
+    def test_source_change_after_review_fails(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root, git, reviewed = self.repo(temporary)
+            (root / "releases/evidence").mkdir(parents=True)
+            (root / "releases/evidence/b06-review.md").write_text("report\n")
+            (root / "src.txt").write_text("changed after review\n")
+            git("add", "-A"); git("commit", "-q", "-m", "evidence and a sneaky change")
+            released = git("rev-parse", "HEAD")
+            with self.assertRaises(ValueError):
+                contract.verify_review_delta(self.gate_for(reviewed, released), released, root)
+
+    def test_reviewed_commit_must_be_an_ancestor(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root, git, reviewed = self.repo(temporary)
+            git("checkout", "-q", "--orphan", "other"); (root / "src.txt").write_text("unrelated\n")
+            git("add", "-A"); git("commit", "-q", "-m", "unrelated")
+            released = git("rev-parse", "HEAD")
+            with self.assertRaises(ValueError):
+                contract.verify_review_delta(self.gate_for(reviewed, released), released, root)
+
+    def test_reviewed_commit_shape_and_default(self):
+        gate = make_record(self.table, "L1")
+        contract.verify_review_delta(gate, gate["source_commit"], Path("."))  # absent: reviewed == released
+        self.assertNotIn("reviewed_commit", contract.public_projection(gate)["independent_review"])
+        for bad in ("A" * 40, "a" * 39, 7, None):
+            gate = make_record(self.table, "L1"); gate["independent_review"]["reviewed_commit"] = bad
+            with self.assertRaises(ValueError):
+                contract.validate_gate(gate, "a" * 40, "v1.0.0", self.table)
+
+
+if __name__ == "__main__":
+    unittest.main()

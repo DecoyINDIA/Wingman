@@ -36,6 +36,81 @@ object Envelope {
 internal fun <T> JSONArray.records(parse: (JSONObject) -> T): List<T> =
     (0 until length()).map { parse(getJSONObject(it)) }
 
+/** Per-kind outcome counts reported by the native restore (preview and report share the shape). */
+data class RestoreKindCounts(
+    val add: Long = 0, val replace: Long = 0, val skipExisting: Long = 0, val skipTombstoned: Long = 0,
+    val skipExpired: Long = 0, val skipDuplicate: Long = 0, val skipUnsupported: Long = 0
+) {
+    companion object {
+        fun from(j: JSONObject?) = if (j == null) RestoreKindCounts() else RestoreKindCounts(
+            j.optLong("add"), j.optLong("replace"), j.optLong("skip_existing"), j.optLong("skip_tombstoned"),
+            j.optLong("skip_expired"), j.optLong("skip_duplicate"), j.optLong("skip_unsupported")
+        )
+    }
+}
+
+/** Plain-language totals shown in the restore dialog and notice. */
+data class RestoreSummary(
+    val addedMemories: Long, val addedConversations: Long, val addedReminders: Long,
+    val alreadyPresent: Long, val skippedDeleted: Long, val skippedExpired: Long,
+    val pastOneTimePaused: Long, val removedByDeletion: Long, val unsupported: Long,
+    /** Memories on this phone that the file replaces with its own newer copy. Not an addition. */
+    val replacedMemories: Long = 0
+)
+
+/** Counts parsed from either a restore preview or a restore report. */
+data class RestoreCounts(
+    val memories: RestoreKindCounts, val conversations: RestoreKindCounts, val messages: RestoreKindCounts,
+    val tasks: RestoreKindCounts, val runs: RestoreKindCounts, val activity: RestoreKindCounts,
+    val tombstones: RestoreKindCounts, val deletedByTombstone: Long, val pastOneTimePaused: Long,
+    val companion: String, val settings: String
+) {
+    val summary: RestoreSummary
+        get() = RestoreSummary(
+            addedMemories = memories.add,
+            addedConversations = conversations.add + conversations.replace,
+            addedReminders = tasks.add + tasks.replace,
+            alreadyPresent = listOf(memories, conversations, tasks).sumOf { it.skipExisting + it.skipDuplicate },
+            skippedDeleted = memories.skipTombstoned,
+            skippedExpired = memories.skipExpired,
+            pastOneTimePaused = pastOneTimePaused,
+            removedByDeletion = deletedByTombstone,
+            unsupported = tasks.skipUnsupported + tombstones.skipUnsupported,
+            replacedMemories = memories.replace
+        )
+
+    companion object {
+        fun from(j: JSONObject) = RestoreCounts(
+            RestoreKindCounts.from(j.optJSONObject("memories")),
+            RestoreKindCounts.from(j.optJSONObject("conversations")),
+            RestoreKindCounts.from(j.optJSONObject("messages")),
+            RestoreKindCounts.from(j.optJSONObject("tasks")),
+            RestoreKindCounts.from(j.optJSONObject("runs")),
+            RestoreKindCounts.from(j.optJSONObject("activity")),
+            RestoreKindCounts.from(j.optJSONObject("tombstones")),
+            j.optLong("deleted_by_tombstone"), j.optLong("past_one_time_paused"),
+            j.optString("companion", "none"), j.optString("settings", "none")
+        )
+    }
+}
+
+data class RestorePreview(val digest: String, val schemaVersion: Int, val exportedAt: Long, val counts: RestoreCounts) {
+    companion object {
+        fun from(j: JSONObject) = RestorePreview(
+            j.getString("digest"), j.getInt("schema_version"), j.optLong("exported_at"), RestoreCounts.from(j)
+        )
+    }
+}
+
+data class RestoreReport(val appliedAt: Long, val counts: RestoreCounts) {
+    companion object {
+        fun from(j: JSONObject) = RestoreReport(j.optLong("applied_at"), RestoreCounts.from(j))
+    }
+}
+
+/** A previewed export waiting for the user's confirmation. [path] is an app-private temp copy. */
+data class PendingRestore(val preview: RestorePreview, val path: String)
+
 data class CompanionProfile(
     val id: String, val name: String, val personality: String,
     val instructions: String, val version: Long

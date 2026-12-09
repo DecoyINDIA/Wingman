@@ -52,7 +52,7 @@ jobs:
           fi
           mkdir -p ../artifacts/fuzz
           status=0
-          for target in fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive; do
+          for target in fuzz_ffi_json fuzz_sse fuzz_schedule fuzz_sensitive fuzz_restore; do
             start=$(date +%s)
             if cargo +nightly fuzz run "$target" -- -max_total_time="$SECONDS_PER_TARGET" -rss_limit_mb=2048 \
                 > "../artifacts/fuzz/$target.log" 2>&1; then result=pass; else result=fail; status=1; fi

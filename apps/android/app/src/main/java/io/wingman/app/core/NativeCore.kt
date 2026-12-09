@@ -10,6 +10,8 @@ object NativeCore {
     @JvmStatic external fun nativeSaveMemory(path: String, json: String): String
     @JvmStatic external fun nativeDeleteMemory(path: String, id: String, expectedVersion: Long): String
     @JvmStatic external fun nativeExport(path: String): String
+    @JvmStatic external fun nativeRestorePreview(path: String, importPath: String, replaceProfile: Boolean): String
+    @JvmStatic external fun nativeRestore(path: String, importPath: String, replaceProfile: Boolean, digest: String): String
     @JvmStatic external fun nativeCreateConversation(path: String, title: String): String
     @JvmStatic external fun nativeMessages(path: String, conversationId: String, before: Long, limit: Int): String
     @JvmStatic external fun nativeTasks(path: String): String

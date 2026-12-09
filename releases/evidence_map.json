@@ -14,7 +14,7 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "510bf3b6df3c75a269e0e222bc7588f9bb6b5bc3e63cb0cc63085c2826af172d"
+      "covered_digest": "b3687dd8641fdf38c01b67b10ed63cd74ee6152399bc6cd4d37741d3a93649d3"
     },
     {
       "id": "android-app-ci",
@@ -24,7 +24,7 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "e7bd5f66b1caea05109eac4ecb62ccb88766bf3f878ffbd40de958cd61febcbf"
+      "covered_digest": "0b43adb8064f2d60f1de1cd7718418ea1d28576fd53959fb382142f999980119"
     },
     {
       "id": "g1-foundation",

@@ -277,3 +277,59 @@ fn fuzz_smoke_ffi_json_models_and_engine_validation() {
         let _ = serde_json::from_slice::<wingman_core::schedule::TaskProposal>(&raw);
     }
 }
+
+#[test]
+fn fuzz_smoke_restore_preview_never_panics_on_arbitrary_or_mutated_exports() {
+    use wingman_core::restore::RestoreOptions;
+
+    let engine = Engine::open(":memory:").unwrap();
+    let opts = [
+        RestoreOptions {
+            replace_profile: false,
+        },
+        RestoreOptions {
+            replace_profile: true,
+        },
+    ];
+    let valid = serde_json::to_vec(&engine.export().unwrap()).unwrap();
+    // The fixture itself must be acceptable so the mutations below start from a real export.
+    assert!(engine.restore_preview(&valid, &opts[0]).is_ok());
+
+    let curated: [&[u8]; 9] = [
+        b"",
+        b"{",
+        b"null",
+        b"[]",
+        b"{\"schema_version\":1}",
+        b"{\"schema_version\":99999999999999999999}",
+        b"{\"schema_version\":1,\"credentials_included\":false}",
+        &[0xff, 0xfe, 0x00, b'{'],
+        &[b'['; 4096],
+    ];
+    for raw in curated {
+        for o in &opts {
+            let _ = engine.restore_preview(raw, o);
+        }
+    }
+
+    let mut rng = SplitMix64(0x7e57_0e55_u64);
+    for _ in 0..400 {
+        let mut doc = valid.clone();
+        for _ in 0..(1 + rng.next_u64() % 6) {
+            if doc.is_empty() {
+                break;
+            }
+            let i = (rng.next_u64() as usize) % doc.len();
+            match rng.next_u64() % 3 {
+                0 => doc[i] = rng.next_u64() as u8,
+                1 => {
+                    doc.remove(i);
+                }
+                _ => doc.insert(i, rng.next_u64() as u8),
+            }
+        }
+        let _ = engine.restore_preview(&doc, &opts[(rng.next_u64() % 2) as usize]);
+        let raw = rng.next_bytes(256);
+        let _ = engine.restore_preview(&raw, &opts[(rng.next_u64() % 2) as usize]);
+    }
+}

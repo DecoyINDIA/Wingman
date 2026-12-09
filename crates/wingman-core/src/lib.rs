@@ -9,6 +9,7 @@ pub mod memory;
 pub mod migrate;
 pub mod models;
 pub mod policy;
+pub mod restore;
 pub mod router;
 pub mod scam;
 pub mod schedule;

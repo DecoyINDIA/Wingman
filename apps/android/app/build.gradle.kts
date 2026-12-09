@@ -19,9 +19,22 @@ val suppliedVersionCode = providers.environmentVariable("WINGMAN_VERSION_CODE").
 require((suppliedVersionName == null) == (suppliedVersionCode == null)) {
     "WINGMAN_VERSION_NAME and WINGMAN_VERSION_CODE must be provided together."
 }
+val releaseChannel = providers.environmentVariable("WINGMAN_RELEASE_CHANNEL").orNull ?: "stable"
+val versionNamePattern = when (releaseChannel) {
+    "stable" -> Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)")
+    "closed-track" -> Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)-closed\\.[1-9][0-9]*")
+    else -> error("WINGMAN_RELEASE_CHANNEL must be stable or closed-track.")
+}
+require(releaseChannel == "stable" || suppliedVersionName != null) {
+    "The closed-track channel requires WINGMAN_VERSION_NAME and WINGMAN_VERSION_CODE."
+}
 val releaseVersionName = suppliedVersionName?.also {
-    require(it.matches(Regex("(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)"))) {
-        "WINGMAN_VERSION_NAME must be a stable semantic version, such as 1.2.3."
+    require(it.matches(versionNamePattern)) {
+        "WINGMAN_VERSION_NAME must be a " + (if (releaseChannel == "stable") "stable semantic version, such as 1.2.3."
+            else "closed-track version, such as 1.2.3-closed.4.")
+    }
+    require(releaseChannel == "stable" || it.endsWith("-closed." + suppliedVersionCode)) {
+        "The closed-track version name must end with its version code."
     }
 } ?: "0.1.0-dev.1"
 val releaseVersionCode = suppliedVersionCode?.let {

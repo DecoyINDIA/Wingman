@@ -3,7 +3,7 @@
   "entries": [
     {
       "id": "rust-workspace-tests",
-      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI.",
+      "claim": "Rust workspace sources (crates/, services/api, tests/independent), manifest, lockfile and toolchain pin hold Steps 1-6 (incl. Step 6 FFI nativeSend Rung 0/1/2 router & redaction closure, Engine::has_sensitive_memories, ENGINES/STREAMS test concurrency fixes) implemented and locally tested on Windows host, pending CI; the 2026-12-09 schedule parser fail-closed changes (feat/l1-evals merge) passed cargo test --workspace --locked on the Windows host, pending CI.",
       "globs": [
         "crates/**",
         "services/**",
@@ -14,17 +14,17 @@
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "4580b3c2d20dfa1ef67e1f5abcf21d55c576b39d0a3c367261c62ebb88d80b91"
+      "covered_digest": "510bf3b6df3c75a269e0e222bc7588f9bb6b5bc3e63cb0cc63085c2826af172d"
     },
     {
       "id": "android-app-ci",
-      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI.",
+      "claim": "Android app sources hold Steps 2, 4, 5, and 6 (incl. I12 in-app Data & Privacy summary dialog, EN/HI privacy strings, L1 launch packaging copy) implemented and locally checked (JVM unit tests, debug lint, androidTest Kotlin compile with -PskipNativeBuild=true), pending native .so rebuild and API 26/30/34/36 emulator CI; the later D35 edits (known-limitations device-testing string and the release-channel version-name check in build.gradle.kts) were NOT rebuilt locally because Gradle dependency verification fails on this Windows host, so they await CI; the 2026-12-09 Reminder health row layout fix (status label no longer squeezed to zero width) and the scoped instrumented-test selectors are likewise uncompiled locally and await CI.",
       "globs": [
         "apps/android/**"
       ],
       "status": "Implemented",
       "evidence": {},
-      "covered_digest": "59480f26fcda9cc515d929590512adcc3e1ac2da7327bebf34e1624a3411fb63"
+      "covered_digest": "e7bd5f66b1caea05109eac4ecb62ccb88766bf3f878ffbd40de958cd61febcbf"
     },
     {
       "id": "g1-foundation",

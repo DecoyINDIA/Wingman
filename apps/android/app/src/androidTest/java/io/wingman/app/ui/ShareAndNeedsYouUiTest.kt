@@ -79,13 +79,16 @@ class ShareAndNeedsYouUiTest {
         compose.onNodeWithText("Scam check").performScrollTo().performClick()
         compose.onNodeWithText("High risk · Likely scam").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Never share OTP or UPI PIN").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1930 / cybercrime.gov.in", substring = true).performScrollTo().assertIsDisplayed()
+        // The helpline string is shown both in the explanation and in the safety card; assert each uniquely.
+        compose.onNodeWithText("Report cyber fraud: 1930 / cybercrime.gov.in").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Warning: Likely scam. Never share OTP or UPI PIN. 1930 / cybercrime.gov.in").performScrollTo().assertIsDisplayed()
 
         // Switch UI language to Hindi and re-check
         language = "hi"
         compose.onNodeWithText("घोटाला जाँच").performScrollTo().performClick()
         compose.onNodeWithText("ओटीपी या यूपीआई पिन कभी साझा न करें").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("1930 / cybercrime.gov.in", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("साइबर धोखाधड़ी की रिपोर्ट करें: 1930 / cybercrime.gov.in").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("चेतावनी: संभावित धोखाधड़ी। ओटीपी या यूपीआई पिन कभी साझा न करें। 1930 / cybercrime.gov.in").performScrollTo().assertIsDisplayed()
 
         // Verify Save as memory and Make a reminder callbacks fire
         compose.onNodeWithText("याद के रूप में सहेजें").performScrollTo().performClick()

@@ -111,6 +111,7 @@ class L1LaunchPackagingTests(unittest.TestCase):
             "known_limitations_item_encryption",
             "known_limitations_item_tools_proactivity",
             "known_limitations_item_cloud",
+            "known_limitations_item_device_testing",
             "known_limitations_item_reminders",
         }
         for rel in (
@@ -123,6 +124,59 @@ class L1LaunchPackagingTests(unittest.TestCase):
             self.assertEqual(missing, set(), f"Missing known_limitations keys in {rel}: {missing}")
             for key in required_keys:
                 self.assertTrue(keys[key].strip(), f"Blank string for {key} in {rel}")
+
+    def test_known_limitations_dialog_shows_every_l1_deferral_and_listing_discloses_them(self):
+        dialog_keys = [
+            "known_limitations_intro",
+            "known_limitations_item_ondevice",
+            "known_limitations_item_voice",
+            "known_limitations_item_spaces",
+            "known_limitations_item_encryption",
+            "known_limitations_item_tools_proactivity",
+            "known_limitations_item_cloud",
+            "known_limitations_item_device_testing",
+            "known_limitations_item_reminders",
+        ]
+        source = read_text(ROOT / "apps/android/app/src/main/java/io/wingman/app/ui/SettingsScreen.kt")
+        start = source.index("fun KnownLimitationsDialog")
+        nxt = re.search(r"\n(?:@Composable|(?:private |internal )?fun )", source[start + 1:])
+        body = source[start:start + 1 + nxt.start()] if nxt else source[start:]
+        for key in dialog_keys:
+            self.assertIn(f"R.string.{key}", body, f"Dialog does not show {key}")
+        # Each L1 deferral target must be named in the matching EN and HI string.
+        expected_labels = {
+            "known_limitations_item_ondevice": ["U1"],
+            "known_limitations_item_voice": ["U1"],
+            "known_limitations_item_spaces": ["U2"],
+            "known_limitations_item_encryption": ["U3"],
+            "known_limitations_item_tools_proactivity": ["U4", "U5"],
+            "known_limitations_item_cloud": ["R3"],
+            "known_limitations_item_device_testing": ["U5"],
+            "known_limitations_intro": ["U1", "U5", "R3"],
+        }
+        for rel in (
+            "apps/android/app/src/main/res/values/strings.xml",
+            "apps/android/app/src/main/res/values-hi/strings.xml",
+        ):
+            root = ET.fromstring(read_text(ROOT / rel))
+            strings = {el.attrib["name"]: (el.text or "") for el in root.findall("string")}
+            for key, labels in expected_labels.items():
+                for label in labels:
+                    self.assertIn(label, strings[key], f"{key} in {rel} must name {label}")
+        en_text = {el.attrib["name"]: (el.text or "") for el in ET.fromstring(
+            read_text(ROOT / "apps/android/app/src/main/res/values/strings.xml")).findall("string")}
+        self.assertIn("restoring from an export file", en_text["known_limitations_item_encryption"])
+        self.assertIn("emulators", en_text["known_limitations_item_device_testing"])
+
+        # Store listing must disclose the same deferrals (D35 hand-off; docs own the wording).
+        blocks = extract_code_blocks(read_text(LAUNCH_DIR / "PLAY_STORE_LISTING.md"))
+        en_full, hi_full = blocks[2], blocks[5]
+        for lang, text, terms in (
+            ("EN", en_full, ["restoring from an export file", "emulator", "U5"]),
+            ("HI", hi_full, ["एमुलेटर", "निर्यात फ़ाइल से डेटा वापस लाना", "U5"]),
+        ):
+            for term in terms:
+                self.assertIn(term, text, f"Store listing ({lang}) must disclose L1 deferral: {term!r}")
 
     def test_gates_json_remains_blocked_and_verify_release_gate_fails_closed(self):
         gates_path = ROOT / "releases/gates.json"

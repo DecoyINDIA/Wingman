@@ -60,11 +60,14 @@ jobs:
           python3 - <<'PY'
           import json,os,pathlib,subprocess,sys
           sys.path.insert(0,str(pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/scripts'))
-          from release_contract import validate_gate,verify_evidence_files
+          from release_contract import validate_gate,verify_evidence_files,canonical_digest
           path=pathlib.Path(os.environ['RUNNER_TEMP'])/'wingman-release-approval.json'
           raw=os.environ['WINGMAN_RELEASE_APPROVAL_JSON']
           assert raw and len(raw)<262144, 'Protected production approval is missing or too large'
           gate=json.loads(raw)
+          candidate=json.loads((pathlib.Path.cwd()/'releases/release_scopes.json').read_text(encoding='utf-8'))
+          trusted=json.loads((pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'release-tools/releases/release_scopes.json').read_text(encoding='utf-8'))
+          assert canonical_digest(candidate)==canonical_digest(trusted), 'candidate scope table differs from trusted release tooling'
           validate_gate(gate,os.environ['RELEASE_COMMIT'],os.environ['RELEASE_TAG'])
           verify_evidence_files(gate,pathlib.Path.cwd())
           with open(path,'x',opener=lambda p,f:os.open(p,f,0o600)) as out: out.write(raw)
@@ -74,6 +77,7 @@ jobs:
           with open(os.environ['GITHUB_ENV'],'a') as out:
               out.write('WINGMAN_VERSION_NAME='+os.environ['RELEASE_TAG'][1:]+'\n')
               out.write('WINGMAN_VERSION_CODE='+str(gate['version_code'])+'\n')
+              out.write('WINGMAN_RELEASE_CHANNEL=stable\n')
           PY
       - name: Install exact checksum-verified build JDK
         run: bash scripts/install-build-jdk.sh "$RUNNER_TEMP/wingman-jdk"

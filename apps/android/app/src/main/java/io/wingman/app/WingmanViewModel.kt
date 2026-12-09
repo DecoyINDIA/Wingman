@@ -365,6 +365,7 @@ class WingmanController(
             var terminalObserved = false
             var loadedConnection: ProviderConnection? = null
             var isOpenRouter = false
+            var sentAtLocalLimit = false
             state.update { it.copy(sending = true, streamingText = "", error = null, chatError = null) }
             try {
                 val connection = try {
@@ -392,27 +393,21 @@ class WingmanController(
                 loadedConnection = connection
                 isOpenRouter = connection.protocol == "open_router"
                 val now = clock()
-                if (isOpenRouter) {
+                // The native router enforces the daily limit; local fast paths still work at the limit.
+                val routeState = if (isOpenRouter) {
                     val status = openRouterQuota.status(now)
-                    if (status.isLimitReached) {
-                        val limitError = NormalizedChatError(ChatErrorCategory.FREE_LIMIT_REACHED)
-                        state.update {
-                            it.copy(
-                                quotaStatus = status,
-                                freeLimitReached = true,
-                                chatError = limitError,
-                                error = ChatErrorTaxonomy.formatMessage(it.uiLanguage, limitError)
-                            )
-                        }
-                        return@launch
-                    }
+                    sentAtLocalLimit = status.isLimitReached
+                    status.routeStateJson()
+                } else {
+                    "{}"
                 }
                 val id = state.value.conversationId ?: gateway.createConversation(prompt.take(60)).id.also {
                     savedState.setConversationId(it); state.update { s -> s.copy(conversationId = it) }
                 }
-                val handle = gateway.send(connection.requestJson(), id, prompt)
+                val start = gateway.send(connection.requestJson(), id, prompt, routeState)
+                val handle = start.handle
                 connection.clear()
-                if (isOpenRouter) {
+                if (isOpenRouter && start.usedRemoteQuota) {
                     val updatedQuota = openRouterQuota.recordRequest(now)
                     state.update { it.copy(quotaStatus = updatedQuota) }
                 }
@@ -475,7 +470,12 @@ class WingmanController(
                     else -> ChatErrorTaxonomy.classify("route_unavailable")
                 }
                 if (normalized.category == ChatErrorCategory.FREE_LIMIT_REACHED && isOpenRouter) {
-                    val updatedQuota = openRouterQuota.markProviderLimitHit(clock())
+                    // Our own count already explains the refusal; only a provider-reported limit sets the flag.
+                    val updatedQuota = if (sentAtLocalLimit) {
+                        openRouterQuota.status(clock())
+                    } else {
+                        openRouterQuota.markProviderLimitHit(clock())
+                    }
                     state.update { it.copy(quotaStatus = updatedQuota, freeLimitReached = true) }
                 }
                 state.update {

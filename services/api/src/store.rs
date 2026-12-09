@@ -99,6 +99,8 @@ impl Store {
                 }
                 #[cfg(unix)]
                 Host::Unix(path) if path.is_absolute() => {}
+                // On non-unix hosts `Host::Tcp` is the only variant, so this arm is unreachable there.
+                #[cfg_attr(not(unix), allow(unreachable_patterns))]
                 _ => return Err(ServiceError::Config),
             }
             let (client, connection) = config.connect(NoTls).await?;

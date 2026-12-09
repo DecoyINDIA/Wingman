@@ -351,7 +351,8 @@ private fun HealthCheckRow(
                         else -> p.inkFaint
                     }
                 )
-                Text(title, style = MaterialTheme.typography.titleMedium, color = p.ink)
+                // The title yields width so the status label is never squeezed to zero on narrow rows.
+                Text(title, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium, color = p.ink)
                 Fine(
                     statusLabel,
                     color = when {

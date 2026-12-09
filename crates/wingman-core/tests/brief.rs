@@ -713,12 +713,55 @@ fn brief_does_not_duplicate_after_restart_or_lease_recovery() {
 
 #[test]
 fn daily_brief_makes_no_network_or_model_call() {
-    // Structural check: wingman-core has no network client or provider dependency.
-    let manifest = include_str!("../Cargo.toml");
-    assert!(!manifest.contains("wingman-providers"));
-    assert!(!manifest.contains("reqwest"));
-    assert!(!manifest.contains("hyper"));
-    assert!(!manifest.contains("tokio"));
+    // Structural check 1: no network client anywhere in wingman-core's resolved dependency
+    // graph (direct, transitive, every target), read from the workspace lockfile.
+    let graph = core_dependency_closure(include_str!("../../../Cargo.lock"));
+    assert!(
+        graph.contains("rusqlite"),
+        "lockfile walk found no known dependency"
+    );
+    for forbidden in [
+        "wingman-providers",
+        "reqwest",
+        "hyper",
+        "h2",
+        "tokio",
+        "mio",
+        "socket2",
+        "rustls",
+        "native-tls",
+        "openssl",
+        "ureq",
+        "curl",
+    ] {
+        assert!(
+            !graph.contains(forbidden),
+            "wingman-core depends on network crate {forbidden}"
+        );
+    }
+    // Structural check 2: no socket or HTTP use in wingman-core's own source.
+    for (file, source) in [
+        ("lib.rs", include_str!("../src/lib.rs")),
+        ("brief.rs", include_str!("../src/brief.rs")),
+        ("tasks.rs", include_str!("../src/tasks.rs")),
+        ("store.rs", include_str!("../src/store.rs")),
+        ("router.rs", include_str!("../src/router.rs")),
+        ("context.rs", include_str!("../src/context.rs")),
+        ("memory.rs", include_str!("../src/memory.rs")),
+        ("migrate.rs", include_str!("../src/migrate.rs")),
+    ] {
+        for needle in [
+            "std::net",
+            "TcpStream",
+            "UdpSocket",
+            "ToSocketAddrs",
+            "http://",
+            "https://",
+        ] {
+            assert!(!source.contains(needle), "{file} contains {needle}");
+        }
+    }
+    assert!(!include_str!("../src/brief.rs").contains("std::process"));
 
     // Runtime check: no companion, no provider, remote_ai_enabled = false, offline deterministic output.
     let dir = tempdir().unwrap();
@@ -1063,4 +1106,40 @@ fn save_settings_rejects_invalid_brief_time_minutes() {
         })
         .unwrap();
     assert_eq!(saved.brief_time_minutes, 1439);
+}
+
+/// Package names reachable from `wingman-core` in a Cargo.lock (all targets and dev-deps).
+fn core_dependency_closure(lock: &str) -> std::collections::BTreeSet<String> {
+    let mut deps: std::collections::HashMap<String, Vec<String>> = Default::default();
+    for block in lock.split("[[package]]").skip(1) {
+        let mut name = None;
+        let mut list = Vec::new();
+        let mut in_deps = false;
+        for line in block.lines().map(str::trim) {
+            if let Some(v) = line.strip_prefix("name = ") {
+                name = Some(v.trim_matches('"').to_owned());
+            } else if line.starts_with("dependencies = [") {
+                in_deps = true;
+            } else if in_deps && line == "]" {
+                in_deps = false;
+            } else if in_deps {
+                // `"name"` or `"name version"` or `"name version (source)"`.
+                let entry = line.trim_end_matches(',').trim_matches('"');
+                list.push(entry.split(' ').next().unwrap_or_default().to_owned());
+            }
+        }
+        if let Some(name) = name {
+            deps.entry(name).or_default().extend(list);
+        }
+    }
+    let mut seen = std::collections::BTreeSet::new();
+    let mut stack = vec!["wingman-core".to_owned()];
+    while let Some(next) = stack.pop() {
+        for dep in deps.get(&next).into_iter().flatten() {
+            if seen.insert(dep.clone()) {
+                stack.push(dep.clone());
+            }
+        }
+    }
+    seen
 }

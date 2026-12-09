@@ -108,6 +108,8 @@ class IndiaOnboardingAndProviderTest {
         var sendError: Throwable? = null
         var pollBatches: MutableList<StreamBatch> = mutableListOf()
         var sendCalls = 0
+        var sendRung = "rung2"
+        val routeStates = mutableListOf<String>()
         var cancelCalls = 0
         var storedMessages = mutableListOf<ChatMessage>()
 
@@ -152,11 +154,19 @@ class IndiaOnboardingAndProviderTest {
             discoverError?.let { throw it }
             return discoveredModels
         }
-        override suspend fun send(config: String, conversationId: String, prompt: String): String {
+        override suspend fun send(config: String, conversationId: String, prompt: String, routeState: String): SendStart {
             sendCalls++
+            routeStates += routeState
             sendError?.let { throw it }
+            // Mirrors the native router: the persisted quota decides, local fast paths are exempt.
+            val state = JSONObject(routeState)
+            val atLimit = state.optBoolean("limit_reached_from_provider") ||
+                state.optInt("daily_requests_used") >= OpenRouterQuota.DAILY_LIMIT
+            if (atLimit && sendRung == "rung2") {
+                throw WingmanException("free_limit_reached", "Daily free limit reached.")
+            }
             storedMessages += ChatMessage("u1", 1, "user", prompt, "complete", 100)
-            return "handle-1"
+            return SendStart("handle-1", sendRung)
         }
         override suspend fun poll(handle: String): StreamBatch {
             return if (pollBatches.isNotEmpty()) pollBatches.removeAt(0) else StreamBatch(emptyList(), true)
@@ -301,12 +311,27 @@ class IndiaOnboardingAndProviderTest {
         ctrl.refreshNow()
         assertTrue(ctrl.ui.value.freeLimitReached)
 
-        // 51st request must be blocked without calling gateway.send or silent fallback.
+        // 51st request: the persisted count reaches the native router, which refuses it with no
+        // silent fallback. The local count explains the refusal, so no provider flag is set.
         ctrl.send()
         delay(80)
-        assertEquals(0, gw.sendCalls)
+        assertEquals(1, gw.sendCalls)
+        assertEquals(50, JSONObject(gw.routeStates.last()).getInt("daily_requests_used"))
+        assertFalse(JSONObject(gw.routeStates.last()).getBoolean("limit_reached_from_provider"))
         assertEquals(ChatErrorCategory.FREE_LIMIT_REACHED, ctrl.ui.value.chatError?.category)
         assertTrue(ctrl.ui.value.error!!.contains("05:30 IST"))
+        assertFalse(quota.status(now).providerLimitHit)
+        assertEquals(50, quota.status(now).used)
+
+        // A local fast-path request (Rung 0) still works at the limit and is not counted.
+        gw.sendRung = "rung0"
+        savedState.setComposer("Remind me to call Amma at 6 pm")
+        ctrl.send()
+        delay(80)
+        assertEquals(2, gw.sendCalls)
+        assertNull(ctrl.ui.value.chatError)
+        assertEquals(50, quota.status(now).used)
+        gw.sendRung = "rung2"
 
         // User explicitly chooses Rung 0 -> disables remoteAiEnabled, keeps key intact.
         ctrl.switchToRung0()?.join()

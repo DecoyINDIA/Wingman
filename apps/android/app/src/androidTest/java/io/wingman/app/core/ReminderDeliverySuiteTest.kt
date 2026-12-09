@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.Intent
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
@@ -216,16 +217,23 @@ class ReminderDeliverySuiteTest {
             }
         }
 
+        // performScrollToNode scrolls the LazyColumn to the matched node. "Blocked" appears twice when the
+        // Delivery panel is composed (Notifications row status and the blocked-count label), so each status
+        // matcher is scoped to the row whose title is its sibling; every assertion stays strict and unique.
         val scrollTo: (SemanticsMatcher) -> Unit = { matcher ->
             compose.onNode(hasScrollToNodeAction()).performScrollToNode(matcher)
         }
+        fun rowStatus(status: String, title: String) = hasText(status) and hasAnySibling(hasText(title))
         compose.onNodeWithText("Reminder health").assertIsDisplayed()
-        scrollTo(hasText("Blocked"))
-        compose.onNodeWithText("Blocked").assertIsDisplayed()
-        scrollTo(hasText("May be late"))
-        compose.onNodeWithText("May be late").assertIsDisplayed()
-        scrollTo(hasText("Restricted"))
-        compose.onNodeWithText("Restricted").assertIsDisplayed()
+        val blocked = rowStatus("Blocked", "Notifications")
+        scrollTo(blocked)
+        compose.onNode(blocked).assertIsDisplayed()
+        val late = rowStatus("May be late", "Exact alarms")
+        scrollTo(late)
+        compose.onNode(late).assertIsDisplayed()
+        val restricted = rowStatus("Restricted", "Battery optimization")
+        scrollTo(restricted)
+        compose.onNode(restricted).assertIsDisplayed()
         val reportButton = hasText("Report a problem") and hasClickAction()
         scrollTo(reportButton)
         compose.onNode(reportButton).performClick()

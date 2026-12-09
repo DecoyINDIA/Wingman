@@ -1,6 +1,6 @@
 # Known limitations and release blockers
 
-The code is an L1 development candidate, not a production-approved WINGMAN-MASTER-001 release. G0/G1 baseline acceptance and later increment implementations are separate from G11 production approval. No missing requirement is silently waived. MASTER_PLAN v2 (2026-12-08) records one explicit scope reduction: the planned 1.0 India release is device-only. Cloud execution and sync (G6; scenarios S10 and S11, and the cloud halves of S16 and S17) move to release R3. The 1.0 known-limitations page must say so. MASTER_PLAN v2.1 (D27–D33) adds two more disclosures: the L1 launch is smaller than 1.0 and the in-app known-limitations dialog lists what arrives in updates U1–U5; and there is no physical-device test lab, so device performance, battery and OEM reminder delivery are verified on emulators (and Firebase Test Lab where available) only. Each user's real reminder delivery is shown on their own Reminder health page and is never claimed as a fleet-wide figure.
+The code is an L1 development candidate, not a production-approved WINGMAN-MASTER-001 release. G0/G1 baseline acceptance and later increment implementations are separate from G11 production approval. No missing requirement is silently waived. MASTER_PLAN v2 (2026-12-08) records one explicit scope reduction: the planned 1.0 India release is device-only. Cloud execution and sync (G6; scenarios S10 and S11, and the cloud halves of S16 and S17) move to release R3. The 1.0 known-limitations page must say so. MASTER_PLAN v2.1 (D27–D33) adds two more disclosures: the L1 launch is smaller than 1.0 and the in-app known-limitations dialog lists what arrives in updates U1–U5; and there is no physical-device test lab, so device performance, battery and OEM reminder delivery are verified on emulators (and Firebase Test Lab where available) only. Each user's real reminder delivery is shown on their own Reminder health page and is never claimed as a fleet-wide figure. D35 (scope-aware approval; implemented locally, pending CI and owner acceptance) requires every L1 deferral to appear in the in-app dialog and on the store listing; the list is in "L1 deferrals (D35)" below.
 
 ## Implemented scope and gaps (L1 baseline)
 
@@ -28,8 +28,35 @@ The code is an L1 development candidate, not a production-approved WINGMAN-MASTE
 - **Upgrade matrix:** Closed `v1.sqlite` and `v2.sqlite` fixtures, step-wise migrations, and `NewerSchema` refusal are tested on host (`migrate.rs`, `upgrade_matrix.rs`). Real historical Play-released databases will be added to the matrix once L1 ships.
 - **No physical device lab (D28):** Host microbenchmarks and emulator matrix runs do not establish physical-device startup, FPS, RAM, or battery budgets. Representative devices remain unavailable; optional Firebase Test Lab Spark runs (`B13`) remain unexecuted.
 - **Owner/legal decisions pending (B05):** Distribution license, publisher/privacy/grievance contact, lawyer DPDP review, Play Data Safety confirmation, and signing identity are owner decisions. Public visibility is not an open-source license. Dependency notice completeness needs its own review before production.
-- **Windows-only portability gaps (local runs, not CI evidence):** `cargo clippy --locked --workspace --all-targets -- -D warnings` fails with `unreachable pattern` at `services/api/src/store.rs:102` because the `#[cfg(unix)]` arm is compiled out; `test_android_native.test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_cargo_inventory.test_license_evidence_hashes_real_text_and_rejects_path_escape` fail with `core.autocrlf=true`. All three reproduce on `main` while Linux CI handles LF bytes and Unix targets.
-- **`releases/evidence_map.json`:** CI fails when files covered by a `Tested` entry change without new evidence. Such a pull request must demote the entry to `Planned` (or cite its own CI run after merge).
+- **Windows-only portability gaps (local runs, not CI evidence):** `test_android_native.test_standalone_ndk_does_not_create_a_slash_leak_guard` and `test_cargo_inventory.test_license_evidence_hashes_real_text_and_rejects_path_escape` fail with `core.autocrlf=true`. Both reproduce on `main` while Linux CI handles LF bytes. (The Windows-only clippy `unreachable pattern` at `services/api/src/store.rs` was fixed on 2026-12-08.) On 2026-12-08 the `feat/l1-ci-port` branch added `.gitattributes` rules (CRLF for `*.bat`/`*.cmd`, LF for `gradlew`) and a drive-root guard in `scripts/android_native.py`, and its local release-suite run reported OK (61 tests). The merged `feat/l1-gate` tree still reported the two tests above failing on Windows in its local run (103 tests, 2 failures), so this entry stays open until a merged-tree run or CI shows them passing.
+- **`releases/evidence_map.json`:** CI fails when files covered by a `Tested` entry change without new evidence. Such a pull request must demote the entry to `Planned` (or cite its own CI run after merge). On `feat/l1-gate` alone, `python scripts/evidence_map.py --check --strict` reports 3 entries and 0 stale. The `feat/l1-limits` review found `android-app-ci` stale once its Kotlin, strings and Gradle changes are included, so re-run the check after merging. Do not refresh that digest until the JVM unit tests, lint and a Gradle configuration for each `WINGMAN_RELEASE_CHANNEL` value (unset, `stable`, `closed-track`, invalid) have run in CI.
+
+## L1 deferrals (D35)
+
+Source: `releases/release_scopes.json` (scope table, `authority.status` `proposed` until the owner accepts D35 in a reviewed commit). Every entry below is a permitted L1 deferral, and each must be disclosed in-app and on `docs/launch/PLAY_STORE_LISTING.md`. Deferring fewer items is always allowed; no other item may be deferred at L1.
+
+| Item (part) | Target | Decision | Disclosure key |
+| --- | --- | --- | --- |
+| G2 | U1 | D32 | known_limitations_item_ondevice |
+| G3 | U2 | D32 | known_limitations_item_voice, known_limitations_item_spaces |
+| G4 | U3 | D32 | known_limitations_item_encryption |
+| G5 | U4 | D32 | known_limitations_item_tools_proactivity |
+| G6 | R3 | D08 | known_limitations_item_cloud |
+| G7 | U5 | D32 | known_limitations_item_tools_proactivity |
+| G8 | U5 | D32 | known_limitations_item_tools_proactivity |
+| G9 | U5 | D32 | known_limitations_item_tools_proactivity |
+| G11 | U5 | D27 | known_limitations_intro |
+| S06 | U1 | D32 | known_limitations_item_ondevice |
+| S07 | U5 | D32 | known_limitations_item_tools_proactivity |
+| S10 | R3 | D08 | known_limitations_item_cloud |
+| S11 | R3 | D08 | known_limitations_item_cloud |
+| S16 (cloud) | R3 | D08 | known_limitations_item_cloud |
+| S17 (cloud) | R3 | D08 | known_limitations_item_cloud |
+| S19 (restore) | U3 | D32 | known_limitations_item_encryption |
+| S21 | U5 | D28 | known_limitations_item_device_testing |
+| S22 | U5 | D28 | known_limitations_item_device_testing |
+
+Counts: at L1, G0, G1 and G10 pass and 9 of 12 gates are deferred. Scenarios S06, S07, S10, S11, S21 and S22 are deferred whole, and S16, S17 and S19 are deferred in part only, so 17 scenarios must pass. The 1.0 and R3 scopes allow no deferrals. The U5 scope also permits the parts G8 `r3_integrations` and G9 `r3_multimodal` (D27, target R3) and G11 `hosted_service` (D08, target R3). Items that can never be deferred include G0, G1, G10, S01–S05, S08, S09, S12–S15, S18, S20 and S23 (see `never_deferrable` in the table).
 
 ## External inputs still needed
 

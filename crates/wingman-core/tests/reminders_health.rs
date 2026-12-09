@@ -99,7 +99,7 @@ fn redacted_diagnostics_canary_excludes_all_user_text() {
     let companion_canary = "CANARY_COMPANION_SECRET_444";
     let conv_canary = "CANARY_CONV_SECRET_111";
     let mem_canary = "CANARY_MEM_SECRET_222";
-    let reminder_canary = "CANARY_REMINDER_SECRET_333";
+    let reminder_canary = "CANARY_REMINDER_SECRET_TRIPLE";
 
     engine
         .save_companion(CompanionInput {

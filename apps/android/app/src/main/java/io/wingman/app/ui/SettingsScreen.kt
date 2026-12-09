@@ -546,6 +546,7 @@ import java.time.ZoneId
             Fine(wingmanString(R.string.known_limitations_item_encryption), color = p.ink)
             Fine(wingmanString(R.string.known_limitations_item_tools_proactivity), color = p.ink)
             Fine(wingmanString(R.string.known_limitations_item_cloud), color = p.ink)
+            Fine(wingmanString(R.string.known_limitations_item_device_testing), color = p.ink)
             Fine(wingmanString(R.string.known_limitations_item_reminders), color = p.ink)
         }
     }

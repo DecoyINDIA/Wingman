@@ -1,0 +1,14 @@
+# Deterministic LF checkouts so byte hashes match across platforms.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+*.png binary
+*.jar binary
+*.so binary
+*.sqlite binary
+*.keystore binary
+*.ttf binary
+*.otf binary
+*.webp binary
+*.ico binary

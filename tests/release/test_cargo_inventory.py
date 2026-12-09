@@ -17,7 +17,7 @@ class CargoInventoryContracts(unittest.TestCase):
         dependency.mkdir()
         for path in (workspace,dependency):
             (path / "Cargo.toml").write_text("[package]\n")
-        (dependency / "LICENSE-MIT").write_text("Synthetic publisher license text\n")
+        (dependency / "LICENSE-MIT").write_bytes(b"Synthetic publisher license text\n")
         source = "registry+https://github.com/rust-lang/crates.io-index"
         packages = [
             {"id":"workspace#wingman@1","name":"wingman","version":"1.0.0","source":None,"license":None,"license_file":None,"manifest_path":str(workspace / "Cargo.toml"),"targets":[{"kind":["lib"]}]},

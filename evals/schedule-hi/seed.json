@@ -2,7 +2,7 @@
   "version": 1,
   "anchor_now_iso": "2026-12-08T04:30:00Z",
   "default_timezone": "Asia/Kolkata",
-  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (140 unambiguous + 40 ambiguous).",
+  "description": "Deterministic Hinglish, Devanagari Hindi, and English reminder grammar evaluation seed set (332 unambiguous + 224 ambiguous).",
   "cases": [
     {
       "id": "off-01",
@@ -1552,19 +1552,13 @@
     {
       "id": "wk-21",
       "language": "english",
-      "category": "weekly",
+      "category": "ambiguous_date",
       "utterance": "every Friday at 5:30 PM send weekly update",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "send weekly update",
-        "trigger": {
-          "kind": "weekly",
-          "weekday": 5,
-          "hour": 17,
-          "minute": 30
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -1752,19 +1746,13 @@
     {
       "id": "mon-08",
       "language": "hinglish",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "har mahine 31 tarikh raat 8 baje mahine ka hisab banana",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "mahine ka hisab banana",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 20,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -1896,19 +1884,13 @@
     {
       "id": "mon-16",
       "language": "hindi",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "हर महीने ३१ तारीख रात ८ बजे महीने का खर्च जोड़ना",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "महीने का खर्च जोड़ना",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 20,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -1986,19 +1968,13 @@
     {
       "id": "mon-21",
       "language": "english",
-      "category": "monthly_on_day",
+      "category": "ambiguous_date",
       "utterance": "every month on 31 at 6 PM close monthly ledger",
       "timezone": "Asia/Kolkata",
       "now_iso": "2026-12-08T04:30:00Z",
       "expected": {
-        "status": "parsed",
-        "title": "close monthly ledger",
-        "trigger": {
-          "kind": "monthly_on_day",
-          "day": 31,
-          "hour": 18,
-          "minute": 0
-        }
+        "status": "clarify",
+        "reason": "ambiguous_date"
       }
     },
     {
@@ -2918,6 +2894,5467 @@
       "expected": {
         "status": "clarify",
         "reason": "missing_title"
+      }
+    },
+    {
+      "id": "off-16",
+      "language": "english",
+      "category": "relative_offset",
+      "utterance": "in 10 hours renew car insurance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "renew car insurance",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 36000
+        }
+      }
+    },
+    {
+      "id": "off-17",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "2 min mein dadi ko phone lagana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dadi ko phone lagana",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 120
+        }
+      }
+    },
+    {
+      "id": "off-18",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "mujhe 6 ghante baad school ke liye form bharna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "school ke liye form bharna",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 21600
+        }
+      }
+    },
+    {
+      "id": "off-19",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "5 minute mein tiffin pack karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "tiffin pack karna",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 300
+        }
+      }
+    },
+    {
+      "id": "off-20",
+      "language": "english",
+      "category": "relative_offset",
+      "utterance": "call mom in 2 minutes",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 120
+        }
+      }
+    },
+    {
+      "id": "off-21",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "20 min mein bachchon ko homework karwana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "bachchon ko homework karwana",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 1200
+        }
+      }
+    },
+    {
+      "id": "off-22",
+      "language": "english",
+      "category": "relative_offset",
+      "utterance": "book cab to airport in 4 days",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "book cab to airport",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 345600
+        }
+      }
+    },
+    {
+      "id": "off-23",
+      "language": "english",
+      "category": "relative_offset",
+      "utterance": "confirm doctor appointment in 2 minutes",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "confirm doctor appointment",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 120
+        }
+      }
+    },
+    {
+      "id": "off-24",
+      "language": "english",
+      "category": "relative_offset",
+      "utterance": "Please remind me in 4 days to collect laundry",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "collect laundry",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 345600
+        }
+      }
+    },
+    {
+      "id": "off-25",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "4 din mein train ki ticket book karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "train ki ticket book karna",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 345600
+        }
+      }
+    },
+    {
+      "id": "off-26",
+      "language": "hindi",
+      "category": "relative_offset",
+      "utterance": "२ मिनट में गैस सिलेंडर बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "गैस सिलेंडर बुक करना",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 120
+        }
+      }
+    },
+    {
+      "id": "off-27",
+      "language": "hindi",
+      "category": "relative_offset",
+      "utterance": "३ मिनट में मंदिर में दिया जलाना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मंदिर में दिया जलाना",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 180
+        }
+      }
+    },
+    {
+      "id": "rel-37",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "फास्टैग रिचार्ज करना आज दोपहर डेढ़ बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "फास्टैग रिचार्ज करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T13:30:00"
+        }
+      }
+    },
+    {
+      "id": "rel-38",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal dopahar barah baje train ki ticket book karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "train ki ticket book karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T12:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-39",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "recharge FASTag day after tomorrow at 6:45 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "recharge FASTag",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T06:45:00"
+        }
+      }
+    },
+    {
+      "id": "rel-40",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "mujhe kal 1 baje dopahar mandir mein diya jalana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "mandir mein diya jalana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T13:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-41",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "review pull request tomorrow at 7:40 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review pull request",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T19:40:00"
+        }
+      }
+    },
+    {
+      "id": "rel-42",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "परसों सुबह ११ बजकर १० मिनट गाड़ी की सर्विस करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "गाड़ी की सर्विस करवाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:10:00"
+        }
+      }
+    },
+    {
+      "id": "rel-43",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomorrow at 2 PM collect laundry",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "collect laundry",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-44",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parso 21:10 kaam wali ko paise dena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "kaam wali ko paise dena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T21:10:00"
+        }
+      }
+    },
+    {
+      "id": "rel-45",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "वाईफाई का बिल भरना परसों सुबह सवा ७ बजे",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "वाईफाई का बिल भरना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T07:15:00"
+        }
+      }
+    },
+    {
+      "id": "rel-46",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parso dopahar sava 12 baje electrician ko bulana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "electrician ko bulana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T12:15:00"
+        }
+      }
+    },
+    {
+      "id": "rel-47",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Remind me tomorrow at 7:45 PM to call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T19:45:00"
+        }
+      }
+    },
+    {
+      "id": "rel-48",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "आज रात १० बजकर २० मिनट पूजा की थाली सजाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "पूजा की थाली सजाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T22:20:00"
+        }
+      }
+    },
+    {
+      "id": "rel-49",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "day after tomorrow 11:40 AM email the landlord",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "email the landlord",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:40:00"
+        }
+      }
+    },
+    {
+      "id": "rel-50",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "mujhe parso subah sava aath baje school ke liye form bharna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "school ke liye form bharna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T08:15:00"
+        }
+      }
+    },
+    {
+      "id": "rel-51",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "aaj subah 10 bajkar 20 minute paani ki motor chalana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "paani ki motor chalana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T10:20:00"
+        }
+      }
+    },
+    {
+      "id": "rel-52",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parso 22:00 mummy ko phone karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "mummy ko phone karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T22:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-53",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "mujhe kal subah 8:20 baje pitaji ko BP check karwana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pitaji ko BP check karwana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:20:00"
+        }
+      }
+    },
+    {
+      "id": "rel-54",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "aaj shaam paune 6 baje bank mein cheque daalna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "bank mein cheque daalna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T17:45:00"
+        }
+      }
+    },
+    {
+      "id": "rel-55",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "day after tomorrow at 11:00 AM book cab to airport",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "book cab to airport",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-56",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal 6:40 baje subah kaam wali ko paise dena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "kaam wali ko paise dena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T06:40:00"
+        }
+      }
+    },
+    {
+      "id": "rel-57",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "मम्मी को फोन करना आज शाम ६ बजकर ४० मिनट",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T18:40:00"
+        }
+      }
+    },
+    {
+      "id": "rel-58",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "check SIP statement today at 7pm",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "check SIP statement",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T19:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-59",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "collect laundry tomorrow at 12:00 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "collect laundry",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T12:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-60",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "today at 7:30 PM pay society maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay society maintenance",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T19:30:00"
+        }
+      }
+    },
+    {
+      "id": "rel-61",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "today at 16:20 file GST return",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "file GST return",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T16:20:00"
+        }
+      }
+    },
+    {
+      "id": "rel-62",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "book cab to airport today at 10:10 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "book cab to airport",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T10:10:00"
+        }
+      }
+    },
+    {
+      "id": "rel-63",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "मुझे आज सुबह पौने ११ बजे मम्मी को फोन करना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T10:45:00"
+        }
+      }
+    },
+    {
+      "id": "rel-64",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal subah paune 9 baje WiFi ka bill bharna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "WiFi ka bill bharna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:45:00"
+        }
+      }
+    },
+    {
+      "id": "rel-65",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "मुझे आज दोपहर ३ बजकर ४० मिनट जीएसटी रिटर्न भरना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "जीएसटी रिटर्न भरना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T15:40:00"
+        }
+      }
+    },
+    {
+      "id": "rel-66",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "day after tomorrow 6pm order groceries",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "order groceries",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-67",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "आज शाम ५ बजे गैस सिलेंडर बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "गैस सिलेंडर बुक करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T17:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-68",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Remind me tomorrow at 7:00 AM to submit leave application",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "submit leave application",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T07:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-69",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomorrow 1 PM submit leave application",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "submit leave application",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T13:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-70",
+      "language": "hindi",
+      "category": "relative_day_once",
+      "utterance": "परसों सुबह ११ बजकर ४० मिनट पिताजी का बीपी चेक करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "पिताजी का बीपी चेक करवाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:40:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Thursday at 11:10 AM to back up the laptop",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "back up the laptop",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:10:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "behen ko birthday wish karna somvaar ko shaam 7 bajkar 20 minute",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "behen ko birthday wish karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T19:20:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "paani ki motor chalana budhvaar ko subah paune 9 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "paani ki motor chalana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:45:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-04",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Tuesday at 5:30 PM to confirm doctor appointment",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "confirm doctor appointment",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T17:30:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-05",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Sunday at 9:20 PM to update Aadhaar address",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "update Aadhaar address",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-13T21:20:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-06",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Friday at 8:30 PM to pay society maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay society maintenance",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T20:30:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-07",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "pooja ki thali sajana guruvaar ko shaam saade 8 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pooja ki thali sajana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T20:30:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-08",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Saturday at 3:40pm to pay school fees",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay school fees",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-12T15:40:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-09",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "is shanivaar 6:40 baje subah WiFi ka bill bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "WiFi ka bill bharna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-12T06:40:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-10",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "is shukravaar shaam 4 baje mandir mein diya jalana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "mandir mein diya jalana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T16:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-11",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Remind me on Saturday at 9:10pm to book train tickets",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "book train tickets",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-12T21:10:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-12",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "school fee jama karna mangalvaar ko dopahar paune 1 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "school fee jama karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T12:45:00"
+        }
+      }
+    },
+    {
+      "id": "abs-01",
+      "language": "hindi",
+      "category": "absolute_date_once",
+      "utterance": "2026-12-31 को सुबह १० बजे ट्रेन का टिकट बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "ट्रेन का टिकट बुक करना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-31T10:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-02",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "Remind me on 21/11/2027 at 8:00 AM to pay the electricity bill",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay the electricity bill",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-11-21T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-03",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "19/8/2027 subah 6:40 baje society maintenance bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "society maintenance bharna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-08-19T06:40:00"
+        }
+      }
+    },
+    {
+      "id": "abs-04",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "Remind me on 09-12-2026 at 7:10 AM to buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "buy vegetables",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T07:10:00"
+        }
+      }
+    },
+    {
+      "id": "abs-05",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "Remind me on 04-04-2027 at 6:45 PM to collect laundry",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "collect laundry",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-04-04T18:45:00"
+        }
+      }
+    },
+    {
+      "id": "abs-06",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "Remind me on 22/12/2026 at 7 PM to take vitamin D",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "take vitamin D",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-22T19:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-07",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "18 December 2026 ko dopahar saade 4 baje FASTag recharge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "FASTag recharge karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-18T16:30:00"
+        }
+      }
+    },
+    {
+      "id": "abs-08",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "dadi ko phone lagana 26 December 2026 ko subah 9:40 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dadi ko phone lagana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-26T09:40:00"
+        }
+      }
+    },
+    {
+      "id": "abs-09",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "22-09-2027 at 8:10 PM charge the power bank",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "charge the power bank",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-09-22T20:10:00"
+        }
+      }
+    },
+    {
+      "id": "abs-10",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "12/06/2027 raat 10 baje bijli ka bill bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "bijli ka bill bharna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-06-12T22:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-11",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "18/10/2027 at 11:00 AM renew car insurance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "renew car insurance",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-10-18T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-12",
+      "language": "hindi",
+      "category": "absolute_date_once",
+      "utterance": "30/12/2026 दोपहर २ बजे बच्चों का होमवर्क करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "बच्चों का होमवर्क करवाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-30T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-13",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "28 December 2026 17:30 bachchon ko homework karwana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "bachchon ko homework karwana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-28T17:30:00"
+        }
+      }
+    },
+    {
+      "id": "abs-14",
+      "language": "english",
+      "category": "absolute_date_once",
+      "utterance": "Remind me on 30-12-2026 at 8:00 AM to submit leave application",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "submit leave application",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-30T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "abs-15",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "car ki service karwana 03/06/2027 ko subah saade saat baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "car ki service karwana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-06-03T07:30:00"
+        }
+      }
+    },
+    {
+      "id": "abs-16",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "2026-12-09 6:20 baje shaam kaam wali ko paise dena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "kaam wali ko paise dena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:20:00"
+        }
+      }
+    },
+    {
+      "id": "abs-17",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "25 September 2027 ko dopahar saade chaar baje office ka laptop charge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "office ka laptop charge karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2027-09-25T16:30:00"
+        }
+      }
+    },
+    {
+      "id": "abs-18",
+      "language": "hinglish",
+      "category": "absolute_date_once",
+      "utterance": "25 December 2026 raat paune 9 baje dawai khana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dawai khana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-25T20:45:00"
+        }
+      }
+    },
+    {
+      "id": "day-22",
+      "language": "english",
+      "category": "daily",
+      "utterance": "daily at 7:00 PM update Aadhaar address",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "update Aadhaar address",
+        "trigger": {
+          "kind": "daily",
+          "hour": 19,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "day-23",
+      "language": "hindi",
+      "category": "daily",
+      "utterance": "प्रतिदिन दोपहर एक बजे फ्रिज साफ करना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "फ्रिज साफ करना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 13,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "day-24",
+      "language": "hindi",
+      "category": "daily",
+      "utterance": "हर दिन रात ७ बजकर ४० मिनट मम्मी को फोन करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 19,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "day-25",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "roz shaam saade 6 baje gas cylinder book karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gas cylinder book karna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 18,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "day-26",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "har roz dopahar sava 4 baje PAN card link karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "PAN card link karna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 16,
+          "minute": 15
+        }
+      }
+    },
+    {
+      "id": "day-27",
+      "language": "english",
+      "category": "daily",
+      "utterance": "every day at 6:15 PM book a gas cylinder",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "book a gas cylinder",
+        "trigger": {
+          "kind": "daily",
+          "hour": 18,
+          "minute": 15
+        }
+      }
+    },
+    {
+      "id": "day-28",
+      "language": "english",
+      "category": "daily",
+      "utterance": "Remind me daily at 7:00 PM to submit the expense report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "submit the expense report",
+        "trigger": {
+          "kind": "daily",
+          "hour": 19,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "day-29",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "roz 10 baje subah chai patti lana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "chai patti lana",
+        "trigger": {
+          "kind": "daily",
+          "hour": 10,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "day-30",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "roz subah saade 6 baje FASTag recharge karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "FASTag recharge karna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 6,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "day-31",
+      "language": "hindi",
+      "category": "daily",
+      "utterance": "प्रतिदिन सुबह ९ बजकर ४० मिनट पूजा की थाली सजाना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "पूजा की थाली सजाना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 9,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "day-32",
+      "language": "hindi",
+      "category": "daily",
+      "utterance": "हर दिन शाम ६ बजकर ४० मिनट बैंक में चेक डालना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "बैंक में चेक डालना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 18,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "day-33",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "rozana raat 10 bajkar 10 minute doctor ka appointment confirm karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "doctor ka appointment confirm karna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 22,
+          "minute": 10
+        }
+      }
+    },
+    {
+      "id": "day-34",
+      "language": "english",
+      "category": "daily",
+      "utterance": "every day at 13:10 pick up the kids from school",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pick up the kids from school",
+        "trigger": {
+          "kind": "daily",
+          "hour": 13,
+          "minute": 10
+        }
+      }
+    },
+    {
+      "id": "day-35",
+      "language": "english",
+      "category": "daily",
+      "utterance": "every day at 10:40 PM pay society maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay society maintenance",
+        "trigger": {
+          "kind": "daily",
+          "hour": 22,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "day-36",
+      "language": "hindi",
+      "category": "daily",
+      "utterance": "हर रोज सुबह साढ़े ७ बजे वाईफाई का बिल भरना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "वाईफाई का बिल भरना",
+        "trigger": {
+          "kind": "daily",
+          "hour": 7,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "day-37",
+      "language": "hinglish",
+      "category": "daily",
+      "utterance": "rozana 12:10 baje dopahar FASTag recharge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "FASTag recharge karna",
+        "trigger": {
+          "kind": "daily",
+          "hour": 12,
+          "minute": 10
+        }
+      }
+    },
+    {
+      "id": "day-38",
+      "language": "english",
+      "category": "daily",
+      "utterance": "every day at 11:15am call the plumber",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call the plumber",
+        "trigger": {
+          "kind": "daily",
+          "hour": 11,
+          "minute": 15
+        }
+      }
+    },
+    {
+      "id": "wk-25",
+      "language": "english",
+      "category": "weekly",
+      "utterance": "Remind me every Wednesday at 9:00 AM to review pull request",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review pull request",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 3,
+          "hour": 9,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "wk-26",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "gaadi ka insurance renew karna har guruwar dopahar 2 bajkar 40 minute",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gaadi ka insurance renew karna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 4,
+          "hour": 14,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "wk-27",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "har somwar 9:40 baje raat passport office jana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "passport office jana",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 21,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "wk-28",
+      "language": "hindi",
+      "category": "weekly",
+      "utterance": "हर सोमवार दोपहर पौने ३ बजे डॉक्टर की अपॉइंटमेंट पक्की करना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "डॉक्टर की अपॉइंटमेंट पक्की करना",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 14,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "wk-29",
+      "language": "english",
+      "category": "weekly",
+      "utterance": "every Friday at 13:45 renew car insurance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "renew car insurance",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 5,
+          "hour": 13,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "wk-30",
+      "language": "english",
+      "category": "weekly",
+      "utterance": "Wednesdays at 18:00 water the tulsi plant",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "water the tulsi plant",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 3,
+          "hour": 18,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "wk-31",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "har budhwar 11:20 baje subah behen ko birthday wish karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "behen ko birthday wish karna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 3,
+          "hour": 11,
+          "minute": 20
+        }
+      }
+    },
+    {
+      "id": "wk-32",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "fridge saaf karna har budhvaar 16:15",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "fridge saaf karna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 3,
+          "hour": 16,
+          "minute": 15
+        }
+      }
+    },
+    {
+      "id": "wk-33",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "har budhwar dopahar saade teen baje paani ki motor chalana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "paani ki motor chalana",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 3,
+          "hour": 15,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "wk-34",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "har raviwar raat paune 11 baje society maintenance bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "society maintenance bharna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 7,
+          "hour": 22,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "wk-35",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "pitaji ko BP check karwana har itvaar 8:10 baje subah",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pitaji ko BP check karwana",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 7,
+          "hour": 8,
+          "minute": 10
+        }
+      }
+    },
+    {
+      "id": "wk-36",
+      "language": "hinglish",
+      "category": "weekly",
+      "utterance": "har shukrawar subah saade nau baje FASTag recharge karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "FASTag recharge karna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 5,
+          "hour": 9,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "wk-37",
+      "language": "hindi",
+      "category": "weekly",
+      "utterance": "हर बृहस्पतिवार सुबह ६ बजकर ४० मिनट एलआईसी की किस्त भरना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "एलआईसी की किस्त भरना",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 4,
+          "hour": 6,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "wk-38",
+      "language": "english",
+      "category": "weekly",
+      "utterance": "every Sunday at 6:20 PM call the CA about ITR",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call the CA about ITR",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 7,
+          "hour": 18,
+          "minute": 20
+        }
+      }
+    },
+    {
+      "id": "wk-39",
+      "language": "hindi",
+      "category": "weekly",
+      "utterance": "हर शुक्रवार रात साढ़े दस बजे एलआईसी की किस्त भरना याद दिलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "एलआईसी की किस्त भरना",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 5,
+          "hour": 22,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "wk-40",
+      "language": "english",
+      "category": "weekly",
+      "utterance": "Remind me every Saturday at 20:30 to water the tulsi plant",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "water the tulsi plant",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 6,
+          "hour": 20,
+          "minute": 30
+        }
+      }
+    },
+    {
+      "id": "mon-25",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine ki 25 tarikh ko 8:40 baje shaam pooja ki thali sajana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pooja ki thali sajana",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 25,
+          "hour": 20,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "mon-26",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine ki 25 tarikh ko subah paune 9 baje chhote ko tuition chhodna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "chhote ko tuition chhodna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 25,
+          "hour": 8,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "mon-27",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 12 tarikh ko subah 8 baje gaadi ka insurance renew karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gaadi ka insurance renew karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 12,
+          "hour": 8,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-28",
+      "language": "hindi",
+      "category": "monthly_on_day",
+      "utterance": "हर महीने की २८ तारीख को सुबह आठ बजे दवाई खाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "दवाई खाना",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 28,
+          "hour": 8,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-29",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 20 tarikh raat 9 bajkar 20 minute mummy ko phone karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "mummy ko phone karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 20,
+          "hour": 21,
+          "minute": 20
+        }
+      }
+    },
+    {
+      "id": "mon-30",
+      "language": "hindi",
+      "category": "monthly_on_day",
+      "utterance": "हर महीने ३१ तारीख रात पौने १० बजे फास्टैग रिचार्ज करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "फास्टैग रिचार्ज करना",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 31,
+          "hour": 21,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "mon-31",
+      "language": "hindi",
+      "category": "monthly_on_day",
+      "utterance": "हर महीने २८ तारीख दोपहर १२ बजे मम्मी को फोन करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 28,
+          "hour": 12,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-32",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 29 tarikh ko raat paune 10 baje tiffin pack karna yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "tiffin pack karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 29,
+          "hour": 21,
+          "minute": 45
+        }
+      }
+    },
+    {
+      "id": "mon-33",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 28 tarikh ko 21:00 sabzi mandi jana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "sabzi mandi jana",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 28,
+          "hour": 21,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-34",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 2 tarikh 16:00 doodhwale ka hisaab karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "doodhwale ka hisaab karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 2,
+          "hour": 16,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-35",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine ki 29 tarikh ko 10:40 baje subah FASTag recharge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "FASTag recharge karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 29,
+          "hour": 10,
+          "minute": 40
+        }
+      }
+    },
+    {
+      "id": "mon-36",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine 12 tarikh ko 19:00 dawai khana yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dawai khana",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 12,
+          "hour": 19,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "mon-37",
+      "language": "hinglish",
+      "category": "monthly_on_day",
+      "utterance": "har mahine ki 15 tarikh ko shaam sava 6 baje pooja ki thali sajana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pooja ki thali sajana",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 15,
+          "hour": 18,
+          "minute": 15
+        }
+      }
+    },
+    {
+      "id": "mon-38",
+      "language": "hindi",
+      "category": "monthly_on_day",
+      "utterance": "हर महीने की २० तारीख को दोपहर ३ बजे कपड़े प्रेस करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "कपड़े प्रेस करवाना",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 20,
+          "hour": 15,
+          "minute": 0
+        }
+      }
+    },
+    {
+      "id": "end-21",
+      "language": "hinglish",
+      "category": "every_n_days",
+      "utterance": "har 4 din mein dopahar sava paanch baje fridge saaf karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "fridge saaf karna",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 4,
+          "hour": 17,
+          "minute": 15,
+          "first_local_datetime": "2026-12-08T17:15:00"
+        }
+      }
+    },
+    {
+      "id": "end-22",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर २१ दिन सुबह ९ बजे मम्मी को फोन करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 21,
+          "hour": 9,
+          "minute": 0,
+          "first_local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "end-23",
+      "language": "english",
+      "category": "every_n_days",
+      "utterance": "every 15 days at 1:15 PM call the CA about ITR",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call the CA about ITR",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 15,
+          "hour": 13,
+          "minute": 15,
+          "first_local_datetime": "2026-12-08T13:15:00"
+        }
+      }
+    },
+    {
+      "id": "end-24",
+      "language": "hinglish",
+      "category": "every_n_days",
+      "utterance": "har 14 din shaam saade 4 baje tiffin pack karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "tiffin pack karna",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 14,
+          "hour": 16,
+          "minute": 30,
+          "first_local_datetime": "2026-12-08T16:30:00"
+        }
+      }
+    },
+    {
+      "id": "end-25",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर २ दिन में दोपहर ३ बजकर २० मिनट बिजली का बिल भरना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "बिजली का बिल भरना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 2,
+          "hour": 15,
+          "minute": 20,
+          "first_local_datetime": "2026-12-08T15:20:00"
+        }
+      }
+    },
+    {
+      "id": "end-26",
+      "language": "english",
+      "category": "every_n_days",
+      "utterance": "Remind me every 10 days at 4:20 PM to buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "buy vegetables",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 10,
+          "hour": 16,
+          "minute": 20,
+          "first_local_datetime": "2026-12-08T16:20:00"
+        }
+      }
+    },
+    {
+      "id": "end-27",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर १० दिन सुबह पौने ११ बजे मम्मी को फोन करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मम्मी को फोन करना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 10,
+          "hour": 10,
+          "minute": 45,
+          "first_local_datetime": "2026-12-08T10:45:00"
+        }
+      }
+    },
+    {
+      "id": "end-28",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर ३० दिन में सुबह पौने ग्यारह बजे बिजली का बिल भरना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "बिजली का बिल भरना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 30,
+          "hour": 10,
+          "minute": 45,
+          "first_local_datetime": "2026-12-08T10:45:00"
+        }
+      }
+    },
+    {
+      "id": "end-29",
+      "language": "hinglish",
+      "category": "every_n_days",
+      "utterance": "har 7 din subah sava saat baje sabzi mandi jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "sabzi mandi jana",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 7,
+          "hour": 7,
+          "minute": 15,
+          "first_local_datetime": "2026-12-09T07:15:00"
+        }
+      }
+    },
+    {
+      "id": "end-30",
+      "language": "hinglish",
+      "category": "every_n_days",
+      "utterance": "har 45 din pe dopahar paune 3 baje bachchon ko homework karwana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "bachchon ko homework karwana",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 45,
+          "hour": 14,
+          "minute": 45,
+          "first_local_datetime": "2026-12-08T14:45:00"
+        }
+      }
+    },
+    {
+      "id": "end-31",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर ६० दिन सुबह साढ़े छह बजे पिताजी का बीपी चेक करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "पिताजी का बीपी चेक करवाना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 60,
+          "hour": 6,
+          "minute": 30,
+          "first_local_datetime": "2026-12-09T06:30:00"
+        }
+      }
+    },
+    {
+      "id": "end-32",
+      "language": "hindi",
+      "category": "every_n_days",
+      "utterance": "हर ६ दिन में दोपहर ३ बजकर २० मिनट मंदिर में दिया जलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "मंदिर में दिया जलाना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 6,
+          "hour": 15,
+          "minute": 20,
+          "first_local_datetime": "2026-12-08T15:20:00"
+        }
+      }
+    },
+    {
+      "id": "bnd-01",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har roz raat sava 8 baje 5 baar car ki service karwana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "car ki service karwana",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 1,
+          "hour": 20,
+          "minute": 15,
+          "first_local_datetime": "2026-12-08T20:15:00",
+          "remaining_runs": 5
+        }
+      }
+    },
+    {
+      "id": "bnd-02",
+      "language": "english",
+      "category": "bounded_recurrence",
+      "utterance": "every month on the 10th at 6:30 AM for 2 times pay society maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "pay society maintenance",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 10,
+          "hour": 6,
+          "minute": 30,
+          "remaining_runs": 2
+        }
+      }
+    },
+    {
+      "id": "bnd-03",
+      "language": "hindi",
+      "category": "bounded_recurrence",
+      "utterance": "हर सोमवार सुबह १० बजकर १० मिनट ३ बार ट्रेन का टिकट बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "ट्रेन का टिकट बुक करना",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 1,
+          "hour": 10,
+          "minute": 10,
+          "remaining_runs": 3
+        }
+      }
+    },
+    {
+      "id": "bnd-04",
+      "language": "hindi",
+      "category": "bounded_recurrence",
+      "utterance": "हर ५ दिन सुबह १० बजे 20/12/2026 तक पैन कार्ड लिंक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "पैन कार्ड लिंक करना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 5,
+          "hour": 10,
+          "minute": 0,
+          "first_local_datetime": "2026-12-09T10:00:00",
+          "end_date": "2026-12-20"
+        }
+      }
+    },
+    {
+      "id": "bnd-05",
+      "language": "hindi",
+      "category": "bounded_recurrence",
+      "utterance": "हर १० दिन दोपहर ३ बजकर ४० मिनट ४ बार फ्रिज साफ करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "फ्रिज साफ करना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 10,
+          "hour": 15,
+          "minute": 40,
+          "first_local_datetime": "2026-12-08T15:40:00",
+          "remaining_runs": 4
+        }
+      }
+    },
+    {
+      "id": "bnd-06",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har roz subah 11 bajkar 20 minute 6 baar doodhwale ka hisaab karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "doodhwale ka hisaab karna",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 1,
+          "hour": 11,
+          "minute": 20,
+          "first_local_datetime": "2026-12-08T11:20:00",
+          "remaining_runs": 6
+        }
+      }
+    },
+    {
+      "id": "bnd-07",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har guruvaar shaam 8 baje 6 baar sabzi mandi jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "sabzi mandi jana",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 4,
+          "hour": 20,
+          "minute": 0,
+          "remaining_runs": 6
+        }
+      }
+    },
+    {
+      "id": "bnd-08",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har shanivaar dopahar saade chaar baje 12 baar dadi ko phone lagana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dadi ko phone lagana",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 6,
+          "hour": 16,
+          "minute": 30,
+          "remaining_runs": 12
+        }
+      }
+    },
+    {
+      "id": "bnd-09",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har roz 14:10 10 baar dadi ko phone lagana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dadi ko phone lagana",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 1,
+          "hour": 14,
+          "minute": 10,
+          "first_local_datetime": "2026-12-08T14:10:00",
+          "remaining_runs": 10
+        }
+      }
+    },
+    {
+      "id": "bnd-10",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har mahine 25 tarikh dopahar 4:20 baje 2027-03-31 tak maa ko dawai deni hai",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "maa ko dawai deni hai",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 25,
+          "hour": 16,
+          "minute": 20,
+          "end_date": "2027-03-31"
+        }
+      }
+    },
+    {
+      "id": "bnd-11",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har mahine 15 tarikh dopahar sava do baje 12 baar behen ko birthday wish karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "behen ko birthday wish karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 15,
+          "hour": 14,
+          "minute": 15,
+          "remaining_runs": 12
+        }
+      }
+    },
+    {
+      "id": "bnd-12",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har mahine 5 tarikh dopahar paune 2 baje 7 baar Aadhaar update karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "Aadhaar update karna",
+        "trigger": {
+          "kind": "monthly_on_day",
+          "day": 5,
+          "hour": 13,
+          "minute": 45,
+          "remaining_runs": 7
+        }
+      }
+    },
+    {
+      "id": "bnd-13",
+      "language": "hinglish",
+      "category": "bounded_recurrence",
+      "utterance": "har mangalvaar dopahar paune 3 baje 15/01/2027 tak school ke liye form bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "school ke liye form bharna",
+        "trigger": {
+          "kind": "weekly",
+          "weekday": 2,
+          "hour": 14,
+          "minute": 45,
+          "end_date": "2027-01-15"
+        }
+      }
+    },
+    {
+      "id": "bnd-14",
+      "language": "hindi",
+      "category": "bounded_recurrence",
+      "utterance": "हर २ दिन दोपहर ४ बजे 31/12/2026 तक गैस सिलेंडर बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "गैस सिलेंडर बुक करना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 2,
+          "hour": 16,
+          "minute": 0,
+          "first_local_datetime": "2026-12-08T16:00:00",
+          "end_date": "2026-12-31"
+        }
+      }
+    },
+    {
+      "id": "bnd-15",
+      "language": "hindi",
+      "category": "bounded_recurrence",
+      "utterance": "हर ७ दिन सुबह १० बजे 31/03/2027 तक कपड़े प्रेस करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "कपड़े प्रेस करवाना",
+        "trigger": {
+          "kind": "every_n_days",
+          "interval_days": 7,
+          "hour": 10,
+          "minute": 0,
+          "first_local_datetime": "2026-12-09T10:00:00",
+          "end_date": "2027-03-31"
+        }
+      }
+    },
+    {
+      "id": "amb-41",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "maa ko dawai deni hai yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-42",
+      "language": "hindi",
+      "category": "ambiguous_missing_time",
+      "utterance": "हर गुरुवार फास्टैग रिचार्ज करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-43",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har din office ka laptop charge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-44",
+      "language": "hindi",
+      "category": "ambiguous_missing_time",
+      "utterance": "हर महीने ४ तारीख काम वाली को पैसे देना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-45",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har ravivaar LIC premium bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-46",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har mangalvaar pitaji ko BP check karwana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-47",
+      "language": "english",
+      "category": "ambiguous_missing_time",
+      "utterance": "every 12 days book a gas cylinder",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-48",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har mangalvaar bijli ka bill bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-49",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har ravivaar dadi ko phone lagana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-50",
+      "language": "hinglish",
+      "category": "ambiguous_missing_time",
+      "utterance": "har 6 din kaam wali ko paise dena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-51",
+      "language": "english",
+      "category": "ambiguous_missing_time",
+      "utterance": "every 19 days recharge FASTag",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-52",
+      "language": "hindi",
+      "category": "ambiguous_missing_time",
+      "utterance": "आज स्कूल की फीस जमा करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-53",
+      "language": "english",
+      "category": "ambiguous_missing_time",
+      "utterance": "Remind me today to pay society maintenance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-54",
+      "language": "english",
+      "category": "ambiguous_missing_time",
+      "utterance": "Remind me tomorrow to back up the laptop",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-55",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "aaj subah fridge saaf karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-56",
+      "language": "english",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "today morning renew car insurance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-57",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "parso raat doodhwale ka hisaab karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-58",
+      "language": "hindi",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "हर रोज सुबह गाड़ी की सर्विस करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-59",
+      "language": "english",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "every morning confirm doctor appointment",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-60",
+      "language": "english",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "tomorrow night charge the power bank",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-61",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "aaj raat PAN card link karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-62",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "aaj raat school ke liye form bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-63",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "parso subah office ka laptop charge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-64",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "parso shaam GST return file karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-65",
+      "language": "hinglish",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "kal raat mandir mein diya jalana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-66",
+      "language": "english",
+      "category": "ambiguous_bare_day_part",
+      "utterance": "today evening submit leave application",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "amb-67",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me today at 8:45 to book a gas cylinder",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-68",
+      "language": "hindi",
+      "category": "ambiguous_meridiem",
+      "utterance": "परसों ७:२० बजे पानी की मोटर चलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-69",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "kal saade 2 baje office ka laptop charge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-70",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me every Monday at 10:00 to water the tulsi plant",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-71",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "kal saade 12 baje chai patti lana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-72",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me today at 4:15 to renew car insurance",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-73",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "parso paune 12 baje bank mein cheque daalna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-74",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "kal saade 10 baje bank mein cheque daalna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-75",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "har roz sava 11 baje LIC premium bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-76",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me today at 4:30 to pay school fees",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-77",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "kal sava 7 baje Aadhaar update karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-78",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "parso sava 1 baje sabzi mandi jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-79",
+      "language": "hindi",
+      "category": "ambiguous_meridiem",
+      "utterance": "आज साढ़े ७ बजे मंदिर में दिया जलाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-80",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me tomorrow at 6:45 to water the tulsi plant",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-81",
+      "language": "english",
+      "category": "ambiguous_meridiem",
+      "utterance": "Remind me at 10:45 to buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-82",
+      "language": "hindi",
+      "category": "ambiguous_meridiem",
+      "utterance": "कल सवा ५ बजे फ्रिज साफ करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-83",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "aaj paune 1 baje gaadi ka insurance renew karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-84",
+      "language": "hindi",
+      "category": "ambiguous_meridiem",
+      "utterance": "कल सवा ४ बजे ट्रेन का टिकट बुक करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-85",
+      "language": "english",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "today afternoon at 10 AM buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-86",
+      "language": "hinglish",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "aaj shaam 9 am PAN card link karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-87",
+      "language": "hindi",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "हर रोज़ रात ४ बजे बहन को जन्मदिन की बधाई देना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-88",
+      "language": "hinglish",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "parso subah 8 pm bijli ka bill bharna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-89",
+      "language": "hinglish",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "aaj subah 20:00 chai patti lana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-90",
+      "language": "hindi",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "कल रात ५ बजे बैंक में चेक डालना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-91",
+      "language": "hindi",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "परसों रात ४ बजे फ्रिज साफ करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-92",
+      "language": "english",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "tomorrow morning at 6 PM file GST return",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-93",
+      "language": "hindi",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "परसों दोपहर ९ बजे माँ को दवाई देना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-94",
+      "language": "english",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "tomorrow morning at 9 PM pay school fees",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-95",
+      "language": "english",
+      "category": "ambiguous_conflicting_day_part",
+      "utterance": "every day afternoon at 9 AM message the tutor",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "conflicting_day_part"
+      }
+    },
+    {
+      "id": "amb-96",
+      "language": "hinglish",
+      "category": "ambiguous_past_anchor",
+      "utterance": "aaj subah saade 7 baje fridge saaf karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-97",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "2025-12-25 at 9:00 AM update Aadhaar address",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-98",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "2026-11-30 at 9:00 AM back up the laptop",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-99",
+      "language": "hinglish",
+      "category": "ambiguous_past_anchor",
+      "utterance": "08/12/2026 ko subah 7 baje chai banana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-100",
+      "language": "hindi",
+      "category": "ambiguous_past_anchor",
+      "utterance": "आज सुबह ९ बजे कपड़े प्रेस करवाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-101",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "15 August 2026 at 9:00 AM buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-102",
+      "language": "hinglish",
+      "category": "ambiguous_past_anchor",
+      "utterance": "07-12-2026 ko subah 9 baje passport office jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-103",
+      "language": "hindi",
+      "category": "ambiguous_past_anchor",
+      "utterance": "1 जनवरी 2026 को सुबह ९ बजे बहन को जन्मदिन की बधाई देना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-104",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "2026-12-08 at 8:00 AM check the inverter",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-105",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "today at 9:45 AM send invoice to client",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-106",
+      "language": "hindi",
+      "category": "ambiguous_past_anchor",
+      "utterance": "आज सुबह आठ बजे सोसायटी का मेंटेनेंस भरना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-107",
+      "language": "english",
+      "category": "ambiguous_past_anchor",
+      "utterance": "Remind me today at 5:45 AM to charge the power bank",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "past_anchor"
+      }
+    },
+    {
+      "id": "amb-108",
+      "language": "hindi",
+      "category": "ambiguous_vague_time",
+      "utterance": "बाद में बैंक में चेक डालना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-109",
+      "language": "hinglish",
+      "category": "ambiguous_vague_time",
+      "utterance": "kal shaam ke aaspaas behen ko birthday wish karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-110",
+      "language": "hinglish",
+      "category": "ambiguous_vague_time",
+      "utterance": "kal 5 baje ke aaspaas mummy ko phone karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-111",
+      "language": "hindi",
+      "category": "ambiguous_vague_time",
+      "utterance": "थोड़ी देर में एलआईसी की किस्त भरना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-112",
+      "language": "english",
+      "category": "ambiguous_vague_time",
+      "utterance": "Remind me later to message the tutor",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-113",
+      "language": "hindi",
+      "category": "ambiguous_vague_time",
+      "utterance": "कभी आधार अपडेट करना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-114",
+      "language": "hinglish",
+      "category": "ambiguous_vague_time",
+      "utterance": "thodi der mein maa ko dawai deni hai",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-115",
+      "language": "english",
+      "category": "ambiguous_vague_time",
+      "utterance": "Remind me approximately 6 to submit the expense report",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-116",
+      "language": "english",
+      "category": "ambiguous_vague_time",
+      "utterance": "sometime tomorrow buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-117",
+      "language": "english",
+      "category": "ambiguous_vague_time",
+      "utterance": "around 8 tomorrow book cab to airport",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-118",
+      "language": "hinglish",
+      "category": "ambiguous_vague_time",
+      "utterance": "jaldi doctor ka appointment confirm karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-119",
+      "language": "english",
+      "category": "ambiguous_missing_title",
+      "utterance": "every Monday at 9:00 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_title"
+      }
+    },
+    {
+      "id": "amb-120",
+      "language": "hinglish",
+      "category": "ambiguous_missing_title",
+      "utterance": "parso dopahar 2 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_title"
+      }
+    },
+    {
+      "id": "amb-121",
+      "language": "english",
+      "category": "ambiguous_missing_title",
+      "utterance": "every day at 6:30 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_title"
+      }
+    },
+    {
+      "id": "amb-122",
+      "language": "hinglish",
+      "category": "ambiguous_missing_title",
+      "utterance": "har somvaar subah 10 baje",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_title"
+      }
+    },
+    {
+      "id": "amb-123",
+      "language": "hinglish",
+      "category": "ambiguous_missing_title",
+      "utterance": "10 minute mein",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_title"
+      }
+    },
+    {
+      "id": "amb-124",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har mahine subah 9 baje GST return file karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-125",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har mahine office ka laptop charge karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-126",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "monthly buy vegetables",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-127",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every month at 9:00 AM collect laundry",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-128",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "हर महीने सुबह १० बजे दादी को फोन लगाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "off-28",
+      "language": "hinglish",
+      "category": "relative_offset",
+      "utterance": "dhai ghante baad dawai lena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dawai lena",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 9000
+        }
+      }
+    },
+    {
+      "id": "off-29",
+      "language": "hindi",
+      "category": "relative_offset",
+      "utterance": "डेढ़ घंटे में बिरयानी उतारना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "बिरयानी उतारना",
+        "trigger": {
+          "kind": "once",
+          "offset_seconds": 5400
+        }
+      }
+    },
+    {
+      "id": "wkd-13",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "somvaar subah 9 baje meeting hai",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "meeting hai",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-14",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Monday 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "standup",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-71",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Please set a reminder for 8:30 PM today to take medicine",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "take medicine",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-08T20:30:00"
+        }
+      }
+    },
+    {
+      "id": "rel-72",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Kindly remind me tomorrow at 9 AM to do the needful",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "do the needful",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-73",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Do remind me day after tomorrow at 4 PM to send the file",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "send the file",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T16:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-74",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal sham 6 baje chai pina",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "chai pina",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-75",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal savere 6 baje yoga karna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "yoga karna",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T06:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-76",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kal subah 8 bje office jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "office jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "amb-129",
+      "language": "hindi",
+      "category": "ambiguous_vague_time",
+      "utterance": "थोड़ी देर में दवाई लेना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "vague_time"
+      }
+    },
+    {
+      "id": "amb-har-dedh-01",
+      "language": "hinglish",
+      "category": "missing_time",
+      "utterance": "har dedh ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-har-dhai-01",
+      "language": "hindi",
+      "category": "missing_time",
+      "utterance": "हर ढाई घंटे बाद पानी पीना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-two-weekdays-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Sunday Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-ki-01",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Monday ki subah 9 baje gym jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Friday ki shaam 6 baje family call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "family call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "somvaar ki subah 8 baje yoga",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "yoga",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T08:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-04",
+      "language": "hindi",
+      "category": "weekday_once",
+      "utterance": "सोमवार की सुबह 9 बजे जिम जाना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "जिम जाना",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-ki-05",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "Thursday ki dopahar 2 baje dentist",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dentist",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T14:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Monday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle Monday subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-next-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle somvaar ki subah 9 baje gym jana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-14T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "wkd-kal-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "kal Wednesday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ki report 9 AM bhejna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ki report shaam 6 baje bhejna",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-03",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "सोमवार की रिपोर्ट सुबह 9 बजे भेजना",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-wd-ki-noun-04",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday wali meeting 9 AM prep",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "aaj Friday 6 PM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-kal-weekday-03",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "parso Monday subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and Tuesday 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har somvaar aur mangalvaar subah 9 baje standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "mondays and fridays 6 PM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-har-ek-dedh-01",
+      "language": "hinglish",
+      "category": "missing_time",
+      "utterance": "har ek dedh ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every mon and wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday and sat 9 AM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-07",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "har somvaar aur sun subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Monday, sat 9 AM gym",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Friday & sun 7 PM family call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-multi-weekday-rec-10",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every Tuesday wed 9 AM standup",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-weekday-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "do din baad Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-weekday-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din baad Friday subah 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-din-baad-meridiem-01",
+      "language": "hinglish",
+      "category": "ambiguous_meridiem",
+      "utterance": "3 din baad 9 baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_meridiem"
+      }
+    },
+    {
+      "id": "amb-date-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25 December 2026 Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "amb-har-ghante-01",
+      "language": "hinglish",
+      "category": "missing_time",
+      "utterance": "har 2 ghante mein paani peena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "missing_time"
+      }
+    },
+    {
+      "id": "rel-din-baad-01",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad 9 AM call Rohan",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call Rohan",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-02",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "3 din baad subah 9 baje dawai lena",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "dawai lena",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-11T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-03",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "do din baad 6 PM gym jaana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "gym jaana",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T18:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-din-baad-04",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad Thursday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "rel-date-weekday-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "25 December 2026 Friday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-25T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-conflict-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me on Monday 25 December 2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-match-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "Remind me on Friday 25 December 2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-25T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-conflict-02",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "Monday ko 25 December 2026 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-conflict-03",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din baad mon 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-match-02",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "2 din baad thu 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-multi-weekday-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me every Monday/Wednesday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-offset-week-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "1 hafte baad 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-offset-later-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Remind me 2 days later 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "anchor-today-base-01",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "aaj se 2 din baad 9 AM call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "anchor-offset-daypart-01",
+      "language": "hinglish",
+      "category": "bare_day_part",
+      "utterance": "2 din baad subah call yaad dilana",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "bare_day_part"
+      }
+    },
+    {
+      "id": "leftover-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "2 din ke baad 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-02",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "2 दिन के बाद सुबह 9 बजे call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "2 days from now 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "in a week 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25/12 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "25.12.2026 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "on 25th 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-08",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "5 tarikh ko 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "Friday 25th 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-10",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every alternate Monday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-11",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every weekday 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-12",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "mon-fri 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-13",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "every morning 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-14",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "agle hafte 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-15",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next month 9 AM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-16",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "roz 9 AM call weekdays only",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "leftover-17",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call 5 PM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "leftover-18",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call shaam ko",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "leftover-19",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "tonight 9 PM call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "alias-01",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmrw 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-02",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmr 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-03",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmrrw 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-04",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomo 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-05",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tommorow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-06",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tomorow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-07",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tommorrow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-08",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "tmorrow 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-09",
+      "language": "english",
+      "category": "relative_day_once",
+      "utterance": "2moro 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kl 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "alias-11",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "kall 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-12",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parsu 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-13",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parsoo 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "alias-14",
+      "language": "hinglish",
+      "category": "relative_day_once",
+      "utterance": "parson 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-10T11:00:00"
+        }
+      }
+    },
+    {
+      "id": "poss-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tomorrow’s 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "poss-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "tmrw's 11 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM weekly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM nightly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM yearly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM annually call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM fortnightly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM biweekly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM hourly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM monthly call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM each call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pratyek call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-11",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM प्रत्येक call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-12",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM har-roz call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "recur-13",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM roz-roz call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-01",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM paanch ko call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-02",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call on fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-03",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call twenty-fifth",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-04",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM first call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-05",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM pachchis tarikh call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-06",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call the five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call after couple days",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-08",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call following day",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-09",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call days hence",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-10",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call do din",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-11",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM call thirty-first",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "spell-12",
+      "language": "hindi",
+      "category": "ambiguous_date",
+      "utterance": "kal 9 AM आज दिन call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-01",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Tuesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-02",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle Tuesday subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-03",
+      "language": "hinglish",
+      "category": "weekday_once",
+      "utterance": "agle mangalvaar subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-04",
+      "language": "hindi",
+      "category": "weekday_once",
+      "utterance": "अगले मंगलवार सुबह 9 बजे review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-15T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "nextwd-05",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Wednesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-06",
+      "language": "hinglish",
+      "category": "ambiguous_date",
+      "utterance": "agle budhvaar subah 9 baje review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-07",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Sunday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "nextwd-08",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "Wednesday 9 AM review",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "review",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-09T09:00:00"
+        }
+      }
+    },
+    {
+      "id": "time2-01",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call at five",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-02",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM five o'clock call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-03",
+      "language": "hinglish",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM saat baje call",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "time2-04",
+      "language": "english",
+      "category": "ambiguous_time",
+      "utterance": "kal 9 AM call at seven",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_time"
+      }
+    },
+    {
+      "id": "alias-kl-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "book KL hotel 11 AM",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-08T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-next-sun-01",
+      "language": "english",
+      "category": "ambiguous_date",
+      "utterance": "next Saturday 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-13T04:30:00Z",
+      "expected": {
+        "status": "clarify",
+        "reason": "ambiguous_date"
+      }
+    },
+    {
+      "id": "wkd-next-sun-02",
+      "language": "english",
+      "category": "weekday_once",
+      "utterance": "next Sunday 9 AM call mom",
+      "timezone": "Asia/Kolkata",
+      "now_iso": "2026-12-13T04:30:00Z",
+      "expected": {
+        "status": "parsed",
+        "title": "call mom",
+        "trigger": {
+          "kind": "once",
+          "local_datetime": "2026-12-20T09:00:00"
+        }
       }
     }
   ]

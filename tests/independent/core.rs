@@ -237,8 +237,9 @@ fn notification_backlog_obeys_the_current_days_lowered_delivery_limit() {
     engine.save_settings(settings.clone()).unwrap();
 
     let start = now();
-    for number in 0..5 {
-        let prompt = format!("Remind me in 5 minutes to review item {number}");
+    for name in ["alpha", "bravo", "charlie", "delta", "echo"] {
+        // Digits in a title fail closed to a clarification, so name the items with words.
+        let prompt = format!("Remind me in 5 minutes to review item {name}");
         engine
             .save_task(propose(&prompt, "UTC", start).unwrap())
             .unwrap();

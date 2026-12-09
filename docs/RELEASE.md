@@ -4,6 +4,8 @@
 
 ## Required release evidence
 
+These are the full-scope (`1.0` and `R3`) requirements. Other scopes (L1, U1–U5) use the scope table described in "Release scope (D35)" below.
+
 - G0–G10 accepted with reproducible artifacts and independent review; all 23 scenarios in `ROADMAP.md` plus P0/P1 parity scope resolved.
 - Two live, eligible authorized providers; tested free-account configuration and pricing/data-use restrictions documented.
 - Physical low/mid Android devices meet performance/battery/accessibility budgets; API26/current API behavior and ARM64/x86_64 native16KB alignment tested.
@@ -29,14 +31,44 @@ The build/sign job has read-only repository permissions. It checks out trusted r
 
 A separate protected publication job receives repository write permission. It revalidates the external approval, manifest, package/evidence hashes and checksum inventory, creates the exact commit tag atomically, refuses an existing tag, and rechecks it before publishing. Only a whitelisted public approval projection is attached, not arbitrary extra fields from the protected record. A tag or draft left after a failure requires explicit inspection/reconciliation; the automation never force-replaces it.
 
-### External approval, not a self-referential committed file
+### Release scope (D35)
+
+Status: implemented locally on `feat/l1-gate`, pending CI and independent review. The owner has not accepted D35, so `releases/release_scopes.json` carries `"authority": {"decision_id": "D35", "status": "proposed"}`.
+
+- **Scopes:** `L1`, `U1`, `U2`, `U3`, `U4`, `U5`, `1.0` and `R3`. Scope `1.0` means today's rule, with every gate G0–G11 and scenario S01–S23 passed and no deferrals. It is the same bar as `R3`. The MASTER_PLAN phrase "1.0 complete" (D27, section 5.3) means scope `U5`, which is accepted with the D08 items still deferred.
+- **Scope table, `releases/release_scopes.json`:** lists the scopes and the required evidence per scope, the evidence each gate and scenario needs, the never-deferrable items, and every permitted deferral (item, optional part, scope, decision ID and target release). Decisions it may cite are D08, D27, D28 and D32. D09 and D15 are superseded and cannot be used. The table is validated on load; any defect raises an error.
+- **Where it is loaded from:** `scripts/release_contract.py` loads the table from the trusted tooling checkout that the workflow runs (`release-tools`, at the workflow revision), never from the candidate source. The build-release step also checks that the candidate's table equals the trusted copy, and fails with "candidate scope table differs from trusted release tooling" otherwise. The canonical digest is the SHA-256 of the parsed object serialised with sorted keys, separators `,` and `:` and ASCII output, so CRLF and LF files give the same digest.
+- **Approval record, schema 2:** the record must contain `schema_version: 2` (schema 1 fails closed), `release_scope`, `scope_table_sha256`, every gate and scenario as an item object, and `independent_review.release_scope`, which the reviewer must attest. Item shapes are strict: `passed` takes `evidence` and optional `deferred_parts`; `deferred` takes exactly `status`, `decision_id` and `target_release`. Any other status fails.
+- **Evidence:** L1 through U4 require five categories: `device_performance`, `end_to_end`, `independent_review`, `live_providers` and `security_review`. U5 adds `battery`. `1.0` and `R3` require all seven, which also adds `cloud_offline_sync`. Battery cannot exist without a physical device (D28), and cloud sync cannot exist before R3 (D08).
+- **Disclosure rule:** for non-full scopes, `disclosed_scope` in the table must equal `release_scope`, so a source tree that discloses L1 cannot approve U1. The check does not apply to `1.0` or `R3`, so a full-scope approval does not bind the in-app known-limitations text. The owner should confirm this exemption.
+- **Owner acceptance:** a non-full scope fails while `authority.status` is `proposed`. The owner changes it to `accepted` in a reviewed commit. Agents must not make that change.
+- **Outputs:** `approval.json` and `RELEASE_NOTES.md` record the scope. For non-full scopes, the release notes list each passed item and one line per deferral (`item[.part] -> target (decision)`), with a pointer to the in-app known limitations. The release manifest (schema 1, read by Xolver) is unchanged.
+- **Owner decision on the deferral list:** L1 defers nine of twelve gates. Only G0, G1 and G10 pass, so the owner should accept that knowingly. The full L1 list is in `docs/KNOWN_LIMITATIONS.md`, section "L1 deferrals (D35)".
+- **S19 restore:** `S19.restore` is deferrable to U3, but only as the decision in the table. If import ships at L1, remove that entry.
+
+## Closed-track channel (D35)
+
+The closed track is a separate, manually dispatched workflow, `.github/workflows/closed-track.yml`. It produces a signed Android App Bundle for manual upload to the Play closed track, which the D31 closed test needs. It never creates a tag, a GitHub Release, a `release-manifest.json` or an approval record, so Xolver cannot consume it.
+
+- **Stable workflow:** `release.yml` remains stable-only. Its tests assert that it contains no `closed`.
+- **Dispatch (owner):** GitHub Actions, workflow `closed-track`, "Run workflow" on `main`. Inputs: `source_commit` (40 lowercase hex), `base_version` (MAJOR.MINOR.PATCH, with no leading `v`) and `version_code` (a positive integer above every code already uploaded). There is no `tag` input.
+- **Version name:** `<base_version>-closed.<version_code>`, for example `1.0.0-closed.3`. Gradle reads `WINGMAN_RELEASE_CHANNEL=closed-track` and accepts only that version pattern. Stable versions are rejected on this channel, and any other channel value is an error.
+- **Permissions:** the workflow and its single job are `contents: read` (plus `actions: read`). The platform therefore prevents tag or release creation, and the workflow contains no `gh release`, `git/refs`, `--latest`, approval secret or stable-manifest step.
+- **Steps:** validate inputs, check that `source_commit` is an ancestor of `main` and that main CI passed for that commit, run the same source recheck as release, run the Gradle tasks for the closed track, run `verify-android-native.py`, run `scripts/prepare-closed-track.py` against the upload certificate, and upload one artifact named `wingman-closed-track-<run_id>` with 7-day retention. The keystore is removed in an `if: always()` step.
+- **Output:** `prepare-closed-track.py` writes exactly three files: the `.aab`, `closed-track-metadata.json` and `CLOSED_TRACK_SHA256SUMS`. It does not write an APK, `release-manifest.json`, `approval.json` or `SHA256SUMS`. The metadata's distribution is `play-closed-track-manual-upload-only`, with `not_a_release: true`.
+- **Owner setup:** create a GitHub environment named `closed-track` with required reviewers and main-only deployment. Add the four keystore secrets, which are the same upload key used by `production` because Play needs one upload key across tracks. Add the variable `WINGMAN_UPLOAD_CERTIFICATE_SHA256`. The environment must not hold `WINGMAN_RELEASE_APPROVAL_JSON`.
+- **Upload (owner):** download the artifact and upload the AAB to the Play closed track by hand. Agents never use the Play account.
+- **Upgrade and version-code notes:** real tester data sits on closed-track schemas, so they count as released for the D33 upgrade matrix. The production `version_code` must exceed every closed-track code uploaded. Play enforces this on upload, but the contract cannot check it.
+- **Signing caveat:** under Play App Signing, the GitHub-release APK is signed with the upload key, while Play-installed copies carry Google's app-signing key. A sideloaded install and a Play install cannot update each other.
+
+## External approval, not a self-referential committed file
 
 `releases/gates.json` is a visible **blocked status record**. Do not set a file inside a commit to that same commit's SHA: changing the file changes the commit. The real approval is created after review and stored separately as the protected environment secret `WINGMAN_RELEASE_APPROVAL_JSON`. It must contain:
 
-- Schema1, canonical repository, `production_ready:true`, exact 40-character source commit, stable version tag, strictly increasing Android version code and expected owner certificate SHA-256.
-- All G0–G11 set to passed, an empty blocker list, and S01–S23 set to passed.
-- A passed independent production review naming that exact source and a repository evidence report.
-- Exactly seven checksum-bound evidence categories: independent_review, security_review, end_to_end, device_performance, battery, live_providers and cloud_offline_sync. Every evidence file must be nonempty, stay inside the reviewed tree, and match its SHA-256.
+- Schema 2 (`schema_version` is the integer 2), canonical repository, `release_scope` (one of L1, U1–U5, `1.0`, R3), `scope_table_sha256`, `production_ready:true`, exact 40-character source commit, stable version tag, strictly increasing Android version code and expected owner certificate SHA-256. See "Release scope (D35)" above.
+- Every gate G0–G11 and scenario S01–S23 as one item object, with exactly those keys: `passed` (with evidence, optionally `deferred_parts`) or `deferred` (with decision ID and target release). At `1.0` and `R3` nothing may be deferred. At other scopes only the table's permitted deferrals are accepted. An empty blocker list.
+- A passed independent production review naming that exact source, the release scope and a repository evidence report.
+- Checksum-bound evidence records whose categories cover the scope's required set: L1 to U4 need independent_review, security_review, end_to_end, device_performance and live_providers; U5 adds battery; `1.0` and R3 need all seven, which also includes cloud_offline_sync. Every evidence file must be nonempty, stay inside the reviewed tree, and match its SHA-256.
 
 The checked-in development record does not satisfy these conditions. Unit fixtures exercising acceptance do not count as an approval.
 

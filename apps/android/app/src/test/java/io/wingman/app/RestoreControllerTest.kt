@@ -95,7 +95,7 @@ class RestoreControllerTest {
         return Rig(gateway, controller, deleted, reconciles)
     }
 
-    @Test fun previewHoldsCountsDigestAndTempPathWithoutTouchingData() = runBlocking {
+    @Test fun previewHoldsCountsDigestAndTempPathWithoutTouchingData() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/wingman-restore-1.json" }?.join()
         val pending = r.controller.ui.value.pendingRestore!!
@@ -110,7 +110,7 @@ class RestoreControllerTest {
         assertEquals(0, r.reconciles[0])
     }
 
-    @Test fun confirmPassesPreviewDigestReconcilesReloadsDeletesTempAndNotifies() = runBlocking {
+    @Test fun confirmPassesPreviewDigestReconcilesReloadsDeletesTempAndNotifies() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/a.json" }?.join()
         r.controller.confirmRestore(replaceProfile = false)?.join()
@@ -123,14 +123,14 @@ class RestoreControllerTest {
         assertEquals("Restore complete: added 3 memories, 1 conversations and 2 reminders.", r.controller.ui.value.notice)
     }
 
-    @Test fun confirmHonoursProfileCheckboxTrue() = runBlocking {
+    @Test fun confirmHonoursProfileCheckboxTrue() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/a.json" }?.join()
         r.controller.confirmRestore(replaceProfile = true)?.join()
         assertTrue(r.gateway.calls.contains("restore:/cache/a.json:true:abc123"))
     }
 
-    @Test fun noticeIsHindiWhenAppLanguageIsHindi() = runBlocking {
+    @Test fun noticeIsHindiWhenAppLanguageIsHindi() = runBlocking<Unit> {
         val gw = Gateway().apply { language = "hi" }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.refreshNow()
@@ -139,7 +139,7 @@ class RestoreControllerTest {
         assertTrue(r.controller.ui.value.notice!!.startsWith("डेटा वापस लाया गया"))
     }
 
-    @Test fun cancelDeletesTempFileAndNeverCallsRestore() = runBlocking {
+    @Test fun cancelDeletesTempFileAndNeverCallsRestore() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/a.json" }?.join()
         r.controller.cancelRestore()
@@ -150,13 +150,13 @@ class RestoreControllerTest {
         assertEquals("cancel is idempotent", 1, r.deleted.size)
     }
 
-    @Test fun confirmWithNothingPendingDoesNothing() = runBlocking {
+    @Test fun confirmWithNothingPendingDoesNothing() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.confirmRestore(true)?.join()
         assertTrue(r.gateway.calls.isEmpty())
     }
 
-    @Test fun choosingASecondFileDiscardsTheFirstTempFile() = runBlocking {
+    @Test fun choosingASecondFileDiscardsTheFirstTempFile() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/one.json" }?.join()
         r.controller.previewRestore { "/cache/two.json" }?.join()
@@ -164,7 +164,7 @@ class RestoreControllerTest {
         assertEquals("/cache/two.json", r.controller.ui.value.pendingRestore!!.path)
     }
 
-    private fun failingPreview(code: String): Pair<String?, List<String>> = runBlocking {
+    private fun failingPreview(code: String): Pair<String?, List<String>> = runBlocking<Unit> {
         val gw = Gateway().apply { previewFailure = WingmanException(code, "engine said no") }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.previewRestore { "/cache/bad.json" }?.join()
@@ -189,7 +189,7 @@ class RestoreControllerTest {
         }
     }
 
-    @Test fun copyFailureIsMappedAndRestoreIsNeverCalled() = runBlocking {
+    @Test fun copyFailureIsMappedAndRestoreIsNeverCalled() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { throw WingmanException("resource_limit", "The file is too large.") }?.join()
         assertTrue(r.controller.ui.value.error!!.contains("too large"))
@@ -197,7 +197,7 @@ class RestoreControllerTest {
         assertTrue(r.gateway.calls.isEmpty())
     }
 
-    @Test fun restoreFailureMapsErrorDeletesTempAndClearsPending() = runBlocking {
+    @Test fun restoreFailureMapsErrorDeletesTempAndClearsPending() = runBlocking<Unit> {
         val gw = Gateway().apply { restoreFailure = WingmanException("conflict", "digest mismatch") }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.previewRestore { "/cache/a.json" }?.join()
@@ -209,7 +209,7 @@ class RestoreControllerTest {
         assertEquals("no reconcile when nothing was restored", 0, r.reconciles[0])
     }
 
-    @Test fun errorMessagesAreHindiWhenAppLanguageIsHindi() = runBlocking {
+    @Test fun errorMessagesAreHindiWhenAppLanguageIsHindi() = runBlocking<Unit> {
         val gw = Gateway().apply { language = "hi"; previewFailure = WingmanException("newer_schema", "x") }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.refreshNow()
@@ -217,7 +217,7 @@ class RestoreControllerTest {
         assertTrue(r.controller.ui.value.error!!.contains("नए संस्करण"))
     }
 
-    @Test fun unknownEngineErrorsPassThroughWithTempDeleted() = runBlocking {
+    @Test fun unknownEngineErrorsPassThroughWithTempDeleted() = runBlocking<Unit> {
         val gw = Gateway().apply { previewFailure = WingmanException("storage_error", "Disk is full.") }
         val r = rig(CoroutineScope(coroutineContext), gw)
         r.controller.previewRestore { "/cache/a.json" }?.join()
@@ -231,7 +231,7 @@ class RestoreControllerTest {
         assertEquals(3L, c.summary.replacedMemories)
     }
 
-    @Test fun cancelIsIgnoredWhileRestoreRunsAndTempFileSurvivesUntilItFinishes() = runBlocking {
+    @Test fun cancelIsIgnoredWhileRestoreRunsAndTempFileSurvivesUntilItFinishes() = runBlocking<Unit> {
         val gate = CompletableDeferred<Unit>()
         val r = rig(CoroutineScope(coroutineContext), Gateway().apply { restoreGate = gate })
         r.controller.previewRestore { "/cache/a.json" }?.join()
@@ -247,7 +247,7 @@ class RestoreControllerTest {
         assertNull(r.controller.ui.value.error)
     }
 
-    @Test fun pickingAFileWhileBusyReportsInsteadOfDroppingItSilently() = runBlocking {
+    @Test fun pickingAFileWhileBusyReportsInsteadOfDroppingItSilently() = runBlocking<Unit> {
         val gate = CompletableDeferred<Unit>()
         val r = rig(CoroutineScope(coroutineContext), Gateway().apply { restoreGate = gate })
         r.controller.previewRestore { "/cache/a.json" }?.join()
@@ -259,7 +259,7 @@ class RestoreControllerTest {
         job?.join()
     }
 
-    @Test fun releasingPendingRestoreDeletesTheTempCopy() = runBlocking {
+    @Test fun releasingPendingRestoreDeletesTheTempCopy() = runBlocking<Unit> {
         val r = rig(CoroutineScope(coroutineContext))
         r.controller.previewRestore { "/cache/a.json" }?.join()
         r.controller.releasePendingRestore()
